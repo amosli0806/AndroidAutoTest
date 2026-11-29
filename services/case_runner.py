@@ -38,6 +38,11 @@ class StepResult:
     ok: bool
     message: str = ""
     screenshot: Optional[str] = None
+    # 循环块里的轮次（1 起，0 = 不在循环里）。报告要能写「第 2 轮第 3 步」
+    round_index: int = 0
+    round_total: int = 0
+    # 条件不满足而跳过：不算失败，但要让人知道它没跑
+    skipped: bool = False
 
 
 @dataclass
@@ -266,10 +271,54 @@ class CaseRunner:
                 self._emit(f"  ⚠ 用例 \"{display_name}\" 没有步骤，跳过", "warning")
                 case_result.skipped = True
                 return case_result
+            # 循环展开后的上限：999 次 × 几十步很容易上万，跑起来像卡死
+            from models.step_model import EXPAND_MAX_STEPS
+            if len(steps) > EXPAND_MAX_STEPS:
+                msg = (f"展开后有 {len(steps)} 步，超过上限 {EXPAND_MAX_STEPS} 步。"
+                       f"请把循环次数或块内的步骤拆小一些。")
+                self._emit(f"  ✗ 用例 \"{display_name}\"：{msg}", "error")
+                case_result.skipped = True
+                return case_result
 
             for step_idx, step in enumerate(steps, 1):
                 if self._should_abort():
                     break
+
+                # ---------- 条件：不满足就跳过，不算失败 ----------
+                cond = getattr(step, "condition", None)
+                if cond:
+                    try:
+                        passed = self.device.eval_condition(cond)
+                    except Exception as e:
+                        # 判定本身出错（参考图被删、坐标定位这类配置错）不能当成
+                        # 「不满足」静默跳过，否则用例会一路绿着跑完
+                        from models.step_model import describe_condition
+                        msg = f"条件判定出错（{describe_condition(cond)}）：{self._format_error(e)}"
+                        self._emit(f"  ✗ 步骤 {step_idx} {msg}", "error")
+                        case_result.steps.append(StepResult(
+                            index=step_idx, name=step.name or step.type,
+                            type=step.type, ok=False, message=msg,
+                            round_index=getattr(step, "round_index", 0),
+                            round_total=getattr(step, "round_total", 0),
+                        ))
+                        case_failed = True
+                        if self.stop_on_fail:
+                            break
+                        continue
+                    if not passed:
+                        from models.step_model import describe_condition
+                        self._emit(
+                            f"  ⏭ 步骤 {step_idx} 条件不满足"
+                            f"（{describe_condition(cond)}），跳过", "info")
+                        case_result.steps.append(StepResult(
+                            index=step_idx, name=step.name or step.type,
+                            type=step.type, ok=True, skipped=True,
+                            message="条件不满足，跳过",
+                            round_index=getattr(step, "round_index", 0),
+                            round_total=getattr(step, "round_total", 0),
+                        ))
+                        continue
+
                 attempt = 0
                 step_failed = False
                 # 下一步传给 perform：若它是等待类，就跳过本步的固定间隔，
@@ -310,6 +359,8 @@ class CaseRunner:
                             name=step.name or step.type,
                             type=step.type,
                             ok=True,
+                            round_index=getattr(step, "round_index", 0),
+                            round_total=getattr(step, "round_total", 0),
                         ))
                         break
                     except Exception as e:
@@ -342,6 +393,8 @@ class CaseRunner:
                             ok=False,
                             message=error_msg,
                             screenshot=shot_path,
+                            round_index=getattr(step, "round_index", 0),
+                            round_total=getattr(step, "round_total", 0),
                         ))
 
                         # 收集失败上下文（不调 AI，只留数据；AI 由用户按需触发）

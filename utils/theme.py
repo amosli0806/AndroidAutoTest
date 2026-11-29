@@ -375,8 +375,59 @@ class Theme:
             margin: 1px 0px;
             padding: 2px;
         }
+        /* 循环块头：比步骤卡片浅一档、带左侧色条，一眼看出它是个容器 */
+        QWidget#LoopHeader {
+            background-color: #EEF3FA;
+            border: 1px solid #C7D8EC;
+            border-left: 3px solid #4A7EBB;
+            border-radius: 8px;
+            margin: 4px 0px 2px 0px;
+            padding: 1px;
+        }
+        QWidget#LoopHeader QLabel#LoopHeaderTitle {
+            color: #2C4A6B;
+            font-weight: 600;
+            font-size: 12px;
+        }
+        QWidget#LoopHeader QLabel#LoopHeaderHint {
+            color: #6B7C90;
+            font-size: 11px;
+        }
+        QWidget#LoopHeader QSpinBox#LoopCountBox {
+            background: white;
+            border: 1px solid #C7D8EC;
+            border-radius: 4px;
+            color: #2C4A6B;
+            padding: 1px 2px;
+        }
+        QWidget#LoopHeader QToolButton {
+            border: none;
+            background: transparent;
+            color: #4A7EBB;
+            font-size: 12px;
+        }
+        QWidget#LoopHeader QToolButton:hover {
+            background: #DCE7F5;
+            border-radius: 4px;
+        }
+        QWidget#LoopHeader QToolButton#LoopDissolveBtn {
+            color: #6B7C90;
+            padding: 1px 6px;
+        }
+        QWidget#LoopHeader QToolButton#LoopDissolveBtn:hover {
+            color: #C0392B;
+            background: #F7E7E7;
+            border-radius: 4px;
+        }
         QWidget#StepCard QLabel {
             color: #333;
+        }
+        QWidget#StepCard QLabel#StepCondBadge {
+            background-color: #E8F5E9;
+            color: #2E7D32;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 11px;
         }
         QWidget#StepCard QPushButton {
             border: none;
@@ -397,8 +448,58 @@ class Theme:
             margin: 1px 0px;
             padding: 2px;
         }
+        QWidget#LoopHeader {
+            background-color: #2B3A4A;
+            border: 1px solid #3E5470;
+            border-left: 3px solid #5B87BF;
+            border-radius: 8px;
+            margin: 4px 0px 2px 0px;
+            padding: 1px;
+        }
+        QWidget#LoopHeader QLabel#LoopHeaderTitle {
+            color: #BFD4EC;
+            font-weight: 600;
+            font-size: 12px;
+        }
+        QWidget#LoopHeader QLabel#LoopHeaderHint {
+            color: #8DA0B5;
+            font-size: 11px;
+        }
+        QWidget#LoopHeader QSpinBox#LoopCountBox {
+            background: #232C36;
+            border: 1px solid #3E5470;
+            border-radius: 4px;
+            color: #BFD4EC;
+            padding: 1px 2px;
+        }
+        QWidget#LoopHeader QToolButton {
+            border: none;
+            background: transparent;
+            color: #8FB4DC;
+            font-size: 12px;
+        }
+        QWidget#LoopHeader QToolButton:hover {
+            background: #35485C;
+            border-radius: 4px;
+        }
+        QWidget#LoopHeader QToolButton#LoopDissolveBtn {
+            color: #8DA0B5;
+            padding: 1px 6px;
+        }
+        QWidget#LoopHeader QToolButton#LoopDissolveBtn:hover {
+            color: #E88A80;
+            background: #4A2E2E;
+            border-radius: 4px;
+        }
         QWidget#StepCard QLabel {
             color: #eee;
+        }
+        QWidget#StepCard QLabel#StepCondBadge {
+            background-color: #24382A;
+            color: #8FD69B;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 11px;
         }
         QWidget#StepCard QPushButton {
             border: none;

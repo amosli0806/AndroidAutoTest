@@ -14,7 +14,8 @@ from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from models.step_model import StepModel, Step
 from models.template_model import TemplateModel
 from views.template_dialog import TemplatePickerDialog, SaveTemplateDialog
-from utils.dialogs import WarningDialog, ConfirmDeleteDialog, ErrorDialog
+from utils.dialogs import (WarningDialog, ConfirmDeleteDialog, ErrorDialog,
+                           QuestionDialog)
 from views.step_list_view import StepListView
 from views.action_card_view import ActionCardView
 from views.element_selector_dialog import ElementSelectorDialog
@@ -96,6 +97,10 @@ class StepController(QObject):
         self.steps_preview.connect(self._on_steps_preview)
 
         self.step_view.step_dropped.connect(self._on_step_dropped)
+        self.step_view.loop_count_changed.connect(self._on_loop_count_changed)
+        self.step_view.loop_dissolve_requested.connect(self._on_loop_dissolve)
+        self.step_view.make_loop_requested.connect(self._on_make_loop)
+        self.step_view.edit_condition.connect(self._on_edit_condition)
         self.step_view.update_step.connect(self._on_update_step)
         self.step_view.delete_step.connect(self._on_delete_step)
         self.step_view.delete_steps.connect(self._on_delete_steps)
@@ -138,8 +143,13 @@ class StepController(QObject):
             if self.current_case_id is None:
                 self.step_view.set_steps([])
                 return
-            steps = self.model.get_steps_for_case(self.current_case_id)
-            self.step_view.set_steps(steps)
+            # 界面要「结构」（含循环块），执行要「展开」—— 两者不能混用：
+            # 给扁平的会把一个循环块画成 N 张重复卡片
+            structure = self.model.get_structure(self.current_case_id)
+            steps_by_id = {sid: self.model.get_step(sid)
+                           for sid in self.model.all_step_ids(self.current_case_id)}
+            steps_by_id = {k: v for k, v in steps_by_id.items() if v is not None}
+            self.step_view.set_structure(structure, steps_by_id)
             self.step_view._refresh_items()
             self.step_view.update()
             self.step_view.repaint()
@@ -158,8 +168,61 @@ class StepController(QObject):
         self.model.copy_steps_for_case(src_case_id, dst_case_id)
 
     def _on_step_dropped(self, from_idx, to_idx):
+        """拖拽落点：**按步骤 id 移动，不用 UI 行号**。
+
+        行号是「当前显示列表」的下标，过滤态下与数据层 case_steps 对不上，
+        拿它改数据会把步骤挪到别处（这个缺陷在加循环块之前就存在）。
+        """
+        if not self.current_case_id:
+            return
+        steps = self.step_view._current_steps
+        if not (0 <= from_idx < len(steps) and 0 <= to_idx < len(steps)):
+            return
+        src_step = steps[from_idx]
+        dst_step = steps[to_idx]
+        if src_step is dst_step:
+            return
+        self.model.move_step_to(self.current_case_id,
+                                src_step.id, dst_step.id,
+                                after=(to_idx > from_idx))
+        self.refresh_steps()
+
+    def _on_make_loop(self, step_ids):
+        """把选中的连续步骤包成循环块。"""
+        if not self.current_case_id or not step_ids:
+            return
+        if not self.model.make_loop(self.current_case_id, step_ids, 2):
+            show_toast(message="只能把连续的步骤包成一个循环块", duration=2500)
+            return
+        self.refresh_steps()
+
+    def _on_edit_condition(self, step_id):
+        """编辑一个步骤的执行条件。"""
+        step = self.model.get_step(step_id)
+        if step is None:
+            return
+        from views.dialogs.step_condition_dialog import StepConditionDialog
+        dlg = StepConditionDialog(step, self.step_view)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        if dlg.was_cleared:
+            self.model.update_step(step_id, clear_condition=True)
+        elif dlg.condition:
+            self.model.update_step(step_id, condition=dlg.condition)
+        self.refresh_steps()
+
+    def _on_loop_count_changed(self, index, count):
         if self.current_case_id:
-            self.model.move_step(self.current_case_id, from_idx, to_idx)
+            self.model.set_loop_count(self.current_case_id, int(index), int(count))
+            self.refresh_steps()
+
+    def _on_loop_dissolve(self, index):
+        if not self.current_case_id:
+            return
+        if QuestionDialog.ask(self.step_view, "拆开循环块",
+                              "块里的步骤会平铺回用例，不再重复执行。继续？",
+                              yes_text="拆开", no_text="取消"):
+            self.model.dissolve_loop(self.current_case_id, int(index))
             self.refresh_steps()
 
     def _on_update_step(self, step_id):

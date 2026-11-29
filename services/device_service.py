@@ -970,6 +970,106 @@ class DeviceService:
         duration = params.get('duration', 4)
         time.sleep(duration)
 
+    # ---------------- 条件步骤判定 ----------------
+    # 默认超时按定位方式分档：元素类 2 秒够用；图像要截图 + 模板匹配（几百毫秒
+    # 到 1 秒一次），2 秒只够试两三次，容易把「慢一点才出现」判成不满足
+    COND_TIMEOUT_ELEMENT = 2.0
+    COND_TIMEOUT_TEXT = 2.0
+    COND_TIMEOUT_IMAGE = 4.0
+
+    def eval_condition(self, cond: dict) -> bool:
+        """判定一个步骤条件：满足返回 True；不满足 / 超时返回 False。
+
+        与 `_perform_wait_for` 的区别只有一处：那个超时**抛错判失败**，
+        这个返回 False 让调用方走「跳过」。轮询思路是同一套。
+
+        定位方式的支持范围：
+          资源ID / 文本 / 描述 / XPath  → exists()
+          图像                          → _image_center() 截图匹配
+          坐标                          → 不支持（与显式等待一致）
+        """
+        from models.step_model import (COND_EXISTS, COND_NOT_EXISTS,
+                                       COND_TEXT_CONTAINS, COND_TEXT_EQUALS)
+
+        cond = cond or {}
+        kind = str(cond.get("kind") or COND_EXISTS)
+        loc_type = str(cond.get("locationType") or "资源ID")
+        if loc_type == "坐标":
+            raise ValueError("条件不支持坐标定位，请用资源ID / 文本 / 描述 / XPath / 图像")
+
+        default_timeout = {
+            "图像": self.COND_TIMEOUT_IMAGE,
+        }.get(loc_type, self.COND_TIMEOUT_TEXT if kind in
+              (COND_TEXT_CONTAINS, COND_TEXT_EQUALS) else self.COND_TIMEOUT_ELEMENT)
+        try:
+            timeout = float(cond.get("timeout") or default_timeout)
+        except (TypeError, ValueError):
+            timeout = default_timeout
+        timeout = max(0.0, min(10.0, timeout))
+
+        deadline = time.time() + timeout
+        # 轮询间隔：图像慢（一张图几百毫秒），元素/文本快
+        gap_limit = 1.0 if loc_type == "图像" else 0.3
+        while True:
+            if self._probe_condition_once(kind, loc_type, cond):
+                return True
+            remain = deadline - time.time()
+            if remain <= 0:
+                return False
+            time.sleep(min(gap_limit, remain))
+
+    def _probe_condition_once(self, kind: str, loc_type: str, cond: dict) -> bool:
+        """单次探测。图像参考图缺失属于配置错误，直接抛出去让调用方判失败。"""
+        from models.step_model import (COND_EXISTS, COND_NOT_EXISTS,
+                                       COND_TEXT_CONTAINS, COND_TEXT_EQUALS)
+
+        if kind in (COND_EXISTS, COND_NOT_EXISTS):
+            found = self._condition_element_found(loc_type, cond)
+            return found if kind == COND_EXISTS else not found
+
+        text = self._condition_element_text(loc_type, cond)
+        if text is None:
+            return False
+        expect = str(cond.get("expect") or "")
+        if kind == COND_TEXT_CONTAINS:
+            return expect in text
+        if kind == COND_TEXT_EQUALS:
+            return text.strip() == expect.strip()
+        return False
+
+    def _condition_element_found(self, loc_type: str, cond: dict) -> bool:
+        if loc_type == "图像":
+            try:
+                self._image_center(cond)
+                return True
+            except ValueError as e:
+                # 参考图不存在 = 配置错误，不能当成「没匹配到」——
+                # 否则图被删了会被当成「弹窗没出现」，一路静默跳过
+                if "参考图不存在" in str(e):
+                    raise
+                return False
+        obj = self._get_ui_object(loc_type, cond.get("locationValue", ""),
+                                  cond.get("instance"))
+        try:
+            return bool(obj.exists)
+        except Exception:
+            return False
+
+    def _condition_element_text(self, loc_type: str, cond: dict):
+        """取控件文本；图像和取不到都返回 None。"""
+        if loc_type == "图像":
+            return None
+        obj = self._get_ui_object(loc_type, cond.get("locationValue", ""),
+                                  cond.get("instance"))
+        try:
+            return obj.get_text() or ""
+        except Exception:
+            try:
+                info = obj.info or {}
+                return str(info.get("text") or "")
+            except Exception:
+                return None
+
     def _perform_wait_for(self, params):
         """显式等待：等元素出现 / 消失 / 可点击，到点就继续、超时才判失败。
 

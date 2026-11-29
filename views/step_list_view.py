@@ -2,7 +2,9 @@
 import os
 
 import qtawesome as qta
-from PyQt6.QtWidgets import QListWidget, QListWidgetItem, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QSizePolicy, QMenu
+from PyQt6.QtWidgets import (QListWidget, QListWidgetItem, QWidget, QHBoxLayout,
+                             QVBoxLayout, QLabel, QPushButton, QSizePolicy, QMenu,
+                             QSpinBox, QToolButton)
 from PyQt6.QtCore import pyqtSignal, Qt, QMimeData, QTimer, QSize
 from PyQt6.QtGui import QDrag, QResizeEvent
 from models.step_model import Step
@@ -33,6 +35,9 @@ class ParamChipLabel(QLabel):
 
 class StepListView(QListWidget):
     step_dropped = pyqtSignal(int, int)
+    # 循环块操作：(结构下标, 新次数) / 结构下标
+    loop_count_changed = pyqtSignal(int, int)
+    loop_dissolve_requested = pyqtSignal(int)
     update_step = pyqtSignal(int)
     delete_step = pyqtSignal(int)
     delete_steps = pyqtSignal(list)     # 批量删除：选中步骤的 id 列表
@@ -40,6 +45,8 @@ class StepListView(QListWidget):
     duplicate_step = pyqtSignal(int)
     save_as_template = pyqtSignal(list)   # 存为模板：选中步骤的 id（按列表顺序）
     insert_template = pyqtSignal(int)     # 插入模板：插入位置索引（-1 = 末尾）
+    make_loop_requested = pyqtSignal(list)   # 包成循环：选中步骤的 id
+    edit_condition = pyqtSignal(int)         # 编辑条件：步骤 id
     recording_state_changed = pyqtSignal(bool)
 
     def __init__(self, parent=None):
@@ -50,6 +57,9 @@ class StepListView(QListWidget):
         self._all_steps = []
         self._filter_text = ""
         self._original_steps = []
+        self._structure = None        # [步骤 id | LoopBlock]，None = 纯扁平
+        self._steps_by_id = {}
+        self._collapsed_loops = set()  # 折叠的块（按结构下标记）
         self._current_theme = ThemeMode.LIGHT
         self._has_wallpaper = False
         self._refresh_timer = QTimer()
@@ -219,7 +229,9 @@ class StepListView(QListWidget):
             pos = self.visualItemRect(item)
             if rect.intersects(pos):
                 widget = self.itemWidget(item)
-                if widget:
+                # 循环块头不是步骤卡片，没有 update_display / _refresh_layout；
+                # 不判一下会抛 AttributeError，而 Qt 在槽里遇到异常会直接崩进程
+                if widget is not None and hasattr(widget, 'update_display'):
                     widget.update_display(i)
                     widget._refresh_layout()
         self.update()
@@ -301,6 +313,12 @@ class StepListView(QListWidget):
                 menu_icon('fa6s.bookmark', '#1976d2'), "存为步骤模板")
             tpl_insert = menu.addAction(
                 menu_icon('fa6s.file-import', '#1976d2'), "插入步骤模板")
+            loop_act = menu.addAction(
+                menu_icon('fa6s.rotate', '#7E57C2'), "包成循环块")
+            cond_act = None
+            if len(ids) == 1:
+                cond_act = menu.addAction(
+                    menu_icon('fa6s.filter', '#00897B'), "设置执行条件…")
             menu.addSeparator()
             if len(ids) == 1:
                 act = menu.addAction(menu_icon('fa6s.trash-can', '#e74c3c'),
@@ -312,6 +330,8 @@ class StepListView(QListWidget):
             # 没选中也要能插模板：新建用例时「先插一段标准前置」是最常见的用法
             tpl_insert = menu.addAction(
                 menu_icon('fa6s.file-import', '#1976d2'), "插入步骤模板")
+            loop_act = None
+            cond_act = None
 
         chosen = menu.exec(event.globalPos())
         if chosen is None:
@@ -322,6 +342,10 @@ class StepListView(QListWidget):
             self.save_as_template.emit(ids)
         elif chosen == tpl_insert:
             self.insert_template.emit(insert_at)
+        elif loop_act is not None and chosen == loop_act:
+            self.make_loop_requested.emit(ids)
+        elif cond_act is not None and chosen == cond_act:
+            self.edit_condition.emit(ids[0])
         elif act is not None and chosen == act:
             self.delete_steps.emit(ids)
 
@@ -348,16 +372,50 @@ class StepListView(QListWidget):
             self.scrollToItem(first_item, QListWidget.ScrollHint.PositionAtCenter)
 
     def set_steps(self, steps):
+        """扁平渲染（无循环块时走这里，也是过滤态的唯一入口）。"""
+        self._structure = None
+        self._steps_by_id = {}
         self._original_steps = steps[:] if steps else []
         self._all_steps = steps
         self._filter_text = ""
         self._current_steps = steps[:]
         self._rebuild()
 
+    def set_structure(self, structure, steps_by_id):
+        """按结构渲染：structure 是 [步骤 id | LoopBlock]，块会画出块头 + 缩进子步骤。
+
+        过滤态会自动退回扁平（见 filter_steps）—— 用户搜的是「某一步」，
+        这时候还在意块边界反而挡事。
+        """
+        self._structure = list(structure or [])
+        self._steps_by_id = dict(steps_by_id or {})
+        flat = []
+        for item in self._structure:
+            children = (getattr(item, "children", None)
+                        if not isinstance(item, int) else None)
+            ids = [item] if isinstance(item, int) else list(children or [])
+            for sid in ids:
+                step = self._steps_by_id.get(int(sid))
+                if step is not None:
+                    flat.append(step)
+        self._all_steps = flat
+        self._original_steps = flat[:]
+        self._filter_text = ""
+        self._current_steps = flat[:]
+        self._rebuild()
+
     def filter_steps(self, text):
         self._filter_text = text.strip().lower()
+        # 过滤态禁用拖拽：dropEvent 传的是 UI 行号，过滤后与数据层下标对不上，
+        # 拖一下就会把步骤挪到别处（无循环块时就已经存在的缺陷）
+        self.setDragEnabled(not self._filter_text)
         if not self._filter_text:
-            self.set_steps(self._original_steps if self._original_steps else self._all_steps)
+            # 退出筛选：有结构就按结构复原，否则按扁平复原
+            if self._structure is not None:
+                self.set_structure(self._structure, self._steps_by_id)
+            else:
+                self.set_steps(self._original_steps if self._original_steps
+                               else self._all_steps)
             return
         filtered = []
         for step in self._all_steps:
@@ -400,17 +458,12 @@ class StepListView(QListWidget):
             self.placeholder_label.raise_()
         else:
             self.placeholder_label.hide()
-            for step in self._current_steps:
-                item = QListWidgetItem()
-                widget = StepCardWidget(step, self.element_controller)
-                widget._has_wallpaper = self._has_wallpaper
-                widget.apply_theme(self._current_theme)
-                widget.update_signal.connect(self.update_step)
-                widget.delete_signal.connect(self.delete_step)
-                widget.duplicate_signal.connect(self.duplicate_step)
-                item.setSizeHint(widget.sizeHint())
-                self.addItem(item)
-                self.setItemWidget(item, widget)
+            # 有结构且不在过滤态 → 画出循环块；否则一律扁平
+            if self._structure is not None and not self._filter_text:
+                self._rebuild_structure()
+            else:
+                for step in self._current_steps:
+                    self._append_card(step, None)
             self.doItemsLayout()
         self.setCurrentItem(None)
 
@@ -418,6 +471,57 @@ class StepListView(QListWidget):
             scroll_bar.setValue(scroll_value)
 
         QTimer.singleShot(10, self._refresh_items)
+
+    def _append_card(self, step, indent_from: int):
+        """加一张步骤卡片。indent_from 不为 None 表示它属于某个循环块。"""
+        item = QListWidgetItem()
+        widget = StepCardWidget(step, self.element_controller)
+        if indent_from is not None:
+            widget.set_indented(True)
+            widget.loop_owner = indent_from
+        widget._has_wallpaper = self._has_wallpaper
+        widget.apply_theme(self._current_theme)
+        widget.update_signal.connect(self.update_step)
+        widget.delete_signal.connect(self.delete_step)
+        widget.duplicate_signal.connect(self.duplicate_step)
+        item.setSizeHint(widget.sizeHint())
+        self.addItem(item)
+        self.setItemWidget(item, widget)
+
+    def _rebuild_structure(self):
+        for index, node in enumerate(self._structure or []):
+            if isinstance(node, int):
+                self._append_card(self._steps_by_id.get(node), None)
+                continue
+            # 循环块：块头 + 缩进子步骤
+            self._append_loop_header(index, node)
+            if index in self._collapsed_loops:
+                continue
+            for sid in (getattr(node, "children", None) or []):
+                step = self._steps_by_id.get(int(sid))
+                if step is not None:
+                    self._append_card(step, index)
+
+    def _append_loop_header(self, index: int, block):
+        item = QListWidgetItem()
+        widget = LoopHeaderWidget(int(getattr(block, "count", 1)),
+                                  len(getattr(block, "children", None) or []),
+                                  collapsed=index in self._collapsed_loops)
+        widget.count_changed.connect(
+            lambda value, i=index: self.loop_count_changed.emit(i, int(value)))
+        widget.toggle_collapse.connect(lambda i=index: self._toggle_loop(i))
+        widget.dissolve_requested.connect(
+            lambda i=index: self.loop_dissolve_requested.emit(i))
+        item.setSizeHint(widget.sizeHint())
+        self.addItem(item)
+        self.setItemWidget(item, widget)
+
+    def _toggle_loop(self, index: int):
+        if index in self._collapsed_loops:
+            self._collapsed_loops.discard(index)
+        else:
+            self._collapsed_loops.add(index)
+        self._rebuild()
         QTimer.singleShot(100, self._refresh_items)
 
     def _refresh_items(self):
@@ -428,7 +532,8 @@ class StepListView(QListWidget):
         for i in range(self.count()):
             item = self.item(i)
             widget = self.itemWidget(item)
-            if widget:
+            # 块头没有 update_display（上面那处同理）
+            if widget is not None and hasattr(widget, 'update_display'):
                 widget.update_display(i)
                 widget._refresh_layout()
                 widget.updateGeometry()
@@ -452,6 +557,77 @@ class StepListView(QListWidget):
         scroll_bar = self.verticalScrollBar()
         if scroll_bar:
             scroll_bar.setValue(0)
+
+
+class LoopHeaderWidget(QWidget):
+    """循环块的头：显示次数、可折叠、可改次数、可拆块。
+
+    块头单独一张卡片（而不是把「×3」画在第一步上），是因为它代表的是
+    「这一组重复几次」，属于容器的属性，不是某一步的属性。
+    """
+
+    count_changed = pyqtSignal(int)
+    toggle_collapse = pyqtSignal()
+    dissolve_requested = pyqtSignal()
+
+    def __init__(self, count: int, child_count: int, collapsed: bool = False,
+                 parent=None):
+        super().__init__(parent)
+        self.setObjectName("LoopHeader")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAutoFillBackground(False)
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(10, 6, 8, 6)
+        row.setSpacing(8)
+
+        self.collapse_btn = QToolButton()
+        self.collapse_btn.setObjectName("LoopCollapseBtn")
+        self.collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.collapse_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.collapse_btn.setToolTip("折叠 / 展开这个循环块")
+        self.collapse_btn.clicked.connect(self.toggle_collapse.emit)
+        row.addWidget(self.collapse_btn)
+        self._set_collapsed(collapsed)
+
+        title = QLabel("循环")
+        title.setObjectName("LoopHeaderTitle")
+        row.addWidget(title)
+
+        self.count_box = QSpinBox()
+        self.count_box.setObjectName("LoopCountBox")
+        self.count_box.setRange(1, 999)
+        self.count_box.setValue(max(1, int(count)))
+        self.count_box.setFixedWidth(62)
+        self.count_box.setToolTip("这个块重复执行几次（1~999）")
+        self.count_box.valueChanged.connect(self.count_changed.emit)
+        row.addWidget(self.count_box)
+
+        unit = QLabel("次")
+        unit.setObjectName("LoopHeaderHint")
+        row.addWidget(unit)
+
+        hint = QLabel(f"· 内含 {child_count} 步")
+        hint.setObjectName("LoopHeaderHint")
+        row.addWidget(hint)
+        row.addStretch()
+
+        self.dissolve_btn = QToolButton()
+        self.dissolve_btn.setObjectName("LoopDissolveBtn")
+        self.dissolve_btn.setText("拆开")
+        self.dissolve_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.dissolve_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.dissolve_btn.setToolTip("把块里的步骤平铺回用例，不再循环")
+        self.dissolve_btn.clicked.connect(self.dissolve_requested.emit)
+        row.addWidget(self.dissolve_btn)
+
+    def _set_collapsed(self, collapsed: bool):
+        self._collapsed = bool(collapsed)
+        # 箭头方向表达状态，不额外写「已折叠」三个字
+        self.collapse_btn.setText("▸" if collapsed else "▾")
+
+    def set_collapsed(self, collapsed: bool):
+        self._set_collapsed(collapsed)
 
 
 class StepCardWidget(QWidget):
@@ -529,6 +705,16 @@ class StepCardWidget(QWidget):
         self.setup_ui()
         self.update_style()
 
+    def set_indented(self, indented: bool):
+        """循环块内的步骤往里缩一档，靠左边距表达层级。"""
+        layout = self.layout()
+        if layout is None:
+            return
+        left = 34 if indented else 10
+        layout.setContentsMargins(left, 10, 10, 10)
+        # 不要在这里 setStyleSheet —— 那会整份覆盖 theme.py 里给 #StepCard 的样式
+        # （文字颜色、背景、圆角全丢，卡片变成白底白字）。层级只靠缩进表达。
+
     def setup_ui(self):
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
@@ -563,6 +749,13 @@ class StepCardWidget(QWidget):
         self.name_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         row1.addWidget(self.name_label, 1)
         layout.addLayout(row1)
+
+        # 条件徽标：只有挂了条件才显示，免得给无条件步骤也塞一行灰字
+        self.cond_label = QLabel()
+        self.cond_label.setObjectName("StepCondBadge")
+        self.cond_label.setWordWrap(True)
+        self.cond_label.setVisible(False)
+        layout.addWidget(self.cond_label)
 
         layout.addSpacing(4)
 
@@ -790,6 +983,15 @@ class StepCardWidget(QWidget):
             f"padding: 1px 6px; border-radius: 8px; font-weight: 600; color: white; "
             f"background-color: {self.COLOR_MAP.get(self.step.type, '#333')}; font-size: 11px;"
         )
+
+        # 1.5 条件徽标
+        cond = getattr(self.step, "condition", None)
+        if cond:
+            from models.step_model import describe_condition
+            self.cond_label.setText(f"仅当 {describe_condition(cond)} 时执行")
+            self.cond_label.setVisible(True)
+        else:
+            self.cond_label.setVisible(False)
 
         # 2. name_label
         elem_id = self.step.params.get('element_id')

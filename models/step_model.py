@@ -7,24 +7,117 @@ from typing import List, Dict, Any, Optional
 from utils.app_paths import data_path
 
 
+# 条件类型：满足才执行，否则跳过（不算失败）
+COND_EXISTS = "exists"              # 元素存在
+COND_NOT_EXISTS = "not_exists"      # 元素不存在
+COND_TEXT_CONTAINS = "text_contains"
+COND_TEXT_EQUALS = "text_equals"
+CONDITIONS = (COND_EXISTS, COND_NOT_EXISTS, COND_TEXT_CONTAINS, COND_TEXT_EQUALS)
+
+
 @dataclass
 class Step:
     id: int
     type: str
     name: str
     params: Dict[str, Any] = field(default_factory=dict)
+    # 执行条件：None = 无条件。结构见 models/step_model.CONDITIONS
+    # {"kind":"exists", "locationType":"资源ID", "locationValue":"...", "timeout":2}
+    condition: Optional[Dict[str, Any]] = None
 
     def to_dict(self):
-        return {
+        data = {
             'id': self.id,
             'type': self.type,
             'name': self.name,
             'params': self.params
         }
+        # 只在有值时才写：老文件里没有这个键，保持不写可以让 diff 干净
+        if self.condition:
+            data['condition'] = self.condition
+        return data
 
     @classmethod
     def from_dict(cls, data):
-        return cls(id=data['id'], type=data['type'], name=data['name'], params=data.get('params', {}))
+        cond = data.get('condition')
+        return cls(id=data['id'], type=data['type'], name=data['name'],
+                   params=data.get('params', {}),
+                   condition=cond if isinstance(cond, dict) and cond else None)
+
+
+# 循环块的 kind 标记。case_steps 里一个元素可以是：
+#   int              —— 普通步骤 id
+#   {"kind":"loop",  —— 循环块，count 次重复 children 里的步骤
+#    "count": 3, "children": [12, 13]}
+LOOP_KIND = "loop"
+LOOP_MAX_COUNT = 999
+# 展开后的总步数上限：手滑把 999 × 999 写下去会卡死执行器
+EXPAND_MAX_STEPS = 5000
+
+
+@dataclass
+class LoopBlock:
+    """一个循环块。count 次重复 children（都是步骤 id）。"""
+    count: int = 2
+    children: List[int] = field(default_factory=list)
+
+    def to_dict(self):
+        return {"kind": LOOP_KIND, "count": int(self.count),
+                "children": [int(c) for c in self.children]}
+
+    @classmethod
+    def from_dict(cls, data):
+        return cls(
+            count=max(1, min(LOOP_MAX_COUNT, int(data.get("count") or 1))),
+            children=[int(c) for c in (data.get("children") or [])])
+
+
+@dataclass
+class StepRef:
+    """展开后的「一步」：代理 Step 的属性，额外带轮次信息。
+
+    为什么不能直接返回 Step：循环体里的同一步骤会展开成 N 份，但它们指向
+    同一个 Step 对象（步骤池里 id 唯一），`enumerate` 只能给出扁平序号，
+    拿不到「第几轮」。用一层薄包装挂住轮次，调用方原有的
+    `step.type` / `step.params` / `step.id` 全部照旧可用。
+    """
+    step: Step
+    round_index: int = 0        # 1 起的轮次；0 = 不在循环里
+    round_total: int = 0        # 总轮数；0 = 不在循环里
+    source_id: int = 0          # 原始步骤 id（= step.id，显式存一份便于报告）
+
+    def __post_init__(self):
+        if not self.source_id:
+            self.source_id = self.step.id
+
+    def __getattr__(self, name):
+        # 只在正常属性找不到时触发，self.step 是 dataclass 字段，能正常访问
+        return getattr(self.step, name)
+
+    @property
+    def in_loop(self) -> bool:
+        return self.round_total > 0
+
+    def to_dict(self):
+        return self.step.to_dict()
+
+
+def describe_condition(cond) -> str:
+    """把条件转成一句人话，给日志与步骤卡片用。"""
+    if not isinstance(cond, dict) or not cond:
+        return ""
+    kind = str(cond.get("kind") or COND_EXISTS)
+    loc = str(cond.get("locationValue") or "").strip() or "（未设定位值）"
+    expect = str(cond.get("expect") or "")
+    if kind == COND_EXISTS:
+        return f"{loc} 存在"
+    if kind == COND_NOT_EXISTS:
+        return f"{loc} 不存在"
+    if kind == COND_TEXT_CONTAINS:
+        return f"{loc} 含「{expect}」"
+    if kind == COND_TEXT_EQUALS:
+        return f"{loc} 等于「{expect}」"
+    return loc
 
 
 def _normalize_step_params(params):
@@ -55,7 +148,8 @@ class StepModel:
     def __init__(self):
         self._id_counter = 1
         self._steps: Dict[int, Step] = {}
-        self.case_steps: Dict[str, List[int]] = {}
+        # 元素可以是 int（步骤 id）或循环块 dict，见 LOOP_KIND
+        self.case_steps: Dict[str, List[Any]] = {}
         self.load()
 
     def load(self):
@@ -119,9 +213,90 @@ class StepModel:
             self._id_counter += 1
         self.case_steps['case1'] = case1_steps
 
-    def get_steps_for_case(self, case_id: str) -> List[Step]:
-        step_ids = self.case_steps.get(case_id, [])
-        return [self._steps[sid] for sid in step_ids if sid in self._steps]
+    # ---------------- 结构与展开 ----------------
+    def get_step(self, step_id: int):
+        """按 id 取步骤（界面渲染结构时按 id 查）。"""
+        return self._steps.get(int(step_id))
+
+    def get_structure(self, case_id: str) -> List[Any]:
+        """用例的原始结构：`[int | LoopBlock]`，给界面渲染块用。
+
+        界面要的是「这里有个循环块，里面两步」，不能拿展开后的扁平列表 ——
+        那会把一个块画成 N 张重复卡片。
+        """
+        out: List[Any] = []
+        for item in self.case_steps.get(case_id, []):
+            if isinstance(item, dict) and item.get("kind") == LOOP_KIND:
+                out.append(LoopBlock.from_dict(item))
+            elif isinstance(item, int):
+                out.append(item)
+        return out
+
+    def get_steps_for_case(self, case_id: str) -> List[StepRef]:
+        """展开成扁平步骤列表（执行 / MCP / 计数都用这个）。
+
+        循环块按 count 展开成 N 份，每份带 round_index（1 起）与 round_total。
+        调用方照旧读 `step.type` / `step.params`，StepRef 会把属性转发给 Step。
+        """
+        refs: List[StepRef] = []
+        for item in self.case_steps.get(case_id, []):
+            if isinstance(item, int):
+                step = self._steps.get(item)
+                if step is not None:
+                    refs.append(StepRef(step))
+                continue
+            if not isinstance(item, dict) or item.get("kind") != LOOP_KIND:
+                continue
+            block = LoopBlock.from_dict(item)
+            if not block.children:
+                continue
+            for round_index in range(1, block.count + 1):
+                for sid in block.children:
+                    step = self._steps.get(int(sid))
+                    if step is not None:
+                        refs.append(StepRef(step, round_index=round_index,
+                                            round_total=block.count))
+        return refs
+
+    def count_expanded_steps(self, case_id: str) -> int:
+        """展开后的步数（执行前校验上限用，不构造 StepRef）。"""
+        total = 0
+        for item in self.case_steps.get(case_id, []):
+            if isinstance(item, int):
+                total += 1
+            elif isinstance(item, dict) and item.get("kind") == LOOP_KIND:
+                children = item.get("children") or []
+                total += max(0, int(item.get("count") or 0)) * len(children)
+        return total
+
+    def all_step_ids(self, case_id: str) -> List[int]:
+        """用例里所有步骤 id（含块内），按展开顺序 —— 删除 / 校验用。"""
+        ids: List[int] = []
+        for item in self.case_steps.get(case_id, []):
+            if isinstance(item, int):
+                ids.append(item)
+            elif isinstance(item, dict) and item.get("kind") == LOOP_KIND:
+                ids.extend(int(c) for c in (item.get("children") or []))
+        return ids
+
+    def find_step_location(self, case_id: str, step_id: int):
+        """定位一个步骤在结构里的位置。
+
+        返回 (容器列表, 下标, 所在块或 None)。容器可能是顶层列表，也可能是块的
+        children —— 调用方拿它直接做增删。
+        """
+        seq = self.case_steps.get(case_id, [])
+        try:
+            return seq, seq.index(step_id), None
+        except ValueError:
+            pass
+        for item in seq:
+            if not isinstance(item, dict) or item.get("kind") != LOOP_KIND:
+                continue
+            children = item.get("children") or []
+            if step_id in children:
+                return children, children.index(step_id), item
+        return None, -1, None
 
     def add_step_to_case(self, case_id: str, step: Step) -> int:
         step.params = _normalize_step_params(step.params)
@@ -160,22 +335,48 @@ class StepModel:
         if step_id in self._steps:
             del self._steps[step_id]
         if case_id and case_id in self.case_steps:
-            if step_id in self.case_steps[case_id]:
-                self.case_steps[case_id].remove(step_id)
+            container, idx, _block = self.find_step_location(case_id, step_id)
+            if container is not None:
+                container.pop(idx)
+                self._dissolve_empty_loops(case_id)
         self.save()
 
-    def update_step(self, step_id: int, name: str = None, params: dict = None):
+    def _dissolve_empty_loops(self, case_id: str):
+        """块里没步骤了就整块移除。
+
+        不做「空块不允许保存」的拦截：块空了本身就是废数据，留一个空壳在界面上
+        既没法渲染也没法执行，还会在执行时被跳过得莫名其妙。
+        """
+        seq = self.case_steps.get(case_id)
+        if not seq:
+            return
+        seq[:] = [item for item in seq
+                  if not (isinstance(item, dict) and item.get("kind") == LOOP_KIND
+                          and not (item.get("children") or []))]
+
+    def update_step(self, step_id: int, name: str = None, params: dict = None,
+                    condition: dict = None, clear_condition: bool = False):
+        """改步骤。condition 传 dict 则覆盖；clear_condition=True 则清空。
+
+        两者分开是因为「不改条件」与「把条件删掉」都得能表达 ——
+        只用一个默认 None 无法区分。
+        """
         if step_id in self._steps:
             step = self._steps[step_id]
             if name is not None:
                 step.name = name
             if params is not None:
                 step.params = _normalize_step_params(params)
+            if clear_condition:
+                step.condition = None
+            elif condition is not None:
+                step.condition = condition
             self.save()
             return True
         return False
 
     def move_step(self, case_id: str, from_index: int, to_index: int):
+        """按**结构层下标**移动（顶层列表位置，块整体算一个）。"""
         if case_id in self.case_steps:
             steps = self.case_steps[case_id]
             if 0 <= from_index < len(steps) and 0 <= to_index < len(steps):
@@ -183,6 +384,80 @@ class StepModel:
                 self.save()
                 return True
         return False
+
+    def move_step_to(self, case_id: str, step_id: int, target_id: int,
+                     after: bool = False) -> bool:
+        """把 step_id 挪到 target_id 前 / 后，**只允许同层**。
+
+        界面拖拽用这个，不用行号：过滤态下 UI 行号与数据层下标对不上，
+        拿行号改数据会挪错位置（这个缺陷在没有循环块时就存在）。
+
+        v1 不支持跨层移动（从块内拖到块外、或反过来）—— 跨层语义容易产生
+        「拖出去之后块空了怎么办」这类连带问题，先不做。
+        """
+        if step_id == target_id:
+            return False
+        src, src_idx, src_block = self.find_step_location(case_id, step_id)
+        dst, _dst_idx, dst_block = self.find_step_location(case_id, target_id)
+        if src is None or dst is None:
+            return False
+        if (src_block is None) != (dst_block is None):
+            return False          # 跨层：忽略
+        item = src.pop(src_idx)
+        dst_idx = dst.index(target_id)
+        dst.insert(dst_idx + (1 if after else 0), item)
+        self.save()
+        return True
+
+    # ---------------- 循环块 ----------------
+    def make_loop(self, case_id: str, step_ids: List[int], count: int = 2) -> bool:
+        """把顶层连续的一批步骤包成一个循环块。
+
+        只接受顶层、连续的步骤：非连续会把中间那些步骤也卷进来，
+        而块内顺序必须等于原顺序，否则用户按下的那一下会改变执行次序。
+        """
+        ids = [int(x) for x in (step_ids or [])]
+        if len(ids) < 1:
+            return False
+        seq = self.case_steps.get(case_id)
+        if not seq:
+            return False
+        positions = []
+        for sid in ids:
+            if sid not in seq:
+                return False
+            positions.append(seq.index(sid))
+        positions.sort()
+        if positions != list(range(positions[0], positions[0] + len(positions))):
+            return False
+        block = LoopBlock(count=max(1, min(LOOP_MAX_COUNT, int(count))),
+                          children=ids)
+        seq[positions[0]:positions[-1] + 1] = [block.to_dict()]
+        self.save()
+        return True
+
+    def dissolve_loop(self, case_id: str, index: int) -> bool:
+        """拆块：把 children 平铺回顶层（下标是结构层位置）。"""
+        seq = self.case_steps.get(case_id)
+        if not seq or not (0 <= index < len(seq)):
+            return False
+        item = seq[index]
+        if not (isinstance(item, dict) and item.get("kind") == LOOP_KIND):
+            return False
+        seq[index:index + 1] = [int(c) for c in (item.get("children") or [])]
+        self.save()
+        return True
+
+    def set_loop_count(self, case_id: str, index: int, count: int) -> bool:
+        seq = self.case_steps.get(case_id)
+        if not seq or not (0 <= index < len(seq)):
+            return False
+        item = seq[index]
+        if not (isinstance(item, dict) and item.get("kind") == LOOP_KIND):
+            return False
+        item["count"] = max(1, min(LOOP_MAX_COUNT, int(count)))
+        self.save()
+        return True
 
     def duplicate_step(self, step_id: int, case_id: str) -> Optional[Step]:
         if step_id in self._steps and case_id in self.case_steps:
@@ -196,28 +471,48 @@ class StepModel:
             else:
                 new_step.name = ""
             self._steps[new_step.id] = new_step
-            self.case_steps[case_id].append(new_step.id)
+            # 插在原步骤后面（同层）：追加到末尾会跑到块外，语义说不清
+            container, idx, _block = self.find_step_location(case_id, step_id)
+            if container is not None:
+                container.insert(idx + 1, new_step.id)
+            else:
+                self.case_steps[case_id].append(new_step.id)
             self.save()
             return new_step
         return None
 
     def copy_steps_for_case(self, src_case_id: str, dst_case_id: str):
         """复制一个用例的所有步骤到另一个用例"""
-        if src_case_id in self.case_steps:
-            src_ids = self.case_steps[src_case_id]
-            dst_ids = []
-            for sid in src_ids:
-                orig = self._steps[sid]
-                import copy
-                new_step = copy.deepcopy(orig)
-                new_step.id = self._id_counter
-                self._id_counter += 1
-                self._steps[new_step.id] = new_step
-                dst_ids.append(new_step.id)
-            self.case_steps[dst_case_id] = dst_ids
-            self.save()
-            return True
-        return False
+        if src_case_id not in self.case_steps:
+            return False
+
+        def clone(old_id: int) -> Optional[int]:
+            orig = self._steps.get(int(old_id))
+            if orig is None:
+                return None
+            new_step = copy.deepcopy(orig)
+            new_step.id = self._id_counter
+            self._id_counter += 1
+            self._steps[new_step.id] = new_step
+            return new_step.id
+
+        dst_seq: List[Any] = []
+        for item in self.case_steps[src_case_id]:
+            if isinstance(item, int):
+                nid = clone(item)
+                if nid is not None:
+                    dst_seq.append(nid)
+                continue
+            if isinstance(item, dict) and item.get("kind") == LOOP_KIND:
+                children = [c for c in (clone(x) for x in
+                                        (item.get("children") or [])) if c is not None]
+                if children:
+                    dst_seq.append({"kind": LOOP_KIND,
+                                    "count": int(item.get("count") or 2),
+                                    "children": children})
+        self.case_steps[dst_case_id] = dst_seq
+        self.save()
+        return True
 
     # ------------------------------------------------------------------
     # 孤儿数据的回收与体积估算（设置页「清理缓存」）
@@ -242,7 +537,15 @@ class StepModel:
         for key in removed_keys:
             del self.case_steps[key]
 
-        referenced = {sid for ids in self.case_steps.values() for sid in ids}
+        referenced = set()
+        for seq in self.case_steps.values():
+            for item in seq:
+                if isinstance(item, int):
+                    referenced.add(item)
+                elif isinstance(item, dict) and item.get("kind") == LOOP_KIND:
+                    # 块内步骤也是被引用的。不展开这一层的话，「清理缓存」
+                    # 会把所有循环体当成孤儿删掉。
+                    referenced.update(int(c) for c in (item.get("children") or []))
         removed_ids = [sid for sid in self._steps if sid not in referenced]
 
         if not removed_keys and not removed_ids:
