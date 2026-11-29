@@ -35,7 +35,7 @@ from PyQt6.QtWidgets import (
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 import qtawesome as qta
-from utils.icons import menu_icon
+from utils.icons import menu_icon, MENU_PRIMARY, MENU_DANGER
 
 from models.voice_model import (
     DEFAULT_DELAY, DEFAULT_WAKE_WORD, KIND_PHRASE, KIND_VERIFY, KIND_WAKE,
@@ -1042,10 +1042,8 @@ class VoiceView(QWidget):
 
         menu = QMenu()
 
-        # 图标颜色跟主题走：qta 生成的是位图，QSS 改不了颜色，只能在这里按主题选。
-        # 取色与「语音管理 ▾」下拉菜单（_apply_voice_menu_theme）保持一致。
-        is_dark = self._current_theme == ThemeMode.DARK
-        icon_color = "#bbbbbb" if is_dark else "#555555"
+        # 与全局右键菜单同一套语义配色：常规动作蓝、删除红
+        icon_color = MENU_PRIMARY
 
         # 「新建分组」任何时候都有：空白 / 分组 / 用例上右键都能建顶层分组
         menu.addAction(menu_icon('fa6s.plus', icon_color), "新建分组",
@@ -1071,7 +1069,7 @@ class VoiceView(QWidget):
         if multi:
             menu.addSeparator()
             menu.addAction(
-                menu_icon('fa6s.trash', '#e74c3c'), f"删除选中的 {len(selected)} 项",
+                menu_icon('fa6s.trash', MENU_DANGER), f"删除选中的 {len(selected)} 项",
                 self._on_delete_selected)
             menu.exec(self.tree.viewport().mapToGlobal(pos))
             return
@@ -1096,7 +1094,7 @@ class VoiceView(QWidget):
             menu.addSeparator()
             menu.addAction(menu_icon('fa6s.pen', icon_color), "重命名",
                            lambda: self._on_rename_node(kind, node_id))
-            menu.addAction(menu_icon('fa6s.trash', icon_color), "删除",
+            menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除",
                            lambda: self._on_delete_node(kind, node_id))
 
         menu.exec(self.tree.viewport().mapToGlobal(pos))

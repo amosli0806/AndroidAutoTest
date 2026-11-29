@@ -9,6 +9,8 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QIcon, QFont, QAction, QColor
 from models.element_model import ElementModel, Element, LOC_TYPES
 from utils import element_table
+from utils.icons import (menu_icon, MENU_PRIMARY,
+                         MENU_CONFIG, MENU_DANGER)
 from utils.android_packages import SYSTEM_UI_PACKAGES
 from utils.toast import show_toast
 from utils.dialogs import ConfirmDeleteDialog, ErrorDialog, WarningDialog
@@ -233,9 +235,11 @@ class ElementManagerView(QWidget):
         from utils.more_button import make_more_button
         self.more_btn, self._more_menu = make_more_button(
             self, "导入元素 / 导出元素")
-        self.import_action = self._more_menu.addAction("导入元素…")
+        self.import_action = self._more_menu.addAction(
+            menu_icon('fa6s.file-import', MENU_PRIMARY), "导入元素…")
         self.import_action.triggered.connect(self._on_import)
-        self.export_action = self._more_menu.addAction("导出元素…")
+        self.export_action = self._more_menu.addAction(
+            menu_icon('fa6s.file-export', MENU_PRIMARY), "导出元素…")
         self.export_action.triggered.connect(self._on_export)
         # 弹层出现前同步可用性（导出要有选中行才亮）
         self._more_menu.aboutToShow.connect(self._sync_more_actions)
@@ -419,22 +423,26 @@ class ElementManagerView(QWidget):
             return
         menu = QMenu()
         if len(selected_ids) == 1:
-            verify_action = QAction("验证元素")
+            verify_action = QAction(menu_icon('fa6s.circle-check', MENU_CONFIG),
+                                    "验证元素")
             verify_action.triggered.connect(lambda: self.verify_element_signal.emit(selected_ids[0]))
             menu.addAction(verify_action)
-            repick_action = QAction("重新拾取定位")
+            repick_action = QAction(menu_icon('fa6s.crosshairs', MENU_CONFIG),
+                                    "重新拾取定位")
             repick_action.triggered.connect(
                 lambda: self._on_repick(selected_ids[0]))
             menu.addAction(repick_action)
             menu.addSeparator()
         else:
             # 多选：一次读屏把所有选中元素都判完（每个元素单独 exists 会 dump N 次）
-            batch_action = QAction(f"验证选中的 {len(selected_ids)} 个（一次读屏）")
+            batch_action = QAction(menu_icon('fa6s.circle-check', MENU_CONFIG),
+                                   f"验证选中的 {len(selected_ids)} 个（一次读屏）")
             batch_action.triggered.connect(
                 lambda: self._verify_selected(selected_ids))
             menu.addAction(batch_action)
             menu.addSeparator()
-        delete_action = QAction(f"删除选中的 {len(selected_ids)} 个元素")
+        delete_action = QAction(menu_icon('fa6s.trash', MENU_DANGER),
+                                f"删除选中的 {len(selected_ids)} 个元素")
         delete_action.triggered.connect(lambda: self._batch_delete_elements(selected_ids))
         menu.addAction(delete_action)
         menu.exec(self.table.viewport().mapToGlobal(pos))

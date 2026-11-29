@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (QComboBox, QFrame, QGraphicsDropShadowEffect,
                              QVBoxLayout, QWidget)
 
 from utils.dialogs import AutoFreeDialog, QuestionDialog
-from utils.icons import menu_icon
+from utils.icons import menu_icon, MENU_PRIMARY
 from utils.step_params import TYPE_NAMES
 from utils.toast import show_toast
 
@@ -364,7 +364,7 @@ class TemplatePickerDialog(AutoFreeDialog):
 
         from PyQt6.QtWidgets import QMenu
         menu = QMenu(self)
-        act_rename = menu.addAction(menu_icon('fa6s.pen', '#1976d2'), "重命名…")
+        act_rename = menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "重命名…")
         act_delete = menu.addAction(menu_icon('fa6s.trash-can', '#e74c3c'), "删除")
         chosen = menu.exec(self._list.viewport().mapToGlobal(pos))
         if chosen is act_rename:

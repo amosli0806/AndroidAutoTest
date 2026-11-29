@@ -36,6 +36,8 @@ from PyQt6.QtWidgets import (
 
 from models.knowledge_model import CATEGORIES
 from utils import tree_state
+from utils.icons import (menu_icon, MENU_PRIMARY, MENU_CONFIG,
+                         MENU_DANGER)
 from utils.dialogs import ConfirmDeleteDialog, InputDialog, QuestionDialog, WarningDialog
 from views.dialogs.kb_import_dialog import KbImportDialog
 from utils.flow_layout import FlowLayout
@@ -356,10 +358,12 @@ class MarkdownEditor(QTextEdit):
         if code_text or link_title:
             menu.addSeparator()
         if code_text:
-            copy_act = menu.addAction("复制这条命令")
+            copy_act = menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY),
+                                      "复制这条命令")
             copy_act.triggered.connect(
                 lambda: self.code_action.emit("copy", code_text))
-            adb_act = menu.addAction("复制并打开 ADB 工具箱")
+            adb_act = menu.addAction(menu_icon('fa6s.screwdriver-wrench', MENU_CONFIG),
+                                     "复制并打开 ADB 工具箱")
             adb_act.triggered.connect(
                 lambda: self.code_action.emit("adb", code_text))
         if link_title:
@@ -1882,7 +1886,7 @@ class KnowledgeView(QFrame):
         item = self.tree.itemAt(pos)
         menu = QMenu()
         if item is None:
-            menu.addAction(qta.icon('fa6s.folder-plus', color=self._icon_color('menu')), "新建项目",
+            menu.addAction(menu_icon('fa6s.folder-plus', MENU_PRIMARY), "新建项目",
                            self._on_new_project)
             menu.exec(self.tree.viewport().mapToGlobal(pos))
             return
@@ -1892,26 +1896,26 @@ class KnowledgeView(QFrame):
             return
         kind, value = payload
         if kind == KIND_PROJECT:
-            menu.addAction(qta.icon('fa6s.file-circle-plus', color=self._icon_color('menu')), "新建条目",
+            menu.addAction(menu_icon('fa6s.file-circle-plus', MENU_PRIMARY), "新建条目",
                            self._on_new_note)
             menu.addSeparator()
-            menu.addAction(qta.icon('fa6s.pen', color=self._icon_color('menu')), "重命名项目",
+            menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "重命名项目",
                            lambda: self._on_rename_project(value))
-            menu.addAction(qta.icon('fa6s.arrow-up', color=self._icon_color('menu')), "上移",
+            menu.addAction(menu_icon('fa6s.arrow-up', MENU_PRIMARY), "上移",
                            lambda: self._on_move_project(value, -1))
-            menu.addAction(qta.icon('fa6s.arrow-down', color=self._icon_color('menu')), "下移",
+            menu.addAction(menu_icon('fa6s.arrow-down', MENU_PRIMARY), "下移",
                            lambda: self._on_move_project(value, 1))
             menu.addSeparator()
-            menu.addAction(qta.icon('fa6s.trash', color=self._icon_color('menu_danger')), "删除项目",
+            menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除项目",
                            lambda: self._on_delete_project(value))
         elif kind == KIND_CATEGORY:
-            menu.addAction(qta.icon('fa6s.file-circle-plus', color=self._icon_color('menu')),
+            menu.addAction(menu_icon('fa6s.file-circle-plus', MENU_PRIMARY),
                            "在此分类下新建条目", self._on_new_note)
         else:
-            menu.addAction(qta.icon('fa6s.pen', color=self._icon_color('menu')), "打开",
+            menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "打开",
                            lambda: self._open_note(value))
             menu.addSeparator()
-            menu.addAction(qta.icon('fa6s.trash', color=self._icon_color('menu_danger')), "删除条目",
+            menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除条目",
                            lambda: self._on_delete_note(value))
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 

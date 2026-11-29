@@ -453,7 +453,8 @@ class ApiView(QWidget):
         for act in self.menu.actions():
             name = act.text()
             if name in icon_map:
-                act.setIcon(qta.icon(icon_map[name], color=icon_color))
+                # 与其它右键菜单同一套语义配色（导入导出属于常规动作）
+                act.setIcon(menu_icon(icon_map[name], MENU_PRIMARY))
 
     # ==================================================================
     # 构建
@@ -978,18 +979,25 @@ class ApiView(QWidget):
         item = self.tree.itemAt(pos)
         menu = QMenu()
         if item is None:
-            menu.addAction("新建分组", self._on_add_group)
+            menu.addAction(menu_icon('fa6s.plus', MENU_PRIMARY), "新建分组",
+                           self._on_add_group)
         else:
             kind, ident = item.data(0, Qt.ItemDataRole.UserRole)
             if kind == "group":
-                menu.addAction("在此分组新建接口",
+                menu.addAction(menu_icon('fa6s.plus', MENU_PRIMARY),
+                               "在此分组新建接口",
                                lambda: self._on_add_case(ident))
-                menu.addAction("重命名分组", lambda: self._on_rename_group(ident))
-                menu.addAction("删除分组", lambda: self._on_delete_group(ident))
+                menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "重命名分组",
+                               lambda: self._on_rename_group(ident))
+                menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除分组",
+                               lambda: self._on_delete_group(ident))
             else:
-                menu.addAction("复制接口", lambda: self._on_copy_case(ident))
-                menu.addAction("重命名接口", lambda: self._on_rename_case(ident))
-                menu.addAction("删除接口", lambda: self._on_delete_case(ident))
+                menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY), "复制接口",
+                               lambda: self._on_copy_case(ident))
+                menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "重命名接口",
+                               lambda: self._on_rename_case(ident))
+                menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除接口",
+                               lambda: self._on_delete_case(ident))
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 
     def _on_add_group(self):
@@ -1089,9 +1097,12 @@ class ApiView(QWidget):
     # ==================================================================
     def _on_table_menu(self, pos):
         menu = QMenu()
-        menu.addAction("新建接口", lambda: self._on_add_case(self._current_group_id))
-        menu.addAction("复制接口", lambda: self._on_copy_selected("copy"))
-        menu.addAction("删除接口", lambda: self._on_copy_selected("delete"))
+        menu.addAction(menu_icon('fa6s.plus', MENU_PRIMARY), "新建接口",
+                       lambda: self._on_add_case(self._current_group_id))
+        menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY), "复制接口",
+                       lambda: self._on_copy_selected("copy"))
+        menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除接口",
+                       lambda: self._on_copy_selected("delete"))
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
     def _on_copy_selected(self, action: str):

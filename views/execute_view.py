@@ -9,6 +9,7 @@ from PyQt6.QtGui import QStandardItemModel, QStandardItem, QIcon
 from models.project_model import ProjectModel, TreeNode
 from models.suite_model import SuiteModel
 from utils import tree_state
+from utils.icons import menu_icon, MENU_PRIMARY
 from utils.toast import show_toast
 from utils.dialogs import InputDialog, WarningDialog, ConfirmDeleteDialog, ErrorDialog
 from utils.theme import ThemeMode, Theme
@@ -908,7 +909,9 @@ class ExecuteView(QWidget):
             return
         name = self.suite_combo.currentText()
         menu = QMenu()
-        edit_action = menu.addAction("编辑套件内容 / 执行顺序…")
+        edit_action = menu.addAction(
+            menu_icon('fa6s.pen-to-square', MENU_PRIMARY),
+            "编辑套件内容 / 执行顺序…")
         edit_action.setEnabled(bool(name) and name != "(无套件)")
         chosen = menu.exec(self.suite_combo.mapToGlobal(pos))
         if chosen is edit_action:

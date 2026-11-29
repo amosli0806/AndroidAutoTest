@@ -96,6 +96,14 @@ class IconManager:
         painter.end()
         return QIcon(pixmap)
 
+# 右键菜单图标的语义配色。全局一套，避免每个页面的菜单各挑一个灰。
+# 用法：menu_icon('fa6s.trash', MENU_DANGER)
+MENU_PRIMARY = "#1976d2"    # 常规动作：新建 / 编辑 / 复制 / 导入 / 导出 / 重命名
+MENU_CONFIG = "#00897B"     # 配置类：绑定 / 条件 / 重新拾取 / 验证
+MENU_SPECIAL = "#7E57C2"    # 特殊结构：包成循环块
+MENU_DANGER = "#e74c3c"     # 删除 / 清除
+
+
 def menu_icon(name: str, color: str):
     """菜单项图标：**鼠标划过时自动转白**。
 

@@ -805,8 +805,10 @@ class ActionCard(QGroupBox):
     def _on_locator_context_menu(self, btn, pos):
         """定位辅助按钮的右键菜单：左键仍是原有的拾取，右键多一个整页入口。"""
         menu = QMenu(self)
-        menu.addAction("在画面中拾取", btn.click)
-        menu.addAction("在应用可视化中打开",
+        menu.addAction(menu_icon('fa6s.crosshairs', MENU_PRIMARY),
+                       "在画面中拾取", btn.click)
+        menu.addAction(menu_icon('fa6s.up-right-and-down-left-from-center', MENU_PRIMARY),
+                       "在应用可视化中打开",
                        lambda: self._open_in_visual(btn))
         menu.exec(btn.mapToGlobal(pos))
 
