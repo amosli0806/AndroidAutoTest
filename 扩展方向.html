@@ -240,14 +240,14 @@
       </ul>
 
       <p><b>推荐顺序</b></p>
-      <div class="tree">2（3.5 天）→ 1（3）→ 4（2）→ 5（约 4）
+      <div class="tree">2（4 天）→ 1（3）→ 4（2）→ 5（约 4）
 
 穿插：3 接口二期（约 5.5 · 自成体系，连续排期，不要拆碎）</div>
       <p class="small">先「执行与报告」（2 → 1 → 4，口径一次定好），再「复用」（5）。
         <b>只有 5 天的话</b>：做 2 v1 —— 用例能写条件与循环，后面的报告口径也就定了。</p>
     </div>
 
-    <h3 style="color:var(--primary);font-size:18px;margin:18px 0 10px">◆ A · 改动小、见效快（3 ~ 3.5 天，可独立插进版本）</h3>
+    <h3 style="color:var(--primary);font-size:18px;margin:18px 0 10px">◆ A · 改动小、见效快（3 ~ 4 天，可独立插进版本）</h3>
 
     <div class="card">
       <h3>1. 测试套件增强 <span class="tag plan">📋 方案已定 2026-11-23 · 待确认 4</span></h3>
@@ -341,26 +341,38 @@
 
 
     <div class="card">
-      <h3>2. 步骤级条件与循环 <span class="tag plan">📋 规划中 · 方案已定 2026-11-21 · 待确认 3</span></h3>
+      <h3>2. 步骤级条件与循环 <span class="tag plan">📋 方案已定 2026-11-28 · 约 4 天</span></h3>
       <p>现在步骤只能一条条顺序跑：弹窗在不在都得点，想重复一段只能复制粘贴。补两样 ——
         <b>条件步骤</b>（满足才执行，否则跳过）与<b>循环块</b>（一段步骤重复 N 次）。</p>
 
       <p><b>条件挂在步骤上，不做 if / else 块</b>：车机用例九成是「有就处理、没有就跳过」，
-        真要 else 就写成两条条件相反的步骤，结果等价。判定复用断言那套
-        <code>_get_ui_object(...).exists()</code>，不另写一套逻辑。</p>
+        真要 else 就写成两条条件相反的步骤，结果等价。</p>
+
+      <p><b>判定不另写一套：直接复用「显式等待」的轮询</b>。<code>_perform_wait_for()</code>
+        已经实现了「等元素出现 / 消失」的轮询（含图像定位，见下），条件步骤和它的唯一区别是
+        超时后一个<b>抛错判失败</b>、一个<b>返回 False 走跳过</b> —— 把它抽成一个返回布尔的
+        <code>_probe(params, timeout) -&gt; bool</code>，两处共用。</p>
 
       <p><b>循环用展开式</b>：次数固定，执行前展开成 N 份（带轮次标记），执行器主循环不用动 ——
         这是本方案最省事的地方。</p>
 
       <div class="tree">case_steps:
-  [ "step_1",
-    {"kind":"loop", "count":3, "children":["step_2","step_3"]},
-    "step_4" ]</div>
+  [ 101,
+    {"kind":"loop", "count":3, "children":[102, 103]},
+    104 ]</div>
 
       <ul>
-        <li>老数据是纯 id 列表，原样能读；新增 <code>get_structure()</code> 给界面渲染块，
-          <code>get_steps_for_case()</code> 仍返回扁平列表（内部展开）——
-          执行器、控制器、MCP 共 7 处调用点<b>一行不用改</b></li>
+        <li><b>老数据是纯 id 列表，原样能读</b>：新增 <code>get_structure()</code> 给界面渲染块，
+          <code>get_steps_for_case()</code> 仍返回扁平列表（内部展开）</li>
+        <li><b>调用点是 10 处、分三类</b>（原来文档写「7 处、一行不用改」，核对后不成立）：
+          执行 1 处（<code>case_runner</code>）、<b>UI 渲染 2 处</b>（<code>step_controller.refresh_steps</code>
+          与模板保存 —— 这两处要的是<b>结构</b>，给扁平的会把循环块画成 N 张重复卡片）、
+          MCP 4 处、其余为计数。UI 那两处改走 <code>get_structure()</code></li>
+        <li><b>扁平列表装不下轮次</b>：循环体里的同一步骤会重复出现，但它们指向<b>同一个 Step 对象</b>，
+          <code>enumerate</code> 只有扁平索引。做法是让 <code>get_steps_for_case()</code> 返回
+          <code>StepRef</code> 轻量包装（<code>__getattr__</code> 代理 Step 属性 +
+          <code>round_index / round_total / source_id</code>），这样所有调用点的
+          <code>step.type</code> / <code>step.params</code> 照旧能用，只有要轮次的地方多读一个字段</li>
         <li>报告按轮次标注（<code>2.3</code> = 第 2 步第 3 轮）；循环里失败仍走现有「失败即停」，
           条件不满足记为「跳过」而不是失败</li>
         <li>交互：多选步骤右键「包成循环」；步骤卡片加条件按钮，拾取控件直接复用准星</li>
@@ -368,44 +380,68 @@
           性能按用例归组时以整块为区间，报告序号要对得上轮次</li>
       </ul>
 
+      <p><b>条件的定位方式（2026-11-29 补充）</b></p>
+      <table>
+        <thead><tr><th style="width:26%">定位方式</th><th style="width:36%">判定方式</th><th>代价 / 备注</th></tr></thead>
+        <tbody>
+          <tr><td>资源ID / 文本 / 描述 / XPath</td><td><code>exists()</code></td><td>快，有浅层快查</td></tr>
+          <tr><td><b>图像</b></td><td><code>_image_center()</code> 抛不抛异常</td>
+              <td><b>每次要截一张图</b>，几百毫秒到 1 秒；参考图缺失要单独报错</td></tr>
+          <tr><td>文本包含 / 文本等于</td><td>取控件 <code>text</code> 再比对</td><td>要 dump，比元素条件慢</td></tr>
+          <tr><td>坐标</td><td><b>不支持</b></td><td>与显式等待一致（它明确报「不支持坐标定位」）</td></tr>
+        </tbody>
+      </table>
+      <p class="small">图像定位不在 <code>_get_ui_object()</code> 里 —— 那个函数遇到 <code>图像</code>
+        会落到 <code>else</code> 抛「未知定位方式」。图像走的是 <code>_image_center()</code>
+        （截图 → 模板匹配 → 中心坐标），而 <code>_perform_wait_for()</code> 里已经有「等图像出现 / 消失」
+        的轮询实现，条件直接复用即可。</p>
+
       <p><b>补充细节（容易漏的）</b></p>
       <ul>
-        <li><b>条件 v1 三类</b>：元素存在 / 不存在、文本包含、文本等于（都复用断言的定位与超时；
-          文本类复用 <code>ui_find</code> 的 dump 缓存，不要每个条件各 dump 一次）。
-          <b>变量比较不必单独做一种类型</b>：条件参数里的 <code>${x}</code> 由统一参数渲染替换
+        <li><b>条件超时按定位方式分档</b>：元素类默认 2 秒、文本类 2 秒、
+          <b>图像类默认 4 秒</b>（图像轮询间隔本身就压到了 1 秒，2 秒只够试 2~3 次，
+          容易把「慢一点才出现」误判成不满足）。都可在 0~10 秒内改</li>
+        <li><b>参考图缺失 ≠ 没匹配到</b>：<code>_image_center()</code> 里参考图不在会抛
+          <code>参考图不存在</code>，这是<b>配置错误</b>（该报错停）；只有匹配失败才算「不满足」。
+          两者混在一起会把「图删了」当成「弹窗没出现」，一路跳过去</li>
+        <li><b>文本类复用 dump 缓存</b>：一条用例里多个文本条件不要在各自轮询里反复 dump，
+          按 <code>ui_find</code> 的做法共享同一次快照</li>
+        <li><b>变量比较不必单独做一种类型</b>：条件参数里的 <code>${x}</code> 由统一参数渲染替换
           （2026-11-28 已落地，见第 5 章），写「文本等于 <code>${city}</code>」即可。
-          数值大小与正则不做。</li>
-        <li><b>条件超时</b>默认 2 秒（可配 0~10）；超时按「不满足」处理并在日志标注，
-          避免每条条件都等满 5 秒把用例拖慢。</li>
+          数值大小与正则不做</li>
         <li><b>循环约束</b>：次数 1~999，空块不允许保存；循环体至少 1 步；展开后步骤数超过
-          5000 时拒绝执行并提示拆块，防止手滑写出无限长用例。</li>
+          5000 时拒绝执行并提示拆块，防止手滑写出无限长用例</li>
         <li><b>模板兼容</b>：<code>TemplateModel</code> 现在存的是步骤快照（<code>templates[].steps</code>），
-          含循环块时必须同时存结构快照（新增 <code>structure</code>）；老模板没有该字段 = 纯扁平，照常能用。</li>
+          含循环块时必须同时存结构快照（新增 <code>structure</code>）；老模板没有该字段 = 纯扁平，照常能用</li>
         <li><b>编辑操作</b>：以块为单位复制 / 剪切 / 删除；把块内单步拖出前先解除块关系；
-          删除块要二次确认（块内步骤会一起删）。</li>
+          删除块要二次确认（块内步骤会一起删）</li>
         <li><b>历史快照</b>：结构变更仍走现有 5 秒防抖自动快照；前提是结构字段被
-          <code>_signature</code> 纳入变化检测，不能只看步骤正文。</li>
-        <li><b>执行上下文</b>：<code>get_steps_for_case()</code> 展开时给每步带
-          <code>loop_index / loop_total / source_step_id</code>；<code>FailureContext</code>
-          增加轮次字段，失败截图与 AI 分析能对上「第几轮」。数据驱动 × 循环的顺序是
-          「先数据行、再块内轮次」。</li>
-        <li><b>与性能场景联动（第 4 项）</b>：用例级时间区间不变，块只影响步骤序号与失败定位。</li>
+          <code>_signature</code> 纳入变化检测，不能只看步骤正文</li>
+        <li><b>执行上下文</b>：<code>StepRef</code> 上的轮次字段要传进 <code>FailureContext</code>，
+          失败截图与 AI 分析能对上「第几轮」。数据驱动 × 循环的顺序是「先数据行、再块内轮次」</li>
+        <li><b>搜索过滤会把块打散</b>：<code>filter_steps()</code> 是扁平过滤，块被筛掉几步后关系就断了。
+          做法是<b>过滤时退化成扁平列表</b>并在顶部提示「筛选中，循环块暂按扁平显示」，
+          退出筛选恢复结构</li>
+        <li><b>块边界少睡一次间隔</b>：执行器用 <code>next_step = steps[step_idx]</code> 判断
+          「下一步是等待类就跳过本步间隔」，展开后循环块最后一步的 <code>next_step</code>
+          会落到块外。影响很小（最多省一次 0.5 秒），知道即可，不为它加特殊逻辑</li>
+        <li><b>与性能场景联动（第 4 项）</b>：用例级时间区间不变，块只影响步骤序号与失败定位</li>
       </ul>
 
-      <div class="ask">❓ <b>待确认</b>（每条都附了推荐，不同意直接说编号即可）
-        <ol>
-          <li>条件不满足时是否需要自动截一张图？<br>
-            <b>建议：不截</b> —— 条件不满足是正常分支，截图会让报告与输出目录膨胀；只有「条件满足但执行失败」才走现有失败截图。</li>
-          <li>循环上限 999、单条用例展开后上限 5000 步，可以接受吗？<br>
-            <b>建议：接受</b>；上限只在执行前校验并给出明确提示，不做静默截断。</li>
-          <li>模板插入含块结构后，是否允许用户拆块？<br>
-            <b>建议：允许拆块</b>，拆时提示「拆分后不再跟随模板」；模板本来就是复制快照，禁止拆会限制正常编辑。</li>
-        </ol>
-      </div>
+      <p><b>三条已定（2026-11-28）</b></p>
+      <ul>
+        <li><b>条件不满足不截图</b> —— 那是正常分支，截图只会让报告与输出目录膨胀；
+          只有「条件满足但执行失败」才走现有失败截图</li>
+        <li><b>循环上限 999、展开后上限 5000 步</b>，只在执行前校验并明确提示，不做静默截断</li>
+        <li><b>模板插入含块结构后允许拆块</b>，拆时提示「拆分后不再跟随模板」——
+          模板本来就是复制快照，禁止拆反而限制正常编辑</li>
+      </ul>
 
       <p><b>v1 不做</b>：嵌套块、if / else 块、while / until（要改成执行状态机）、
-        <code>{{loop.index}}</code> 变量（依赖变量系统）。</p>
-      <p><b>工作量约 3.5 天</b>：模型与展开 0.5 + 执行与报告 0.5 + 循环 UI 1.5 + 条件 UI 1。</p>
+        <code>{{loop.index}}</code> 变量（依赖变量系统，等关键字驱动那步再一起看）。</p>
+      <p><b>工作量约 4 天</b>：模型与展开（含 <code>StepRef</code>）0.5 + 执行与报告 0.5 +
+        循环 UI 2 + 条件 UI 1。<span class="small">循环 UI 比原估多 0.5：
+        <code>step_list_view</code> 现在是「一条步骤一张卡片」的扁平渲染，加块等于改它的渲染契约。</span></p>
     </div>
 
     <h3 style="color:var(--primary);font-size:18px;margin:18px 0 10px">◆ B · 改动较大、需先设计（要先出方案再动手）</h3>
