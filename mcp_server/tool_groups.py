@@ -28,7 +28,7 @@ TOOL_GROUPS = {
         "device_list", "screenshot", "ui_find", "ui_dump", "tap",
         "input_text", "swipe", "press_key", "launch_app", "wait_until",
         "assert", "list_cases", "run_case", "run_case_status",
-        "run_case_stop", "run_suite",
+        "run_case_stop", "run_suite", "step_list",
     }),
     GEN: frozenset({
         "explore_and_draft", "draft_status", "save_case",
@@ -47,7 +47,7 @@ TOOL_GROUPS = {
     }),
     CONTENT: frozenset({
         "case_copy", "case_rename", "case_delete", "step_update",
-        "step_move", "suite_save", "suite_delete", "suite_list",
+        "step_move", "step_edit", "step_loop", "suite_save", "suite_delete", "suite_list",
         "element_upsert", "element_list", "api_run", "api_list",
         "knowledge_list", "knowledge_read", "knowledge_upsert_note",
         "knowledge_delete_note", "report_list", "report_read",

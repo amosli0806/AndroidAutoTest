@@ -759,7 +759,7 @@ for loop in 1..循环次数:
 - **快捷键**：7 组共 41 个，全部可在设置里改，留空即禁用（默认表见 `utils/settings.py:DEFAULT_SHORTCUTS`）
 - **检查更新**：启动 4 秒后后台检查（失败静默），有新版在菜单亮红点；见 5.8
 
-### 4.14 MCP 服务（本地 stdio，73 个工具）
+### 4.14 MCP 服务（本地 stdio，76 个工具）
 
 `mcp_server/` 提供本地 stdio MCP 服务；安装包自带独立的 `虫师-mcp.exe`，与 `虫师.exe` 同级。
 让 Comate / Claude Desktop / Cursor / Cline 等支持本地 stdio 的客户端驱动虫师。**不监听端口、不做 HTTP**。
@@ -778,6 +778,11 @@ for loop in 1..循环次数:
 - 可控写扩展：`voice_speak` / `voice_verify`、`api_run`、`element_upsert`、
   `suite_list` / `suite_save` / `suite_delete`、`case_rename` / `case_copy` / `case_delete`、
   `step_move` / `step_update`、`adb_push`、`ai_analyze_failure`
+- 步骤结构：`step_list` 看结构（`path` 如 `2` / `2.1`、展开序号 `i`、执行条件，
+  默认不返回 params）、`step_edit` 按 path 改名称 / 参数 / 条件、
+  `step_loop` 包块 / 拆块 / 改次数 / 删块（次数上限 100，包住危险动作需
+  `allow_destructive`）；`save_case` 的步骤可直接带 `condition`，
+  循环写成 `{"loop":3,"steps":[...]}`。旧 `step_update` 与下标式 `step_move` 保留兼容
 - 设备影响（单发）：`app_install`、`app_uninstall`、`app_clear_data`、`hprof_dump`、
   `device_reboot`（仅 system）。安装/卸载/清数据/重启需要 `allow_destructive=true`；
   `hprof_dump` 免门禁，dump 60 秒、pull 120 秒硬超时，产物落到输出目录 `<序列号>/hprof/`

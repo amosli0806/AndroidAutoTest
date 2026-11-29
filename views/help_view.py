@@ -559,6 +559,11 @@ class HelpView(QFrame):
                         <code>case_rename</code> / <code>case_copy</code> / <code>case_delete</code>、
                         <code>step_move</code> / <code>step_update</code>、<code>adb_push</code>、
                         <code>ai_analyze_failure</code>；</li>
+                    <li>步骤结构：<code>step_list</code> 看结构（<code>path</code> 如 <code>2</code> /
+                        <code>2.1</code>、展开序号 <code>i</code>、执行条件）；
+                        <code>step_edit</code> 按 path 改名称 / 参数 / 条件；
+                        <code>step_loop</code> 包块 / 拆块 / 改次数 / 删块
+                        （次数上限 100，包住危险动作需 <code>allow_destructive</code>）；</li>
                     <li>设备影响：<code>app_install</code>、<code>app_uninstall</code>、
                         <code>app_clear_data</code>、<code>hprof_dump</code>、
                         <code>device_reboot</code>（仅 system）。安装/卸载/清数据/重启需

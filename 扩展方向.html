@@ -806,24 +806,25 @@ def after(ctx):
   <section class="chapter" id="s3">
     <h2><span class="num">3</span>MCP 工具分组与 Token 预算 <span class="tag part">🧪 opt-in 体验中（默认 full）</span></h2>
     <p class="small" style="margin-top:0">
-      MCP 工具从最早的 16 个最小闭环做到 73 个之后出现一个新问题：<b>工具清单是常驻成本</b>。
+      MCP 工具从最早的 16 个最小闭环做到 76 个之后出现一个新问题：<b>工具清单是常驻成本</b>。
       客户端每次连上来都会把全部工具的 schema 注入上下文，不管这一轮用不用得上。
       本章给出按需分组、配额与可发现性的完整方案 —— 实测数据全部来自真实的 <code>tools/list</code> 响应，不是估算。
-      <b>落地采用 B</b>：默认仍暴露 73 个（与升级前一致），需要省 token 的用户主动用
+      <b>落地采用 B</b>：默认仍暴露全部（当前 76 个），需要省 token 的用户主动用
       <code>--tools=core</code> 或配置文件收窄；先收集真实使用数据，再决定是否把 <code>core</code> 设为默认。<b>当前仍在体验 opt-in 分组，默认 full 不变</b>；等真实使用数据足够后再评估。
-      <b>1.6.0 发布版已实测</b>：<code>tools/list</code> 返回 73 个，客户端当前指向
+      <b>1.6.0 发布版当时实测 73 个</b>；2026-11-29 补了三个步骤工具后复测为 76 个
+      （数字同口径，见下表）。<b>发布版</b>的 <code>tools/list</code> 客户端当前指向
       <code>D:\虫师\虫师-mcp.exe</code>（发布数据），不是开发目录副本。
     </p>
 
     <div class="card">
-      <h3>一、问题：73 个工具的固定成本</h3>
-      <p>实测（<code>mcp_server/server.py</code>，2026-11-17）：</p>
+      <h3>一、问题：76 个工具的固定成本</h3>
+      <p>实测（<code>mcp_server/server.py</code>，2026-11-29）：</p>
       <table>
         <tr><th style="width:34%">指标</th><th>数值</th></tr>
-        <tr><td>工具数</td><td>73</td></tr>
-        <tr><td>description 总长</td><td>2074 字符（占 8%）</td></tr>
-        <tr><td>inputSchema 总长</td><td>24875 字符（占 <b>92%</b>）</td></tr>
-        <tr><td>合计</td><td>26949 字符 ≈ <b>10800 tokens</b>（按 2.5 字符/token 估）</td></tr>
+        <tr><td>工具数</td><td>76（+3：<code>step_list</code> / <code>step_edit</code> / <code>step_loop</code>）</td></tr>
+        <tr><td>description 总长</td><td>2383 字符（占 8%）</td></tr>
+        <tr><td>inputSchema 总长</td><td>26741 字符（占 <b>92%</b>）</td></tr>
+        <tr><td>合计</td><td>29124 字符 ≈ <b>11650 tokens</b>（按 2.5 字符/token 估）</td></tr>
       </table>
       <p><b>两个后果</b>：① 按 token 计费的客户端每轮都在为这 1 万 token 付费；
         ② 工具越多，模型选错工具的概率越高 —— 面对 <code>run_case</code> / <code>run_suite</code> /
@@ -845,19 +846,19 @@ def after(ctx):
         <tr><th style="width:12%">组</th><th style="width:8%">数量</th><th style="width:12%">字符</th>
             <th style="width:10%">≈tokens</th><th>包含工具</th></tr>
         <tr>
-          <td><b>core</b><br><span class="small">opt-in 常用</span></td><td>16</td><td>8069</td><td><b>3230</b></td>
+          <td><b>core</b><br><span class="small">opt-in 常用</span></td><td>17</td><td>8430</td><td><b>3372</b></td>
           <td><code>device_list</code> <code>screenshot</code> <code>ui_find</code> <code>ui_dump</code>
               <code>tap</code> <code>input_text</code> <code>swipe</code> <code>press_key</code>
               <code>launch_app</code> <code>wait_until</code> <code>assert</code>
               <code>list_cases</code> <code>run_case</code> <code>run_case_status</code>
-              <code>run_case_stop</code> <code>run_suite</code></td>
+              <code>run_case_stop</code> <code>run_suite</code> <code>step_list</code></td>
         </tr>
         <tr>
-          <td><b>gen</b><br><span class="small">按需</span></td><td>3</td><td>1173</td><td>470</td>
+          <td><b>gen</b><br><span class="small">按需</span></td><td>3</td><td>1209</td><td>484</td>
           <td><code>explore_and_draft</code> <code>draft_status</code> <code>save_case</code></td>
         </tr>
         <tr>
-          <td><b>ops</b><br><span class="small">按需</span></td><td>30</td><td>9415</td><td>3770</td>
+          <td><b>ops</b><br><span class="small">按需</span></td><td>30</td><td>9415</td><td>3766</td>
           <td><code>adb_pull</code> <code>adb_push</code> <code>adb_device_info</code> <code>adb_logcat_snapshot</code>
               <code>logcat_start</code> <code>logcat_read</code> <code>logcat_stop</code>
               <code>perf_start</code> <code>perf_stop</code> <code>perf_status</code> <code>perf_sessions</code>
@@ -871,9 +872,10 @@ def after(ctx):
               <code>app_clear_data</code></td>
         </tr>
         <tr>
-          <td><b>content</b><br><span class="small">按需</span></td><td>24</td><td>8292</td><td>3320</td>
+          <td><b>content</b><br><span class="small">按需</span></td><td>26</td><td>10070</td><td>4028</td>
           <td><code>case_copy</code> <code>case_rename</code> <code>case_delete</code>
               <code>step_update</code> <code>step_move</code>
+              <code>step_edit</code> <code>step_loop</code>
               <code>suite_save</code> <code>suite_delete</code> <code>suite_list</code>
               <code>element_upsert</code> <code>element_list</code>
               <code>api_run</code> <code>api_list</code>
@@ -884,16 +886,16 @@ def after(ctx):
               <code>voice_settings_get</code> <code>voice_settings_update</code>
               <code>ai_analyze_failure</code></td>
         </tr>
-        <tr><td colspan="2"><b>合计</b></td><td>73</td><td>26949</td><td>10800</td></tr>
+        <tr><td colspan="2"><b>合计</b></td><td>76</td><td>29124</td><td>11650</td></tr>
       </table>
       <p style="margin-top:12px"><b>各档位的实际预算</b></p>
       <table>
         <tr><th style="width:30%">档位</th><th style="width:14%">工具数</th><th style="width:14%">≈tokens</th><th>相对 full</th></tr>
-        <tr><td><code>core</code>（opt-in）</td><td>16</td><td><b>3230</b></td><td><b>−70%</b></td></tr>
-        <tr><td><code>core,gen</code></td><td>19</td><td>3700</td><td>−66%</td></tr>
-        <tr><td><code>core,ops</code></td><td>46</td><td>7000</td><td>−35%</td></tr>
-        <tr><td><code>core,content</code></td><td>40</td><td>6550</td><td>−39%</td></tr>
-        <tr><td><code>full</code></td><td>73</td><td>10800</td><td>—</td></tr>
+        <tr><td><code>core</code>（opt-in）</td><td>17</td><td><b>3372</b></td><td><b>−71%</b></td></tr>
+        <tr><td><code>core,gen</code></td><td>20</td><td>3856</td><td>−67%</td></tr>
+        <tr><td><code>core,ops</code></td><td>47</td><td>7138</td><td>−39%</td></tr>
+        <tr><td><code>core,content</code></td><td>43</td><td>7400</td><td>−36%</td></tr>
+        <tr><td><code>full</code></td><td>76</td><td>11650</td><td>—</td></tr>
       </table>
     </div>
 
@@ -913,14 +915,14 @@ def after(ctx):
       <p><b>优先级</b>：命令行 <code>--tools=</code> &gt; 配置文件 &gt; 默认 <code>full</code>。
         这样三种人都照顾到了：</p>
       <ul>
-        <li><b>不配的人</b>：什么都不用管，就是 <code>full</code>（73 个，与升级前一致）</li>
+        <li><b>不配的人</b>：什么都不用管，就是 <code>full</code>（当前 76 个）</li>
         <li><b>阶段性调整的人</b>：在 <code>data/mcp_config.json</code> 里改一行，下次连接生效，<b>不碰客户端配置</b></li>
         <li><b>临时覆盖的人</b>：命令行 <code>--tools=core,gen,-save_case</code></li>
       </ul>
       <p><b>命令行语法</b>（与配置文件等价）：
         <code>--tools=core,gen,ops</code>（组叠加）、<code>--tools=-monkey_start</code>（从 full 排除单工具）、
         <code>--tools=full</code>（全开）。启动日志会打印实际暴露数量，例如
-        <code>MCP 工具：命令行 --tools=core，暴露 16/73 个</code>。</p>
+        <code>MCP 工具：命令行 --tools=core，暴露 17/76 个</code>。</p>
       <p><b>预设定义</b>：<code>core</code> = core；<code>standard</code> = core + content；
         <code>full</code> = 全部（默认）。<code>standard</code> 是给「既要执行、也要维护用例」的场景用的。</p>
       <p class="small">配置文件是<b>可选</b>的：不存在时按默认 <code>full</code>；不会在启动时自动生成，
@@ -937,7 +939,7 @@ def after(ctx):
         对这类用户，当前补偿方式是<b>文档 + 启动日志</b>：</p>
       <ul>
         <li>README / 帮助中心写明四个组分别包含什么，以及「需要现场生成用例时加 <code>gen</code>」；</li>
-        <li>启动日志打印 <code>MCP 工具：配置 profile=core，暴露 16/73 个</code>，
+        <li>启动日志打印 <code>MCP 工具：配置 profile=core，暴露 17/76 个</code>，
           用户能立刻看出自己收窄了哪些能力。</li>
       </ul>
       <p class="small">没有往 <code>list_cases</code> / <code>run_case</code> 的 description 里加提示：
@@ -962,7 +964,7 @@ def after(ctx):
         按 <code>_</code> 前缀分会碎成 26 个组、其中 13 个各只有 1 个工具。
         所以必须<b>显式标注组</b>（当前维护一张 <code>mcp_server/tool_groups.py</code> 映射表）。
         兜底防烂：未标注的工具自动进 <code>core</code>，不会变成「找不到」；
-        当前 73 个工具均已标注，启动日志会打印实际暴露数量。</p>
+        当前 76 个工具均已标注，启动日志会打印实际暴露数量。</p>
       <p><b>③ 为什么不做运行时动态增删</b>（<code>notifications/tools/list_changed</code>）：
         协议支持，但客户端实现参差，常见「列表刷新了、模型还在用旧的」；收益远小于麻烦，
         改配置后重连一次反而确定。</p>

@@ -1235,32 +1235,131 @@ def _ensure_destructive_allowed(found: list[dict], allow: bool, context: str):
     )
 
 
-def _validate_draft_steps(steps) -> list[dict]:
+# ---------------- 步骤结构：条件 / 循环 ----------------
+# MCP 侧的循环上限比 GUI 收紧（GUI 是 999）：Agent 手滑写出「卸载 ×999」
+# 没法解释，100 已经足够覆盖重试类场景。
+MCP_LOOP_MAX = 100
+
+COND_KINDS = {"exists", "not_exists", "text_contains", "text_equals"}
+_TEXT_CONDS = {"text_contains", "text_equals"}
+COND_LOC_TYPES = ["资源ID", "文本", "描述", "XPath", "图像"]
+COND_TIMEOUT_DEFAULT = {"图像": 4, "文本": 2, "描述": 2, "资源ID": 2, "XPath": 2}
+
+
+def _normalize_condition(cond, where: str) -> dict:
+    """校验并规整条件。规则与 GUI 的条件对话框完全一致。"""
+    if not isinstance(cond, dict) or not cond:
+        raise ToolFailure("INTERNAL_ERROR", f"{where} 的 condition 不是对象",
+                          "形如 {\"kind\":\"exists\",\"locationType\":\"资源ID\","
+                          "\"locationValue\":\"btn_ok\"}")
+    kind = str(cond.get("kind") or "").strip()
+    if kind not in COND_KINDS:
+        raise ToolFailure("INTERNAL_ERROR",
+                          f"{where} 的条件类型不支持：{kind}",
+                          "可用：" + "、".join(sorted(COND_KINDS)))
+    loc_type = str(cond.get("locationType") or "").strip()
+    if loc_type not in COND_LOC_TYPES:
+        raise ToolFailure("INTERNAL_ERROR",
+                          f"{where} 的定位方式不支持：{loc_type}",
+                          "条件不支持坐标定位；可用：" + "、".join(COND_LOC_TYPES))
+    value = str(cond.get("locationValue") or "").strip()
+    if not value:
+        raise ToolFailure("INTERNAL_ERROR", f"{where} 缺少 locationValue")
+    if loc_type == "图像" and kind in _TEXT_CONDS:
+        raise ToolFailure("INTERNAL_ERROR",
+                          f"{where}：图像定位只支持 exists / not_exists")
+    out = {"kind": kind, "locationType": loc_type, "locationValue": value}
+    if kind in _TEXT_CONDS:
+        expect = str(cond.get("expect") or "").strip()
+        if not expect:
+            raise ToolFailure("INTERNAL_ERROR",
+                              f"{where} 是文本类条件，必须给 expect")
+        out["expect"] = expect
+    try:
+        timeout = int(float(cond.get("timeout")
+                            if cond.get("timeout") is not None
+                            else COND_TIMEOUT_DEFAULT[loc_type]))
+    except (TypeError, ValueError):
+        timeout = COND_TIMEOUT_DEFAULT[loc_type]
+    out["timeout"] = max(0, min(10, timeout))
+    return out
+
+
+def _normalize_case_steps(steps) -> tuple:
+    """把 save_case 的 steps[] 规整成（扁平步骤, 结构）。
+
+    两种写法：
+      {"type":"click","name":"点弹窗","params":{...},"condition":{...}}   ← 普通步骤
+      {"loop":3,"steps":[ ... ]}                                          ← 循环块
+
+    结构元素是扁平列表的下标，或 {"kind":"loop","count":N,"children":[下标]}
+    —— 与 StepModel.insert_structure_at 的约定一致。
+    """
     if not isinstance(steps, list) or not steps:
         raise ToolFailure("INTERNAL_ERROR", "没有可保存的步骤",
                           "先 explore_and_draft，或直接传 steps[]")
-    clean = []
-    for i, item in enumerate(steps, 1):
+    flat: list[dict] = []
+    structure: list = []
+
+    def add_step(item, where: str, in_loop: bool) -> int:
         if not isinstance(item, dict):
-            raise ToolFailure("INTERNAL_ERROR", f"第 {i} 步不是对象")
+            raise ToolFailure("INTERNAL_ERROR", f"{where} 不是对象")
+        if "loop" in item:
+            raise ToolFailure("INTERNAL_ERROR",
+                              f"{where} 里又有循环块",
+                              "不支持嵌套循环块；把内层循环展开成步骤")
         typ = str(item.get("type") or "").strip()
         if typ not in _VALID_STEP_TYPES:
-            raise ToolFailure("INTERNAL_ERROR", f"第 {i} 步类型不支持：{typ}")
+            raise ToolFailure("INTERNAL_ERROR", f"{where} 类型不支持：{typ}")
         params = dict(item.get("params") or {})
         if typ in _LOCATOR_STEP_TYPES:
             if not params.get("locationType") or not params.get("locationValue"):
                 raise ToolFailure("INTERNAL_ERROR",
-                                  f"第 {i} 步 {typ} 缺少定位方式/定位值")
+                                  f"{where} {typ} 缺少定位方式/定位值")
         if typ == "wait_for" and not params.get("wait_type"):
-            raise ToolFailure("INTERNAL_ERROR", f"第 {i} 步等待方式为空")
+            raise ToolFailure("INTERNAL_ERROR", f"{where} 等待方式为空")
         if typ == "assert" and not params.get("assert_type"):
-            raise ToolFailure("INTERNAL_ERROR", f"第 {i} 步断言类型为空")
-        clean.append({
+            raise ToolFailure("INTERNAL_ERROR", f"{where} 断言类型为空")
+        record = {
             "type": typ,
             "name": str(item.get("name") or typ),
             "params": params,
-        })
-    return clean
+        }
+        cond = item.get("condition")
+        if cond:
+            record["condition"] = _normalize_condition(cond, where)
+        flat.append(record)
+        return len(flat) - 1
+
+    for i, item in enumerate(steps, 1):
+        if isinstance(item, dict) and "loop" in item:
+            try:
+                count = int(item.get("loop"))
+            except (TypeError, ValueError):
+                raise ToolFailure("INTERNAL_ERROR",
+                                  f"第 {i} 步循环次数不是整数：{item.get('loop')}")
+            if not (1 <= count <= MCP_LOOP_MAX):
+                raise ToolFailure("INTERNAL_ERROR",
+                                  f"第 {i} 步循环次数越界：{count}（1~{MCP_LOOP_MAX}）")
+            children = item.get("steps")
+            if not isinstance(children, list) or not children:
+                raise ToolFailure("INTERNAL_ERROR",
+                                  f"第 {i} 步循环块里没有步骤")
+            idxs = [add_step(child, f"第 {i} 步的循环体第 {j} 步", True)
+                    for j, child in enumerate(children, 1)]
+            structure.append({"kind": "loop", "count": count,
+                              "children": idxs})
+        else:
+            structure.append(add_step(item, f"第 {i} 步", False))
+
+    from models.step_model import EXPAND_MAX_STEPS
+    expanded = sum(1 if isinstance(x, int) else
+                   int(x["count"]) * len(x["children"]) for x in structure)
+    if expanded > EXPAND_MAX_STEPS:
+        raise ToolFailure("INTERNAL_ERROR",
+                          f"展开后共 {expanded} 步，超过上限 {EXPAND_MAX_STEPS}",
+                          "把循环次数或循环体拆小一些")
+    return flat, structure
 
 
 def _explore_and_draft(goal: str, max_steps: int = 30) -> dict:
@@ -1298,7 +1397,7 @@ def _save_case(project_name: Optional[str], module: str, case_name: str,
                 raise ToolFailure("INTERNAL_ERROR", "没有可用的草稿",
                                   "先 explore_and_draft 并执行动作")
             steps = draft["steps"]
-    clean = _validate_draft_steps(steps)
+    clean, structure = _normalize_case_steps(steps)
     _ensure_destructive_allowed(
         _destructive_clean_steps(clean), allow_destructive, "保存的用例")
 
@@ -1336,9 +1435,12 @@ def _save_case(project_name: Optional[str], module: str, case_name: str,
     else:
         case = project_model.create_case(folder.id, case_name)
 
-    for item in clean:
-        step_model.add_step_to_case(
-            case.id, Step(0, item["type"], item["name"], item["params"]))
+    # 按结构插入：带循环块的用例要还原成块，不能拍平成一串步骤
+    step_model.insert_structure_at(
+        case.id, -1,
+        [Step(0, item["type"], item["name"], dict(item["params"]),
+              condition=item.get("condition")) for item in clean],
+        structure)
     with _DRAFT_LOCK:
         used = draft_id or _ACTIVE_DRAFT
         if used:
@@ -1350,6 +1452,8 @@ def _save_case(project_name: Optional[str], module: str, case_name: str,
         "case_name": case.name,
         "module": module,
         "steps": len(clean),
+        "structure": len(structure),
+        "loops": sum(1 for x in structure if isinstance(x, dict)),
         "overwritten": bool(existing),
     }
 
@@ -1699,21 +1803,215 @@ def _case_delete(case_id: str, allow_destructive: bool = False) -> dict:
     return {"deleted": True, "case_id": case_id}
 
 
-def _step_move(case_id: str, from_index: int, to_index: int) -> dict:
-    step_model = StepModel()
-    order = step_model.case_steps.get(case_id, [])
-    if not order:
+def _step_layout(step_model, case_id: str) -> list:
+    """把用例结构拍成可查询的条目。
+
+    每个条目带两种身份：
+      path —— 结构路径，块内是 "2.1"（移动 / 拆块后路径会变）
+      i    —— 1-based 展开序号，与执行日志「步骤 N」对得上；
+              块内取**第一轮**的序号（块里同一步骤被重复执行，身份只有一个）
+    """
+    entries = []
+    seq = step_model.case_steps.get(case_id, [])
+    expanded = 0
+    for node_idx, node in enumerate(seq):
+        path = str(node_idx + 1)
+        if isinstance(node, int):
+            step = step_model.get_step(node)
+            if step is None:
+                continue
+            expanded += 1
+            entries.append({"path": path, "i": expanded, "step": step,
+                            "block_index": None})
+            continue
+        if not (isinstance(node, dict) and node.get("kind") == "loop"):
+            continue
+        children = [int(c) for c in (node.get("children") or [])]
+        count = int(node.get("count") or 0)
+        entries.append({"path": path, "i": None, "step": None,
+                        "block": node, "block_index": node_idx,
+                        "count": count, "children": children})
+        first_i = expanded + 1
+        for pos, cid in enumerate(children, 1):
+            step = step_model.get_step(cid)
+            if step is None:
+                continue
+            entries.append({"path": f"{path}.{pos}", "i": first_i + pos - 1,
+                            "step": step, "block_index": node_idx})
+        expanded += count * len(children)
+    return entries
+
+
+def _resolve_path(step_model, case_id: str, path, want: str) -> dict:
+    """按路径取条目。want = "step"（必须是步骤）或 "block"（必须是循环块）。"""
+    entries = _step_layout(step_model, case_id)
+    if not entries:
         raise ToolFailure("CASE_NOT_FOUND", f"用例没有步骤：{case_id}")
-    if not (0 <= from_index < len(order) and 0 <= to_index < len(order)):
-        raise ToolFailure("INTERNAL_ERROR",
-                          f"索引越界：0..{len(order) - 1}")
-    step_model.move_step(case_id, from_index, to_index)
-    return {"case_id": case_id, "from": from_index, "to": to_index,
-            "count": len(step_model.case_steps.get(case_id, []))}
+    target = str(path or "").strip()
+    if not target:
+        raise ToolFailure("INTERNAL_ERROR", "target / path 不能为空",
+                          '路径来自 step_list，如 "2" 或 "2.1"')
+    for entry in entries:
+        if entry["path"] != target:
+            continue
+        if want == "step" and entry["step"] is None:
+            raise ToolFailure("INTERNAL_ERROR",
+                              f"{target} 是循环块，不是步骤",
+                              "改次数 / 拆块 / 删块请用 step_loop")
+        if want == "block" and entry.get("block") is None:
+            raise ToolFailure("INTERNAL_ERROR",
+                              f"{target} 不是循环块",
+                              "先调用 step_list 看结构")
+        return entry
+    raise ToolFailure("INTERNAL_ERROR", f"没有这个路径：{target}",
+                      "先调用 step_list 拿最新结构（改动后路径会变）")
 
 
-def _step_update(case_id: str, step_index: int, name: Optional[str] = None,
+def _step_list(case_id: str, include_params: bool = False,
+               condition_raw: bool = False) -> dict:
+    from models.step_model import describe_condition
+
+    step_model = StepModel()
+    if case_id not in step_model.case_steps:
+        raise ToolFailure("CASE_NOT_FOUND", f"用例没有步骤：{case_id}",
+                          "先调用 list_cases")
+    entries = _step_layout(step_model, case_id)
+    rows = []
+    for entry in entries:
+        if entry["step"] is None:
+            rows.append({"path": entry["path"], "kind": "loop",
+                         "count": entry["count"],
+                         "children": len(entry["children"])})
+            continue
+        step = entry["step"]
+        row = {"path": entry["path"], "i": entry["i"], "type": step.type,
+               "name": step.name or step.type}
+        cond = getattr(step, "condition", None)
+        if cond:
+            # 默认压成一句人话（省 token 也够用）；要结构化再传 condition_raw
+            row["condition"] = cond if condition_raw else describe_condition(cond)
+        if include_params:
+            row["params"] = dict(step.params or {})
+        rows.append(row)
+    return {
+        "case_id": case_id,
+        "count": sum(1 for r in rows if r.get("kind") != "loop"),
+        "structure": len(step_model.case_steps.get(case_id, [])),
+        "has_loop": any(r.get("kind") == "loop" for r in rows),
+        "steps": rows,
+    }
+
+
+def _step_edit(case_id: str, target: str, name: Optional[str] = None,
+               params: Optional[dict] = None, condition: Optional[dict] = None,
+               clear_condition: bool = False) -> dict:
+    step_model = StepModel()
+    entry = _resolve_path(step_model, case_id, target, "step")
+    step = entry["step"]
+    if (name is None and params is None and condition is None
+            and not clear_condition):
+        raise ToolFailure("INTERNAL_ERROR", "没有要改的内容",
+                          "传 name / params / condition / clear_condition 之一")
+    cond = None
+    if condition is not None and not clear_condition:
+        cond = _normalize_condition(condition, f"步骤 {entry['path']}")
+    step_model.update_step(step.id, name=name, params=params, condition=cond,
+                           clear_condition=clear_condition)
+    fresh = StepModel().get_step(step.id)
+    return {
+        "case_id": case_id,
+        "path": entry["path"],
+        "i": entry["i"],
+        "updated": True,
+        "condition": (fresh.condition if fresh else None),
+    }
+
+
+def _find_block_path(step_model, case_id: str, ids) -> str:
+    """包块 / 拆块之后回读：找到 children 与给定 id 集合相同的块路径。"""
+    wanted = set(ids or [])
+    for entry in _step_layout(step_model, case_id):
+        if entry.get("block") is not None and set(entry["children"]) == wanted:
+            return entry["path"]
+    return ""
+
+
+def _step_loop(case_id: str, action: str, targets: Optional[list] = None,
+               path: Optional[str] = None, count: Optional[int] = None,
+               allow_destructive: bool = False) -> dict:
+    step_model = StepModel()
+    action = (action or "").strip()
+
+    if action == "wrap":
+        paths = [str(x) for x in (targets or [])]
+        if not paths:
+            raise ToolFailure("INTERNAL_ERROR", "wrap 需要 targets（步骤路径列表）",
+                              '如 targets=["2","3"]，路径来自 step_list')
+        entries = [_resolve_path(step_model, case_id, p, "step") for p in paths]
+        # v1 不支持嵌套块：块内步骤不能再包一层
+        if any(e["block_index"] is not None for e in entries):
+            raise ToolFailure("INTERNAL_ERROR",
+                              "块内步骤不能再包成循环块",
+                              "不支持嵌套循环块；先 step_loop(action=unwrap) 拆块")
+        ordered = sorted(entries, key=lambda e: int(e["path"]))
+        ids = [e["step"].id for e in ordered]
+        loops = int(count if count is not None else 2)
+        if not (1 <= loops <= MCP_LOOP_MAX):
+            raise ToolFailure("INTERNAL_ERROR",
+                              f"循环次数越界：{loops}（1~{MCP_LOOP_MAX}）",
+                              "MCP 侧上限比界面小，防手滑放大危险动作")
+        # 包块会把危险动作乘 N 倍：命中高危项且循环 > 1 时必须显式授权
+        risky = [r for e in ordered
+                 if (r := _high_risk_reason(e["step"].type,
+                                            e["step"].params or {}))]
+        if risky and loops > 1 and not allow_destructive:
+            raise ToolFailure(
+                "DESTRUCTIVE_DENIED",
+                f"循环体会把「{'、'.join(sorted(set(risky)))}」重复 {loops} 次",
+                "确认风险后传 allow_destructive=true")
+        ok, why = step_model.make_loop(case_id, ids, loops)
+        if not ok:
+            raise ToolFailure("INTERNAL_ERROR", why or "包成循环块失败")
+        return {"action": "wrap", "count": loops,
+                "loop_path": _find_block_path(step_model, case_id, ids),
+                "wrapped": len(ids)}
+
+    entry = _resolve_path(step_model, case_id, path, "block")
+    block_index = entry["block_index"]
+    if action == "unwrap":
+        if not step_model.dissolve_loop(case_id, block_index):
+            raise ToolFailure("INTERNAL_ERROR", "拆块失败")
+        return {"action": "unwrap", "path": entry["path"],
+                "released": len(entry["children"])}
+    if action == "set_count":
+        loops = int(count if count is not None else 0)
+        if not (1 <= loops <= MCP_LOOP_MAX):
+            raise ToolFailure("INTERNAL_ERROR",
+                              f"循环次数越界：{loops}（1~{MCP_LOOP_MAX}）")
+        if not step_model.set_loop_count(case_id, block_index, loops):
+            raise ToolFailure("INTERNAL_ERROR", "改循环次数失败")
+        return {"action": "set_count", "path": entry["path"], "count": loops}
+    if action == "delete":
+        if not allow_destructive:
+            raise ToolFailure("DESTRUCTIVE_DENIED",
+                              f"删除循环块会连带删掉 {len(entry['children'])} 个步骤",
+                              "确认风险后传 allow_destructive=true")
+        removed = step_model.remove_loop(case_id, block_index)
+        if not removed:
+            raise ToolFailure("INTERNAL_ERROR", "删除循环块失败")
+        return {"action": "delete", "path": entry["path"], "removed": removed}
+
+    raise ToolFailure("INTERNAL_ERROR", f"action 不支持：{action}",
+                      "可用：wrap / unwrap / set_count / delete")
+
+
+def _step_update(case_id: str, step_index: int,
+                 name: Optional[str] = None,
                  params: Optional[dict] = None) -> dict:
+    """旧接口：按 1-based 展开序号改名称/参数（不含条件）。
+
+    保留给已经接好的客户端；新调用请用 step_edit（按路径，且能改条件）。
+    """
     step_model = StepModel()
     steps = step_model.get_steps_for_case(case_id)
     if not steps:
@@ -1722,6 +2020,54 @@ def _step_update(case_id: str, step_index: int, name: Optional[str] = None,
         raise ToolFailure("INTERNAL_ERROR", f"step_index 范围 1..{len(steps)}")
     step_model.update_step(steps[step_index - 1].id, name=name, params=params)
     return {"case_id": case_id, "step_index": step_index, "updated": True}
+
+
+def _step_move(case_id: str, target: Optional[str] = None,
+               before: Optional[str] = None, after: bool = False,
+               from_index: Optional[int] = None,
+               to_index: Optional[int] = None) -> dict:
+    """移动步骤（同层）。target / before 是 step_list 里的路径。
+
+    旧的 from_index / to_index（0-based，循环块整体算一项）仍可用，
+    但只要用例里有循环块就拒绝 —— 那种下标和展开顺序对不上，很容易挪错。
+    """
+    step_model = StepModel()
+
+    if target:
+        src = _resolve_path(step_model, case_id, target, "step")
+        if not before:
+            raise ToolFailure("INTERNAL_ERROR",
+                              "需要 before（移到哪个步骤前/后）",
+                              '如 target="3", before="1", after=true')
+        dst = _resolve_path(step_model, case_id, before, "step")
+        if src["step"].id == dst["step"].id:
+            raise ToolFailure("INTERNAL_ERROR", "target 与 before 是同一处")
+        if src["block_index"] != dst["block_index"]:
+            raise ToolFailure("INTERNAL_ERROR",
+                              "块内外不能直接互移",
+                              "先把块拆开（step_loop(action=unwrap)）再移")
+        ok = step_model.move_step_to(case_id, src["step"].id, dst["step"].id,
+                                     after=bool(after))
+        if not ok:
+            raise ToolFailure("INTERNAL_ERROR", "移动失败",
+                              "先 step_list 确认路径仍有效")
+        return {"case_id": case_id, "moved": target, "before": before,
+                "after": bool(after)}
+
+    # ---- 旧接口（0-based 结构下标）----
+    if from_index is None or to_index is None:
+        raise ToolFailure("INTERNAL_ERROR",
+                          "需要 target + before（推荐），或 from_index + to_index（旧接口）")
+    seq = step_model.case_steps.get(case_id, [])
+    if any(isinstance(x, dict) for x in seq):
+        raise ToolFailure("CASE_HAS_LOOP",
+                          "这条用例含循环块，旧的下标接口会挪错位置",
+                          "改用 target + before（路径来自 step_list）")
+    if not (0 <= from_index < len(seq) and 0 <= to_index < len(seq)):
+        raise ToolFailure("INTERNAL_ERROR", f"索引越界：0..{len(seq) - 1}")
+    step_model.move_step(case_id, from_index, to_index)
+    return {"case_id": case_id, "from": from_index, "to": to_index,
+            "count": len(step_model.case_steps.get(case_id, []))}
 
 
 def _adb_push(local_path: str, remote_path: str) -> dict:
@@ -3087,7 +3433,7 @@ async def draft_status(draft_id: Optional[str] = None) -> str:
 
 
 @server.tool(name="save_case",
-             description="把草稿或显式 steps[] 保存为用例；支持覆盖，保存前做定位校验")
+             description="把草稿或显式 steps[] 保存为用例；步骤可带 condition，循环写成 {\"loop\":N,\"steps\":[...]}；支持覆盖")
 async def save_case(module: str, case_name: str,
                     project_name: Optional[str] = None,
                     steps: Optional[list] = None,
@@ -3277,18 +3623,73 @@ async def case_delete(case_id: str, allow_destructive: bool = False) -> str:
                       mutating=True)
 
 
+@server.tool(name="step_list",
+             description="列出用例的步骤结构：path（如 2 / 2.1）、展开序号 i、"
+                         "执行条件、循环块；默认不返回 params")
+async def step_list(case_id: str, include_params: bool = False,
+                    condition_raw: bool = False) -> str:
+    return await _run("step_list", {"case_id": case_id,
+                                    "include_params": include_params,
+                                    "condition_raw": condition_raw},
+                      lambda: _step_list(case_id, include_params,
+                                         condition_raw))
+
+
+@server.tool(name="step_edit",
+             description="按 path 改步骤的名称/参数/执行条件"
+                         "（condition 传对象即覆盖，clear_condition=true 清空）")
+async def step_edit(case_id: str, target: str,
+                    name: Optional[str] = None,
+                    params: Optional[dict] = None,
+                    condition: Optional[dict] = None,
+                    clear_condition: bool = False) -> str:
+    return await _run("step_edit", {"case_id": case_id, "target": target,
+                                    "name": name, "params": params,
+                                    "condition": condition,
+                                    "clear_condition": clear_condition},
+                      lambda: _step_edit(case_id, target, name, params,
+                                         condition, clear_condition),
+                      mutating=True)
+
+
+@server.tool(name="step_loop",
+             description="循环块操作：wrap（把连续顶层步骤包成块）/ unwrap / "
+                         "set_count / delete；MCP 内次数上限 100")
+async def step_loop(case_id: str, action: str,
+                    targets: Optional[list] = None,
+                    path: Optional[str] = None,
+                    count: Optional[int] = None,
+                    allow_destructive: bool = False) -> str:
+    return await _run("step_loop", {"case_id": case_id, "action": action,
+                                    "targets": targets, "path": path,
+                                    "count": count,
+                                    "allow_destructive": allow_destructive},
+                      lambda: _step_loop(case_id, action, targets, path,
+                                         count, allow_destructive),
+                      mutating=True)
+
+
 @server.tool(name="step_move",
-             description="调整用例内步骤顺序（0-based；循环块整体算一项）")
-async def step_move(case_id: str, from_index: int, to_index: int) -> str:
-    return await _run("step_move", {"case_id": case_id,
+             description="移动步骤（同层）：target 移到 before 之前"
+                         "（after=true 则之后），路径来自 step_list；"
+                         "旧 from_index/to_index 仅在无循环块时可用")
+async def step_move(case_id: str,
+                    target: Optional[str] = None,
+                    before: Optional[str] = None,
+                    after: bool = False,
+                    from_index: Optional[int] = None,
+                    to_index: Optional[int] = None) -> str:
+    return await _run("step_move", {"case_id": case_id, "target": target,
+                                    "before": before, "after": after,
                                     "from_index": from_index,
                                     "to_index": to_index},
-                      lambda: _step_move(case_id, from_index, to_index),
+                      lambda: _step_move(case_id, target, before, after,
+                                         from_index, to_index),
                       mutating=True)
 
 
 @server.tool(name="step_update",
-             description="修改用例某一步的名称/参数（1-based；循环体按展开后的顺序计）")
+             description="[旧] 按 1-based 展开序号改名称/参数；新调用请用 step_edit")
 async def step_update(case_id: str, step_index: int,
                       name: Optional[str] = None,
                       params: Optional[dict] = None) -> str:
