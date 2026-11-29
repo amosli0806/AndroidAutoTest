@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (QListWidget, QListWidgetItem, QWidget, QHBoxLayout,
 from PyQt6.QtCore import pyqtSignal, Qt, QMimeData, QTimer, QSize
 from PyQt6.QtGui import QDrag, QResizeEvent
 from models.step_model import Step
-from utils.icons import IconManager, menu_icon
+from utils.icons import IconManager, menu_icon, MENU_PRIMARY, MENU_DANGER
 from utils.flow_layout import FlowLayout
 from utils.theme import Theme, ThemeMode
 from utils.settings import Settings
@@ -39,6 +39,8 @@ class StepListView(QListWidget):
     # 循环块操作：(结构下标, 新次数) / 结构下标
     loop_count_changed = pyqtSignal(int, int)
     loop_dissolve_requested = pyqtSignal(int)
+    loop_duplicate_requested = pyqtSignal(int)   # 整块复制：结构下标
+    loop_delete_requested = pyqtSignal(int)      # 整块删除：结构下标
     update_step = pyqtSignal(int)
     delete_step = pyqtSignal(int)
     delete_steps = pyqtSignal(list)     # 批量删除：选中步骤的 id 列表
@@ -329,6 +331,15 @@ class StepListView(QListWidget):
             if len(ids) == 1:
                 cond_act = menu.addAction(
                     menu_icon('fa6s.filter', '#00897B'), "设置执行条件")
+            # 选中的步骤全在同一个循环块里时，给整块复制 / 删除
+            # （块头也有同样的菜单，但用户多半是从步骤上右键的）
+            loop_idx = self._common_loop_index()
+            loop_copy_act = loop_del_act = None
+            if loop_idx is not None:
+                loop_copy_act = menu.addAction(
+                    menu_icon('fa6s.copy', MENU_PRIMARY), "复制整块")
+                loop_del_act = menu.addAction(
+                    menu_icon('fa6s.trash-can', MENU_DANGER), "删除整块")
             menu.addSeparator()
             if len(ids) == 1:
                 act = menu.addAction(menu_icon('fa6s.trash-can', '#e74c3c'),
@@ -342,6 +353,8 @@ class StepListView(QListWidget):
                 menu_icon('fa6s.file-import', '#1976d2'), "插入步骤模板")
             loop_act = None
             cond_act = None
+            loop_copy_act = loop_del_act = None
+            loop_idx = None
 
         chosen = menu.exec(event.globalPos())
         if chosen is None:
@@ -356,8 +369,23 @@ class StepListView(QListWidget):
             self.make_loop_requested.emit(ids)
         elif cond_act is not None and chosen == cond_act:
             self.edit_condition.emit(ids[0])
+        elif loop_copy_act is not None and chosen == loop_copy_act:
+            self.loop_duplicate_requested.emit(loop_idx)
+        elif loop_del_act is not None and chosen == loop_del_act:
+            self.loop_delete_requested.emit(loop_idx)
         elif act is not None and chosen == act:
             self.delete_steps.emit(ids)
+
+    def _common_loop_index(self):
+        """选中步骤若全在同一个循环块里，返回该块的结构下标；否则 None。"""
+        owners = set()
+        for it in self.selectedItems():
+            widget = self.itemWidget(it)
+            owner = getattr(widget, "loop_owner", None)
+            if owner is None:
+                return None
+            owners.add(owner)
+        return owners.pop() if len(owners) == 1 else None
 
     def flash_steps(self, step_ids):
         """插入模板后把新步骤闪一下再滚过去。
@@ -398,6 +426,10 @@ class StepListView(QListWidget):
         这时候还在意块边界反而挡事。
         """
         self._structure = list(structure or [])
+        # 折叠标记按结构下标记；块被删 / 拆开后长度变短，越界的标记要清掉，
+        # 否则后面新加的块会「继承」上一个块的折叠状态
+        self._collapsed_loops = {i for i in self._collapsed_loops
+                                 if i < len(self._structure)}
         self._steps_by_id = dict(steps_by_id or {})
         flat = []
         for item in self._structure:
@@ -535,6 +567,10 @@ class StepListView(QListWidget):
         widget.toggle_collapse.connect(lambda i=index: self._toggle_loop(i))
         widget.dissolve_requested.connect(
             lambda i=index: self.loop_dissolve_requested.emit(i))
+        widget.duplicate_requested.connect(
+            lambda i=index: self.loop_duplicate_requested.emit(i))
+        widget.delete_requested.connect(
+            lambda i=index: self.loop_delete_requested.emit(i))
         item.setSizeHint(widget.sizeHint())
         # 块头不可选：它不是步骤，混进多选会让「批量删除 / 拖拽」的 id 集合里
         # 冒出块来，语义说不清
@@ -603,6 +639,8 @@ class LoopHeaderWidget(QWidget):
     count_changed = pyqtSignal(int)
     toggle_collapse = pyqtSignal()
     dissolve_requested = pyqtSignal()
+    duplicate_requested = pyqtSignal()     # 整块复制
+    delete_requested = pyqtSignal()        # 整块删除
 
     # 列表里有好几处是「遍历所有 itemWidget，调卡片的统一方法」
     # （同步选中态、刷新内容、插入后闪烁…）。块头虽然不是步骤卡片，
@@ -674,6 +712,22 @@ class LoopHeaderWidget(QWidget):
 
     def set_collapsed(self, collapsed: bool):
         self._set_collapsed(collapsed)
+
+    def contextMenuEvent(self, event):
+        """块头右键：整块复制 / 拆开 / 删除。
+
+        「拆开」按钮本来就在块头上，这里再放一份是因为右键菜单是块级操作的
+        唯一入口 —— 复制和删除没有按钮位，只能走菜单。
+        """
+        menu = QMenu(self)
+        menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY), "复制整块",
+                       self.duplicate_requested.emit)
+        menu.addAction(menu_icon('fa6s.scissors', MENU_PRIMARY), "拆开（保留步骤）",
+                       self.dissolve_requested.emit)
+        menu.addSeparator()
+        menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除整块",
+                       self.delete_requested.emit)
+        menu.exec(event.globalPos())
 
 
 class StepCardWidget(QWidget):

@@ -99,6 +99,8 @@ class StepController(QObject):
         self.step_view.step_dropped.connect(self._on_step_dropped)
         self.step_view.loop_count_changed.connect(self._on_loop_count_changed)
         self.step_view.loop_dissolve_requested.connect(self._on_loop_dissolve)
+        self.step_view.loop_duplicate_requested.connect(self._on_loop_duplicate)
+        self.step_view.loop_delete_requested.connect(self._on_loop_delete)
         self.step_view.make_loop_requested.connect(self._on_make_loop)
         self.step_view.edit_condition.connect(self._on_edit_condition)
         self.step_view.update_step.connect(self._on_update_step)
@@ -205,6 +207,39 @@ class StepController(QObject):
             self.model.update_step(step_id, clear_condition=True)
         elif dlg.condition:
             self.model.update_step(step_id, condition=dlg.condition)
+        self.refresh_steps()
+
+    def _on_loop_duplicate(self, index):
+        """整块复制：连次数一起复制，插在原块后面。"""
+        if not self.current_case_id:
+            return
+        if not self.model.duplicate_loop(self.current_case_id, int(index)):
+            show_toast(message="这个循环块已经不在了，请刷新后重试", duration=2000)
+            return
+        self.refresh_steps()
+
+    def _on_loop_delete(self, index):
+        """整块删除。块内步骤会一起删，所以先二次确认。"""
+        if not self.current_case_id:
+            return
+        seq = self.model.case_steps.get(self.current_case_id) or []
+        if not (0 <= int(index) < len(seq)):
+            return
+        node = seq[int(index)]
+        if not isinstance(node, dict):
+            return
+        count = int(node.get("count") or 1)
+        steps = len(node.get("children") or [])
+        if not ConfirmDeleteDialog.ask(
+                self.step_view,
+                title="删除循环块",
+                message=f"删除这个循环块（{steps} 个步骤 · 循环 {count} 次）？",
+                detail="块里的步骤会一起删掉，删除后不可恢复。"):
+            return
+        removed = self.model.remove_loop(self.current_case_id, int(index))
+        if not removed:
+            show_toast(message="这个循环块已经不在了，请刷新后重试", duration=2000)
+            return
         self.refresh_steps()
 
     def _on_loop_count_changed(self, index, count):

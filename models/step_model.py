@@ -547,6 +547,63 @@ class StepModel:
         self.save()
         return True
 
+    def loop_index_of_step(self, case_id: str, step_id: int) -> int:
+        """步骤所在循环块的结构下标；不在块里返回 -1。"""
+        for i, node in enumerate(self.case_steps.get(case_id, [])):
+            if not (isinstance(node, dict) and node.get("kind") == LOOP_KIND):
+                continue
+            if int(step_id) in [int(c) for c in (node.get("children") or [])]:
+                return i
+        return -1
+
+    def duplicate_loop(self, case_id: str, index: int) -> bool:
+        """整块复制：连次数一起复制一份，插在原块**后面**。
+
+        复制成「平铺的 N 个步骤」会让用户以为块还在（明明复制前是循环 3 次的），
+        所以次数必须一起带过去。
+        """
+        seq = self.case_steps.get(case_id)
+        if not seq or not (0 <= index < len(seq)):
+            return False
+        node = seq[index]
+        if not (isinstance(node, dict) and node.get("kind") == LOOP_KIND):
+            return False
+        children = []
+        for cid in (node.get("children") or []):
+            src = self._steps.get(int(cid))
+            if src is None:
+                continue
+            clone = copy.deepcopy(src)
+            clone.id = self._id_counter
+            self._id_counter += 1
+            self._steps[clone.id] = clone
+            children.append(clone.id)
+        if not children:
+            return False
+        seq.insert(index + 1, {
+            "kind": LOOP_KIND,
+            "count": int(node.get("count") or 2),
+            "children": children,
+        })
+        self.save()
+        return True
+
+    def remove_loop(self, case_id: str, index: int) -> int:
+        """整块删除：块与块内步骤一起删。返回删掉的步骤数（0 = 没删成）。"""
+        seq = self.case_steps.get(case_id)
+        if not seq or not (0 <= index < len(seq)):
+            return 0
+        node = seq[index]
+        if not (isinstance(node, dict) and node.get("kind") == LOOP_KIND):
+            return 0
+        removed = 0
+        for cid in list(node.get("children") or []):
+            if self._steps.pop(int(cid), None) is not None:
+                removed += 1
+        seq.pop(index)
+        self.save()
+        return removed
+
     def set_loop_count(self, case_id: str, index: int, count: int) -> bool:
         seq = self.case_steps.get(case_id)
         if not seq or not (0 <= index < len(seq)):
