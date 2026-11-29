@@ -160,9 +160,11 @@ class StepConditionDialog(QDialog):
         if self._is_dark:
             bg, card_bg, border = "#2D2D2D", "#383838", "#555555"
             text, sub = "#EEEEEE", "#9AA0A6"
+            hover_bg = "#454545"
         else:
             bg, card_bg, border = "#FFFFFF", "#FFFFFF", "#D0D0D0"
             text, sub = "#333333", "#888888"
+            hover_bg = "#F0F3F7"
 
         self.setStyleSheet(f"""
             QDialog {{ background-color: {bg}; }}
@@ -187,12 +189,15 @@ class StepConditionDialog(QDialog):
                 selection-color: #FFFFFF;
                 outline: none;
             }}
+            /* 定位辅助按钮不加边框：它贴在输入框右侧，加框会在输入框外
+               多出一道「第二个控件」的轮廓，看着像两个输入框（2026-11-29 用户要求）。
+               悬浮时只给一层浅底，表示可按。 */
             QToolButton#LocatorPickBtn {{
-                border: 1px solid {border};
-                border-radius: 6px;
-                background-color: {card_bg};
+                border: none;
+                background: transparent;
+                border-radius: 4px;
             }}
-            QToolButton#LocatorPickBtn:hover {{ border-color: #1976D2; }}
+            QToolButton#LocatorPickBtn:hover {{ background-color: {hover_bg}; }}
             QPushButton {{
                 background-color: {card_bg};
                 color: {text};

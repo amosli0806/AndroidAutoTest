@@ -75,8 +75,10 @@ class ElementController:
         返回格式：[{'case_id': str, 'step_id': int, 'step_name': str}, ...]
         """
         refs = []
-        for case_id, step_ids in self.step_model.case_steps.items():
-            for step_id in step_ids:
+        # all_step_ids 会展开循环块：case_steps 的元素可能是块 dict，
+        # 直接遍历会把 dict 当 id 去 _steps 里查，抛 unhashable
+        for case_id in list(self.step_model.case_steps.keys()):
+            for step_id in self.step_model.all_step_ids(case_id):
                 step = self.step_model._steps.get(step_id)
                 if step and step.params.get('element_id') == elem_id:
                     refs.append({
@@ -92,8 +94,8 @@ class ElementController:
         返回清理的步骤数量
         """
         count = 0
-        for case_id, step_ids in self.step_model.case_steps.items():
-            for step_id in step_ids:
+        for case_id in list(self.step_model.case_steps.keys()):
+            for step_id in self.step_model.all_step_ids(case_id):
                 step = self.step_model._steps.get(step_id)
                 if step and step.params.get('element_id') == elem_id:
                     step.params.pop('element_id', None)
@@ -136,8 +138,11 @@ class ElementController:
                 case_names = {}
 
         rows = []
-        for case_id, step_ids in self.step_model.case_steps.items():
-            for seq, step_id in enumerate(step_ids, 1):
+        for case_id in list(self.step_model.case_steps.keys()):
+            # 序号按展开后的顺序数（循环体重复出现，序号也跟着重复段）——
+            # 与执行页看到的步骤顺序一致，用户照着序号能找到
+            for seq, step_id in enumerate(
+                    self.step_model.all_step_ids(case_id), 1):
                 step = self.step_model._steps.get(step_id)
                 if step is None:
                     continue

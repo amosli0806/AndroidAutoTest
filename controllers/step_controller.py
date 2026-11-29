@@ -158,9 +158,10 @@ class StepController(QObject):
 
     def remove_case_steps(self, case_id: str):
         if case_id in self.model.case_steps:
-            for sid in self.model.case_steps[case_id]:
-                if sid in self.model._steps:
-                    del self.model._steps[sid]
+            # 用 all_step_ids 展开：case_steps 的元素可能是循环块 dict，
+            # 直接遍历会把 dict 当 id 用，`sid in _steps` 抛 unhashable
+            for sid in self.model.all_step_ids(case_id):
+                self.model._steps.pop(sid, None)
             del self.model.case_steps[case_id]
             self.model.save()
 
@@ -927,7 +928,8 @@ class StepController(QObject):
         steps = [Step(id=-1,
                       type=str(s.get("type") or ""),
                       name=str(s.get("name") or ""),
-                      params=dict(s.get("params") or {}))
+                      params=dict(s.get("params") or {}),
+                      condition=(s.get("condition") or None))
                  for s in snapshots]
         new_ids = self.model.insert_steps_at(self.current_case_id, index, steps)
         self.refresh_steps()

@@ -52,6 +52,36 @@ def _should_hide_to_tray(minimize: bool, tray_controller) -> bool:
         return False
 
 
+def _remap_case_structure(seq, id_map) -> list:
+    """把导出文件里一条用例的结构，按 id 映射表换成新 id。
+
+    case_steps 的元素不再是单纯的 int —— 循环块是
+    {"kind": "loop", "count": N, "children": [id...]}。
+    原来这里直接 `for old_sid in old_step_ids: if old_sid in id_map`，
+    碰到 dict 会抛 `TypeError: unhashable type: 'dict'`，**整份导入失败**。
+    """
+    from models.step_model import LOOP_KIND
+
+    out = []
+    for item in seq or []:
+        if isinstance(item, int):
+            if item in id_map:
+                out.append(id_map[item])
+            continue
+        if not (isinstance(item, dict) and item.get("kind") == LOOP_KIND):
+            continue
+        children = [id_map[c] for c in (item.get("children") or [])
+                    if c in id_map]
+        if not children:
+            continue          # 块里的步骤一个都没导进来，空块留着没意义
+        out.append({
+            "kind": LOOP_KIND,
+            "count": int(item.get("count") or 2),
+            "children": children,
+        })
+    return out
+
+
 class MainWindow(QMainWindow):
     refresh_devices_signal = pyqtSignal()
     # 菜单里点了「检查更新」（含启动时的自动检查由 main.py 触发）。
@@ -4299,7 +4329,10 @@ class MainWindow(QMainWindow):
                     id=new_id,
                     type=step_dict['type'],
                     name=step_dict['name'],
-                    params=step_dict.get('params', {})
+                    params=step_dict.get('params', {}),
+                    # 条件也是步骤的一部分：不读回来就是「导出再导入，条件全没了」，
+                    # 而且丢得很安静 —— 用例照跑，只是该跳过的不再跳过
+                    condition=step_dict.get('condition') or None
                 )
                 self.step_model._steps[new_id] = step
                 old_to_new_id[step_dict['id']] = new_id
@@ -4360,13 +4393,10 @@ class MainWindow(QMainWindow):
                             parent_node.children.append(new_node)
                             old_case_id = node_data.get('id')
                             if old_case_id and old_case_id in imported_case_steps:
-                                old_step_ids = imported_case_steps[old_case_id]
-                                new_step_ids = []
-                                for old_sid in old_step_ids:
-                                    if old_sid in old_to_new_id:
-                                        new_step_ids.append(old_to_new_id[old_sid])
-                                if new_step_ids:
-                                    self.step_model.case_steps[new_node.id] = new_step_ids
+                                new_seq = _remap_case_structure(
+                                    imported_case_steps[old_case_id], old_to_new_id)
+                                if new_seq:
+                                    self.step_model.case_steps[new_node.id] = new_seq
                             for child_data in node_data.get('children', []):
                                 import_node(child_data, new_node)
                         else:

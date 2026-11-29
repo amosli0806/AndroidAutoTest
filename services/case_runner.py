@@ -98,6 +98,19 @@ class CaseRunner:
         self._stop_on_fail_abort = False
 
     # ------------------------------------------------------------------
+    @staticmethod
+    def _step_label(step_idx: int, step) -> str:
+        """日志里的步骤称谓。循环块里补上「第 2/3 轮」。
+
+        项目没有独立的报告页，执行结果就是这串日志：不标轮次的话，
+        一个循环跑 3 遍会打出 3 组一模一样的「步骤 2」，
+        失败时也说不清是第几轮挂的。
+        """
+        total = getattr(step, "round_total", 0) or 0
+        if total > 0:
+            return f"步骤 {step_idx}（第 {getattr(step, 'round_index', 0)}/{total} 轮）"
+        return f"步骤 {step_idx}"
+
     def _emit(self, message: str, level: str = "info"):
         if self.on_progress is not None:
             try:
@@ -294,7 +307,7 @@ class CaseRunner:
                         # 「不满足」静默跳过，否则用例会一路绿着跑完
                         from models.step_model import describe_condition
                         msg = f"条件判定出错（{describe_condition(cond)}）：{self._format_error(e)}"
-                        self._emit(f"  ✗ 步骤 {step_idx} {msg}", "error")
+                        self._emit(f"  ✗ {self._step_label(step_idx, step)} {msg}", "error")
                         case_result.steps.append(StepResult(
                             index=step_idx, name=step.name or step.type,
                             type=step.type, ok=False, message=msg,
@@ -308,7 +321,7 @@ class CaseRunner:
                     if not passed:
                         from models.step_model import describe_condition
                         self._emit(
-                            f"  ⏭ 步骤 {step_idx} 条件不满足"
+                            f"  ⏭ {self._step_label(step_idx, step)} 条件不满足"
                             f"（{describe_condition(cond)}），跳过", "info")
                         case_result.steps.append(StepResult(
                             index=step_idx, name=step.name or step.type,
@@ -335,7 +348,7 @@ class CaseRunner:
                         if missing_vars:
                             names = "、".join(f"${{{m}}}" for m in missing_vars)
                             self._emit(
-                                f"  ⚠ 步骤 {step_idx} 有未定义变量：{names}"
+                                f"  ⚠ {self._step_label(step_idx, step)} 有未定义变量：{names}"
                                 f"（已按原样保留，请在「设置 → 变量」里补上）",
                                 "warning",
                             )
@@ -347,7 +360,7 @@ class CaseRunner:
                             extra = (f"；{hint}" if hint else
                                      " —— 建议核对定位值，或用「应用可视化」看下当时界面")
                             self._emit(
-                                f"  ⚠ 步骤 {step_idx} 点击 ({cx},{cy}) 后界面几乎没变化"
+                                f"  ⚠ {self._step_label(step_idx, step)} 点击 ({cx},{cy}) 后界面几乎没变化"
                                 f"（差异 {dv}），可能没点中目标{extra}",
                                 "warning",
                             )
@@ -369,7 +382,7 @@ class CaseRunner:
                         # 多半还是点不到，白等，默认不重试。
                         if attempt <= self.retry_count and self._should_retry(error_msg):
                             self._emit(
-                                f"  ↻ 步骤 {step_idx} 失败，{self.retry_delay} 秒后"
+                                f"  ↻ {self._step_label(step_idx, step)} 失败，{self.retry_delay} 秒后"
                                 f"第 {attempt} 次重试（{error_msg[:36]}…）",
                                 "warning",
                             )
@@ -384,7 +397,7 @@ class CaseRunner:
                                 self.exec_model.screenshot_paths.append(shot_path)
                             self.device.last_screenshot = None
 
-                        step_info = f"步骤 {step_idx} \"{step.name}\""
+                        step_info = f'{self._step_label(step_idx, step)} "{step.name}"'
                         self._emit(f"  ✗ {step_info} 失败：{error_msg}", "error")
                         case_result.steps.append(StepResult(
                             index=step_idx,
@@ -415,6 +428,10 @@ class CaseRunner:
                                     error_msg=error_msg,
                                     screenshot_path=shot_path,
                                     loop_index=loop_idx,
+                                    # 循环块里的轮次：AI 分析要说得出「第 2 轮才挂」，
+                                    # 否则 3 轮同一个报错会被当成偶发
+                                    step_round=getattr(step, "round_index", 0) or 0,
+                                    step_round_total=getattr(step, "round_total", 0) or 0,
                                     timestamp=datetime.now().strftime("%H:%M:%S"),
                                 ))
                             except Exception:

@@ -15,7 +15,11 @@ class FailureContext:
     prev_steps: List[Dict[str, Any]] = field(default_factory=list)
     error_msg: str = ""
     screenshot_path: Optional[str] = None
-    loop_index: int = 0                      # 第几轮循环（从 0 开始）
+    loop_index: int = 0                      # 第几轮「执行轮次」（从 0 开始）
+    # 循环块里的轮次（1 起，0 = 不在循环里）。loop_index 是用例级跑几遍，
+    # 这两个是「用例内部某个循环块的同一段重复第几遍」，别混用
+    step_round: int = 0
+    step_round_total: int = 0
     timestamp: str = ""
     ai_suggestion: Any = None                # FailureSuggestion，AI 分析后才填
 

@@ -92,11 +92,19 @@ class TemplateModel:
         if len(self._templates) >= self.MAX_TEMPLATES:
             return False, f"模板数量已达上限（{self.MAX_TEMPLATES}）"
 
-        snapshot = [{
-            "type": s.type,
-            "name": s.name,
-            "params": copy.deepcopy(s.params or {}),
-        } for s in steps]
+        snapshot = []
+        for s in steps:
+            item = {
+                "type": s.type,
+                "name": s.name,
+                "params": copy.deepcopy(s.params or {}),
+            }
+            # 条件也是步骤的一部分。只顾 type/name/params 的话，
+            # 存模板再插回来会「条件没了但没人提示」——插进去照样跑。
+            cond = getattr(s, "condition", None)
+            if cond:
+                item["condition"] = copy.deepcopy(cond)
+            snapshot.append(item)
 
         now = time.strftime("%Y-%m-%d %H:%M:%S")
         group = (group or "").strip() or "未分组"
