@@ -1197,9 +1197,14 @@ def _high_risk_reason(step_type: str, params: dict) -> str:
 def _destructive_steps(step_model, case_ids) -> list[dict]:
     found = []
     for cid in case_ids:
+        seen = set()
         for step in step_model.get_steps_for_case(cid) or []:
+            # 循环体里的同一步骤会展开成 N 条，高危项只报一次
+            if step.id in seen:
+                continue
             reason = _high_risk_reason(step.type, step.params or {})
             if reason:
+                seen.add(step.id)
                 found.append({
                     "case_id": cid,
                     "step": step.name or step.type,
@@ -1322,7 +1327,9 @@ def _save_case(project_name: Optional[str], module: str, case_name: str,
     step_model = StepModel()
     if existing is not None:
         case = existing
-        for sid in list(step_model.case_steps.get(case.id, [])):
+        # all_step_ids 会展开循环块：case_steps 的元素可能是块 dict，
+        # 直接当 id 去 pop 会抛 unhashable
+        for sid in step_model.all_step_ids(case.id):
             step_model._steps.pop(sid, None)
         step_model.case_steps[case.id] = []
         step_model.save()
@@ -1665,11 +1672,13 @@ def _case_copy(case_id: str, new_name: Optional[str] = None,
     name = (new_name or f"{node.name} 副本").strip()
     new_case = project.create_case(target.id, name)
     step_model = StepModel()
-    for step in step_model.get_steps_for_case(case_id):
-        step_model.add_step_to_case(
-            new_case.id, Step(0, step.type, step.name, dict(step.params or {})))
+    # 按**结构**复制：循环块与次数一起带过去。
+    # 原来遍历展开列表逐个 add_step_to_case，块被拍平成 N 份重复步骤
+    step_model.copy_steps_for_case(case_id, new_case.id)
     return {"case_id": new_case.id, "name": new_case.name,
-            "source": case_id, "steps": len(step_model.get_steps_for_case(new_case.id))}
+            "source": case_id,
+            "steps": len(step_model.get_steps_for_case(new_case.id)),
+            "structure": len(step_model.case_steps.get(new_case.id, []))}
 
 
 def _case_delete(case_id: str, allow_destructive: bool = False) -> dict:
@@ -1681,7 +1690,7 @@ def _case_delete(case_id: str, allow_destructive: bool = False) -> dict:
     if node is None or node.type != "case":
         raise ToolFailure("CASE_NOT_FOUND", f"用例不存在：{case_id}")
     step_model = StepModel()
-    for sid in list(step_model.case_steps.get(case_id, [])):
+    for sid in step_model.all_step_ids(case_id):
         step_model._steps.pop(sid, None)
     step_model.case_steps.pop(case_id, None)
     step_model.save()
@@ -3268,7 +3277,8 @@ async def case_delete(case_id: str, allow_destructive: bool = False) -> str:
                       mutating=True)
 
 
-@server.tool(name="step_move", description="调整用例内步骤顺序（0-based）")
+@server.tool(name="step_move",
+             description="调整用例内步骤顺序（0-based；循环块整体算一项）")
 async def step_move(case_id: str, from_index: int, to_index: int) -> str:
     return await _run("step_move", {"case_id": case_id,
                                     "from_index": from_index,
@@ -3277,7 +3287,8 @@ async def step_move(case_id: str, from_index: int, to_index: int) -> str:
                       mutating=True)
 
 
-@server.tool(name="step_update", description="修改用例某一步的名称/参数（1-based）")
+@server.tool(name="step_update",
+             description="修改用例某一步的名称/参数（1-based；循环体按展开后的顺序计）")
 async def step_update(case_id: str, step_index: int,
                       name: Optional[str] = None,
                       params: Optional[dict] = None) -> str:

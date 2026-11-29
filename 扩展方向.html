@@ -185,7 +185,7 @@
     <div class="sub">Android 自动化测试工具 · 基于当前源码梳理 · 更新于 2026-11-28（v1.6.11）</div>
     <div class="badges">
       <span class="badge">当前版本 v1.6.11</span>
-      <span class="badge">4 项待办 · 6 项已落地</span>
+      <span class="badge">4 项待办</span>
       <span class="badge">车机 / 手机均已实机验证</span>
       <span class="badge">按改动量分 A~C 三档</span>
     </div>
@@ -214,7 +214,7 @@
     <h2><span class="num">1</span>待办与扩展方向（按改动量与依赖排序）</h2>
     <p class="small" style="margin-top:0">只列<b>还没做</b>的：从「改动小、见效快」到「改动大、影响面广」依次排列，<b>越靠前越建议先动</b>。
       档位只反映<b>改动量与风险</b>，不代表价值。<br>
-      已落地 6 项（相对路径、执行中保护、数据包、变量渲染、知识库增强、条件与循环），见本章末尾「已落地」；
+      做完的项直接从本章删掉（细节看 <code>CHANGELOG.md</code> 对应版本段），
       每项末尾蓝色块 <b>❓ 待确认</b> 是需要你拍板的问题，确认后会回填结论并删掉对应问题。</p>
 
     <div class="card">
@@ -225,7 +225,7 @@
       <table>
         <thead><tr><th>项</th><th>前提</th><th>它是谁的前提</th></tr></thead>
         <tbody>
-          <tr><td>4. 关键字驱动</td><td>变量渲染（✅ 已落地）</td><td>—</td></tr>
+          <tr><td>4. 关键字驱动</td><td>变量渲染（已具备）</td><td>—</td></tr>
           <tr><td>1 / 2 / 3</td><td>—</td><td>—</td></tr>
         </tbody>
       </table>
@@ -619,7 +619,7 @@ def after(ctx):
     </div>
 
     <div class="tip">💡 建议从 <b>A 档</b> 起步：套件增强、知识库的几个小件都是小步快跑、影响面可控的活，可随时插进版本。<br>
-      做完的项会移到本章末尾「已落地」，待办里只留还没动的。</div>
+      做完的项直接从本章删掉，待办里只留还没动的。</div>
     <div class="card">
       <h3>范围边界（明确不做）</h3>
       <ul>
@@ -629,46 +629,13 @@ def after(ctx):
       </ul>
     </div>
 
-    <h3 style="color:var(--primary);font-size:18px;margin:26px 0 10px">◆ 已落地（从待办移出）</h3>
-
-    <div class="card">
-      <table>
-        <thead><tr><th style="width:34%">能力</th><th style="width:14%">落地时间</th><th>落地形态</th></tr></thead>
-        <tbody>
-          <tr><td><b>数据驱动与参考图改相对路径</b></td><td>2026-11-28</td>
-              <td><code>data/assets/</code> 统一收口，库内只存相对路径；两阶段迁移（后台线程复制、主线程改数据）；复制用例丢数据绑定的老 bug 一并修掉</td></tr>
-          <tr><td><b>数据包执行中保护</b></td><td>2026-11-28</td>
-              <td><code>utils/busy.py</code> 全局登记表（记原因而非布尔），自动化 / 性能 / 语音三处接线，执行中禁用导出导入并在状态行说明原因</td></tr>
-          <tr><td><b>数据包导出 / 导入</b></td><td>2026-11-28</td>
-              <td>zip + manifest + 逐文件 sha256、<code>config</code> 18 键白名单、导入前自动快照、路径穿越与 zip 炸弹防护；入口在「设置 → 数据维护」</td></tr>
-          <tr><td><b>步骤级条件与循环</b></td><td>2026-11-29</td>
-              <td>条件步骤（存在 / 不存在 / 文本包含 / 文本等于，支持图像定位）+ 循环块
-                （次数、折叠、拆开）。判定复用显式等待的轮询；<code>StepRef</code> 携带轮次；
-                日志按轮次标注；导入导出 / 删用例 / 元素库引用均能正确处理块结构。
-                顺带修了「过滤态拖拽按行号挪错位置」的老缺陷<br>
-                <span class="small">模板连块结构与条件一起存（插入时还原块）；
-                块头右键可整块复制 / 删除；条件判定共用一份界面快照，一次探测只 dump 一次</span></td></tr>
-          <tr><td><b>知识库增强（检索与关联）</b></td><td>2026-11-28</td>
-              <td>代码块 + 复制命令、速查卡键值行、<code>Ctrl+Shift+P</code> 命令面板、右侧大纲与被引用、
-                <code>[[双链]]</code>、标签胶囊聚合。语法高亮暂缓（等宽 + 底色已够区分）</td></tr>
-          <tr><td><b>变量渲染到语音播报</b></td><td>2026-11-28</td>
-              <td>与自动化同一套 <code>${}</code> 语法；<code>PlayItem</code> 数据类替换 7 元组；消费点 4 处。两侧对照见 <a href="#s5">第 5 章</a></td></tr>
-          <tr><td>测试套件之外的两项（记录）</td><td>2026-11-21</td>
-              <td>历史记录与回滚、语音播报增强（唤醒词引用化 / 多候选 / 界面断言 / 转自动化 / 批量删除）</td></tr>
-          <tr><td>步骤模板</td><td>2026-11-20</td>
-              <td>常用步骤存为模板，跨用例插入复用</td></tr>
-        </tbody>
-      </table>
-      <p class="small">新做完的项请追加到本表，并从上面对应档位里删掉卡片 —— 待办只放还没动的，
-        免得每次翻。具体改动细节看 <code>CHANGELOG.md</code> 对应版本段。</p>
-    </div>
   </section>
 
   <!-- ============ 二、macOS 移植注意事项 ============ -->
   
 
   <section class="chapter" id="s2">
-    <h2><span class="num">2</span>macOS 移植注意事项 <span class="tag plan">📐 2026-10-10 初评 · 2026-10-17 复核 · 2026-11-19 补充 MCP · 未开始</span></h2>
+    <h2><span class="num">2</span>macOS 移植注意事项 <span class="tag plan">📐 2026-10-10 初评 · 2026-10-17 复核 · 2026-11-19 补充 MCP · 2026-11-29 复核新增功能 · 未开始</span></h2>
     <p class="small" style="margin-top:0">目标：把虫师跑在 Mac 上，连车机做同样的测试。下面按「不改就跑不起来 / 能跑但行为不对 / 已经写好不用动」三类梳理，每条都标了确切文件；第五、六节分别为 2026-10-14 与 2026-11-19 的复核补充。</p>
 
     <div class="card">
@@ -782,6 +749,52 @@ def after(ctx):
           不要把归档写进 <code>.app</code>。这条本身跨平台，但首次启动要重设路径。</li>
       </ul>
     </div>
+    <div class="card">
+      <h3>七、2026-11-29 复核：数据包 / 知识库 / 条件循环等新增</h3>
+      <p class="small" style="margin-top:0">这一轮新增（11-21 ~ 11-29）逐个文件扫过一遍：<b>没有新增的 Windows 专属调用</b>
+        （无 <code>win32com</code> / <code>winreg</code> / <code>ctypes.windll</code> / <code>os.startfile</code> / 硬编码盘符）。
+        下面是<b>会影响移植结论</b>的几条，其余都是纯 Qt / 纯 Python。</p>
+      <ul>
+        <li><b>数据包导出 / 导入：功能本身跨平台，但两个默认值要按平台改</b><br>
+          <code>services/data_package.py</code> 只用 <code>zipfile</code> + <code>shutil</code>
+          （磁盘余量用 <code>shutil.disk_usage</code>，macOS 可用），包内路径是相对的
+          （<code>assets/…</code>、<code>knowledge_assets/…</code>），导出 / 导入不涉及平台差异。<br>
+          要改的是：① 导出目录默认取 <code>Settings.get_output_dir()</code>，mac 首次启动要重设；
+          ② 导入会<b>整目录覆盖 <code>data/</code></b>，所以数据目录必须先迁到
+          <code>~/Library/Application Support/虫师/</code> —— 否则等于往 <code>.app</code> 里写，
+          签名校验会判为被篡改。</li>
+        <li><b>「导入后立即重启」在 macOS 上是错的启动方式</b><br>
+          <code>views/dialogs/settings_dialog.py::_restart_app()</code> 用
+          <code>QProcess.startDetached(sys.executable, args)</code> 直接拉起包内二进制。
+          Windows 没问题；macOS 上绕过 LaunchServices 会出现「Dock 里是 unix 可执行文件 / 图标与名称不对 /
+          不进前台」的现象。mac 分支应改成
+          <code>QProcess.startDetached("open", ["-n", "/Applications/虫师.app"])</code>。</li>
+        <li><b>知识库的代码块字体</b><br>
+          <code>views/knowledge_view.py</code> 新加的代码块 QSS 是
+          <code>Consolas, "Courier New", monospace</code>，另有 <code>Consolas, "Microsoft YaHei"</code> 两处。
+          macOS 没有 Consolas / 雅黑，会回退到 Courier New 或系统等宽体 ——
+          <b>不会崩，但代码块观感与 Windows 不一致</b>。要与之一致，把
+          <code>Menlo</code> / <code>SF Mono</code> 加进 font-family 最前面即可。</li>
+        <li><b>条件与循环：无平台差异，但把 <code>case_steps</code> 的结构改了</b><br>
+          纯 Qt 界面 + 纯 Python 数据层；条件判定走 <code>device.dump_hierarchy()</code>，
+          与「显式等待」同一条 uiautomator2 链路，mac 上行为一致。<br>
+          要注意的是数据形态：<code>case_steps</code> 的元素现在可能是
+          <code>{"kind":"loop","count":N,"children":[…]}</code> 而不是纯 id。
+          <b>任何读这份数据的脚本或工具（含 MCP、数据包、外部小工具）都要按结构展开</b>
+          （项目内已统一用 <code>StepModel.all_step_ids()</code> / <code>get_structure()</code>）。</li>
+        <li><b>模板文件新增字段</b>：<code>data/step_templates.json</code> 的模板多了
+          <code>structure</code>（含循环块时才有）与每步的 <code>condition</code>。
+          老文件没有这些键照常可读（按扁平处理），<b>不涉及平台</b>，
+          但只要把 <code>data/</code> 整体搬到 mac，这份文件也在搬迁范围内。</li>
+        <li><b>快捷键与图标</b>：新增的 <code>Ctrl+Shift+P</code>（知识库命令面板）、
+          <code>Ctrl+Shift+K</code>（双链）在 macOS 上由 Qt 自动映射显示为 <code>⌘⇧P</code> / <code>⌘⇧K</code>，
+          无需逐条改；菜单图标用 qtawesome 字体图标，跨平台。</li>
+        <li><b>MCP 侧的索引口径变了（不涉及平台，但会影响 mac 上的 Agent 用法）</b>：
+          <code>step_move</code> 是「0-based、循环块整体算一项」，<code>step_update</code> 是
+          「1-based、循环体按展开顺序计」。Mac 上若让 Agent 直接写用例，需按这套口径给索引。</li>
+      </ul>
+    </div>
+
     <div class="tip">⚠ <b>工作量估计</b>：只求跑通「连车机 + 自动化执行 + 性能检测」这条主线，主要是 ① 拆依赖 ② 数据目录改到 <code>~/Library</code>（含日志） ③ 改 <code>main.spec</code> 出 <code>.app</code> ④ 修四处「打开文件夹」 ⑤ 补字体回退 ⑥ MCP 可执行文件 + 签名 / 公证，属中等改动；若连「自动更新 + 系统托盘 + 离线语音」也一并搬，则要大改 —— 这三块本质上依赖 Windows。旧 weditor / QtWebEngine 已移除，不再有这条额外的打包与签名负担。</div>
 
     <div class="example">💡 <b>打个比方：</b>这就像把一间按自家户型装修好的房子搬到另一栋楼 —— 家具（Qt 界面、adb / uiautomator2 那套逻辑）都能直接用，但门框尺寸（打包成 <code>.app</code>）、水电接口（路径规范）、门锁（签名 / 公证）都不一样；至于「自动更新」，它更像埋在墙里的暗线，到新楼只能整条重走。</div>
