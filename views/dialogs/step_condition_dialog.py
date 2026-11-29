@@ -6,12 +6,16 @@
 
 刻意做成**不新建页面**的小弹层：条件是一个附加属性，不值得为它开一个面板。
 """
+import qtawesome as qta
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
-                             QLineEdit, QPushButton, QSpinBox, QVBoxLayout)
+                             QLineEdit, QPushButton, QSpinBox, QToolButton,
+                             QVBoxLayout, QWidget)
 
 from models.step_model import (COND_EXISTS, COND_NOT_EXISTS, COND_TEXT_CONTAINS,
                                COND_TEXT_EQUALS)
+from utils.settings import Settings, THEME_MODE_DARK
+from utils.step_params import TYPE_NAMES
 
 # 条件类型 → (显示名, 是否文本类)
 COND_LABELS = [
@@ -37,11 +41,13 @@ class StepConditionDialog(QDialog):
     与「用户点了取消」用 `was_cleared` 区分。
     """
 
-    def __init__(self, step, parent=None):
+    def __init__(self, step, parent=None, device_service=None):
         super().__init__(parent)
         self.step = step
+        self.device_service = device_service
         self.condition = None
         self.was_cleared = False
+        self._is_dark = Settings.get_theme_mode() == THEME_MODE_DARK
 
         self.setWindowTitle("执行条件")
         self.setModal(True)
@@ -51,13 +57,13 @@ class StepConditionDialog(QDialog):
         root.setContentsMargins(20, 18, 20, 16)
         root.setSpacing(12)
 
-        title = QLabel(f"步骤「{step.name or step.type}」")
-        title.setStyleSheet("font-size: 14px; font-weight: 600;")
+        title = QLabel(f"步骤「{self._step_label()}」")
+        title.setObjectName("condTitle")
         root.addWidget(title)
 
         tip = QLabel("条件满足才执行；不满足时这一步会被跳过，<b>不算失败</b>。")
+        tip.setObjectName("condTip")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color: #666; font-size: 12px;")
         root.addWidget(tip)
 
         form = QFormLayout()
@@ -76,9 +82,25 @@ class StepConditionDialog(QDialog):
         self.loc_combo.currentTextChanged.connect(self._on_loc_changed)
         form.addRow("定位方式:", self.loc_combo)
 
+        # 定位值 + 定位辅助按钮：与步骤卡片上的一模一样
+        #   图像   → 相机（截屏框选，产生模板图）
+        #   其余   → 准星（画面拾取，产生资源 ID / 文本 / 描述 / XPath）
+        # 一个位置按定位方式换身份，不会把输入框挤窄。
         self.value_edit = QLineEdit()
         self.value_edit.setPlaceholderText("资源 ID / 文本内容 / XPath / 图片相对路径")
-        form.addRow("定位值:", self.value_edit)
+        self.loc_btn = QToolButton()
+        self.loc_btn.setObjectName("LocatorPickBtn")
+        self.loc_btn.setFixedSize(26, 26)
+        self.loc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.loc_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.loc_btn.clicked.connect(self._on_pick_locator)
+        value_row = QWidget()
+        value_layout = QHBoxLayout(value_row)
+        value_layout.setContentsMargins(0, 0, 0, 0)
+        value_layout.setSpacing(4)
+        value_layout.addWidget(self.value_edit, 1)
+        value_layout.addWidget(self.loc_btn)
+        form.addRow("定位值:", value_row)
 
         self.expect_edit = QLineEdit()
         self.expect_edit.setPlaceholderText("要比对的文本，可用 ${变量}")
@@ -92,28 +114,127 @@ class StepConditionDialog(QDialog):
         root.addLayout(form)
 
         self.hint = QLabel("")
+        self.hint.setObjectName("condHint")
         self.hint.setWordWrap(True)
-        self.hint.setStyleSheet("color: #8A6D3B; font-size: 12px;")
         root.addWidget(self.hint)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
         self.clear_btn = QPushButton("清除条件")
+        self.clear_btn.setObjectName("clearBtn")
         self.clear_btn.clicked.connect(self._on_clear)
         buttons.addWidget(self.clear_btn)
         buttons.addStretch()
-        cancel_btn = QPushButton("取消")
-        cancel_btn.clicked.connect(self.reject)
-        buttons.addWidget(cancel_btn)
-        ok_btn = QPushButton("确定")
-        ok_btn.setDefault(True)
-        ok_btn.clicked.connect(self._on_accept)
-        buttons.addWidget(ok_btn)
+        self.cancel_btn = QPushButton("取消")
+        self.cancel_btn.setObjectName("cancelBtn")
+        self.cancel_btn.clicked.connect(self.reject)
+        buttons.addWidget(self.cancel_btn)
+        self.ok_btn = QPushButton("确定")
+        self.ok_btn.setObjectName("okBtn")
+        self.ok_btn.setDefault(True)
+        self.ok_btn.clicked.connect(self._on_accept)
+        buttons.addWidget(self.ok_btn)
         root.addLayout(buttons)
 
+        self._apply_style()
         self._load_existing()
+        self._sync_locator_btn()
 
     # ------------------------------------------------------------------
+    def _step_label(self) -> str:
+        """步骤在标题里怎么称呼：优先用例里起的名字，没名字就用中文类型名。
+
+        直接落到 `step.type` 会显示「步骤「wait」」这种半英文，
+        与界面其它地方（卡片、模板预览）的叫法也不一致。
+        """
+        name = (self.step.name or "").strip()
+        return name or TYPE_NAMES.get(self.step.type, self.step.type)
+
+    def _apply_style(self):
+        """浅 / 深两套配色。
+
+        按钮原来是系统默认样式：灰底、圆角、字号都和项目里其它弹窗不一样，
+        点起来像另一个软件的控件。这里按项目统一约定来——
+        主按钮蓝底白字，次按钮白底描边，破坏性动作（清除条件）红字。
+        """
+        if self._is_dark:
+            bg, card_bg, border = "#2D2D2D", "#383838", "#555555"
+            text, sub = "#EEEEEE", "#9AA0A6"
+        else:
+            bg, card_bg, border = "#FFFFFF", "#FFFFFF", "#D0D0D0"
+            text, sub = "#333333", "#888888"
+
+        self.setStyleSheet(f"""
+            QDialog {{ background-color: {bg}; }}
+            QLabel {{ color: {text}; font-size: 13px; background: transparent; }}
+            QLabel#condTitle {{ font-size: 14px; font-weight: 600; }}
+            QLabel#condTip {{ color: {sub}; font-size: 12px; }}
+            QLabel#condHint {{ color: #B26A00; font-size: 12px; }}
+            QComboBox, QLineEdit, QSpinBox {{
+                background-color: {card_bg};
+                color: {text};
+                border: 1px solid {border};
+                border-radius: 6px;
+                padding: 4px 8px;
+                min-height: 22px;
+                font-size: 13px;
+            }}
+            QComboBox QAbstractItemView {{
+                background-color: {card_bg};
+                color: {text};
+                border: 1px solid {border};
+                selection-background-color: #1976D2;
+                selection-color: #FFFFFF;
+                outline: none;
+            }}
+            QToolButton#LocatorPickBtn {{
+                border: 1px solid {border};
+                border-radius: 6px;
+                background-color: {card_bg};
+            }}
+            QToolButton#LocatorPickBtn:hover {{ border-color: #1976D2; }}
+            QPushButton {{
+                background-color: {card_bg};
+                color: {text};
+                border: 1px solid {border};
+                border-radius: 6px;
+                padding: 6px 14px;
+                font-size: 13px;
+            }}
+            QPushButton:hover {{ border-color: #1976D2; }}
+            QPushButton#okBtn {{
+                background-color: #1976D2;
+                color: #FFFFFF;
+                border: 1px solid #1976D2;
+            }}
+            QPushButton#okBtn:hover {{ background-color: #1565C0; border-color: #1565C0; }}
+            QPushButton#okBtn:pressed {{ background-color: #0D47A1; border-color: #0D47A1; }}
+            /* 清除条件是不可撤销的破坏性动作：红字，但仍是次按钮的形制，
+               不跟「确定」抢视觉重心 */
+            QPushButton#clearBtn {{ color: #E74C3C; }}
+            QPushButton#clearBtn:hover {{ border-color: #E74C3C; }}
+            QPushButton#clearBtn:disabled {{
+                color: {sub};
+                border-color: {border};
+            }}
+        """)
+
+        # 三个按钮等宽：QSS 里的字号此刻才生效，按实际字宽算，
+        # 不写死像素（高 DPI 下写死会把字裁掉）
+        for btn in (self.clear_btn, self.cancel_btn, self.ok_btn):
+            btn.ensurePolished()
+        fm = self.ok_btn.fontMetrics()
+        btn_w = max(fm.horizontalAdvance(b.text())
+                    for b in (self.clear_btn, self.cancel_btn, self.ok_btn)) + 44
+        for btn in (self.clear_btn, self.cancel_btn, self.ok_btn):
+            btn.setFixedWidth(btn_w)
+        # 三个按钮同高（QSS 只给了 padding，字体不同平台会有 1~2px 差异）
+        self.ok_btn.ensurePolished()
+        h = max(b.sizeHint().height() for b in
+                (self.clear_btn, self.cancel_btn, self.ok_btn))
+        for btn in (self.clear_btn, self.cancel_btn, self.ok_btn):
+            btn.setFixedHeight(h)
+
     def _load_existing(self):
         cond = getattr(self.step, "condition", None) or {}
         if cond:
@@ -154,8 +275,59 @@ class StepConditionDialog(QDialog):
 
     def _on_loc_changed(self, loc: str):
         self.timeout_spin.setValue(DEFAULT_TIMEOUT.get(loc, 2))
+        self._sync_locator_btn()
         self._sync_enabled()
 
+    # ------------------------------------------------------------------
+    def _sync_locator_btn(self):
+        """按当前定位方式换图标：图像=相机，其余=准星。
+
+        与步骤卡片上的定位辅助按钮同一套：不挂悬停提示，图标本身已经
+        说明动作（准星=画面拾取，相机=截屏取图）。
+        """
+        color = "#BBBBBB" if self._is_dark else "#555555"
+        if self.loc_combo.currentText() == "图像":
+            self.loc_btn.setIcon(qta.icon('fa6s.camera', color=color))
+        else:
+            self.loc_btn.setIcon(qta.icon('fa6s.crosshairs', color=color))
+
+    def _on_pick_locator(self):
+        """定位辅助：图像 → 截屏框选；其余 → 打开拾取面板选控件。"""
+        from utils.dialogs import WarningDialog
+
+        device_service = self.device_service
+        if not device_service or not getattr(device_service, "device", None):
+            WarningDialog.show_warning(self, "无法拾取", "未检测到设备")
+            return
+
+        if self.loc_combo.currentText() == "图像":
+            from views.dialogs.image_crop_dialog import ImageCropDialog
+            try:
+                dlg = ImageCropDialog(device_service, self)
+            except Exception as e:
+                WarningDialog.show_warning(self, "截屏失败", str(e))
+                return
+            if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_path:
+                self.value_edit.setText(dlg.result_path)
+            return
+
+        from views.dialogs.element_pick_dialog import ElementPickDialog
+        try:
+            dlg = ElementPickDialog(device_service, self)
+        except Exception as e:
+            WarningDialog.show_warning(self, "打不开拾取面板", str(e))
+            return
+        if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.result:
+            return
+        res = dlg.result
+        # 拾取结果带定位方式：以面板里实际的为准，免得用户还要手动再改一次
+        loc_type = res.get("loc_type") or ""
+        if loc_type and self.loc_combo.findText(loc_type) >= 0:
+            self.loc_combo.setCurrentText(loc_type)
+        self.value_edit.setText(res.get("loc_value") or "")
+        self._sync_locator_btn()
+
+    # ------------------------------------------------------------------
     def _on_clear(self):
         self.was_cleared = True
         self.condition = None

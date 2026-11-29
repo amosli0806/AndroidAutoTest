@@ -330,7 +330,7 @@ class VerifyWorker(QThread):
 
     def run(self):
         if not self.device_service.check_device_online():
-            self.result_ready.emit("⚠️ 请先连接设备")
+            self.result_ready.emit("⚠️ 未检测到设备")
             return
 
         try:
@@ -374,7 +374,7 @@ class VerifyWorker(QThread):
         except Exception as e:
             error_msg = str(e).lower()
             if "connection" in error_msg or "device" in error_msg or "offline" in error_msg:
-                self.result_ready.emit("⚠️ 请先连接设备")
+                self.result_ready.emit("⚠️ 未检测到设备")
             else:
                 self.result_ready.emit("⚠️ 验证出错")
 

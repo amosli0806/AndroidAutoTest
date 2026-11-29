@@ -595,6 +595,9 @@ class LoopHeaderWidget(QWidget):
 
     块头单独一张卡片（而不是把「×3」画在第一步上），是因为它代表的是
     「这一组重复几次」，属于容器的属性，不是某一步的属性。
+
+    三个控件都不挂悬停提示：箭头=折叠、数字框=次数、「拆开」=解散，
+    控件本身已经说清楚了，再弹一层文字反而挡视线（2026-11-29 用户要求去掉）。
     """
 
     count_changed = pyqtSignal(int)
@@ -631,7 +634,6 @@ class LoopHeaderWidget(QWidget):
         self.collapse_btn.setObjectName("LoopCollapseBtn")
         self.collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.collapse_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.collapse_btn.setToolTip("折叠 / 展开这个循环块")
         self.collapse_btn.clicked.connect(self.toggle_collapse.emit)
         row.addWidget(self.collapse_btn)
         self._set_collapsed(collapsed)
@@ -645,7 +647,6 @@ class LoopHeaderWidget(QWidget):
         self.count_box.setRange(1, 999)
         self.count_box.setValue(max(1, int(count)))
         self.count_box.setFixedWidth(62)
-        self.count_box.setToolTip("这个块重复执行几次（1~999）")
         self.count_box.valueChanged.connect(self.count_changed.emit)
         row.addWidget(self.count_box)
 
@@ -663,7 +664,6 @@ class LoopHeaderWidget(QWidget):
         self.dissolve_btn.setText("拆开")
         self.dissolve_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.dissolve_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.dissolve_btn.setToolTip("把块里的步骤平铺回用例，不再循环")
         self.dissolve_btn.clicked.connect(self.dissolve_requested.emit)
         row.addWidget(self.dissolve_btn)
 

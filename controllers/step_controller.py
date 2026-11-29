@@ -195,7 +195,9 @@ class StepController(QObject):
         if step is None:
             return
         from views.dialogs.step_condition_dialog import StepConditionDialog
-        dlg = StepConditionDialog(step, self.step_view)
+        # 传 device_service：条件对话框里的准星 / 相机按钮要用它截图与拾取
+        dlg = StepConditionDialog(step, self.step_view,
+                                  device_service=getattr(self, "device_service", None))
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         if dlg.was_cleared:
