@@ -34,7 +34,8 @@ class ParamChipLabel(QLabel):
         return s
 
 class StepListView(QListWidget):
-    step_dropped = pyqtSignal(int, int)
+    # (源步骤 id, 目标步骤 id, 是否落在目标之后)
+    step_dropped = pyqtSignal(int, int, bool)
     # 循环块操作：(结构下标, 新次数) / 结构下标
     loop_count_changed = pyqtSignal(int, int)
     loop_dissolve_requested = pyqtSignal(int)
@@ -60,6 +61,9 @@ class StepListView(QListWidget):
         self._structure = None        # [步骤 id | LoopBlock]，None = 纯扁平
         self._steps_by_id = {}
         self._collapsed_loops = set()  # 折叠的块（按结构下标记）
+        # 行号 → 步骤 id。结构态下列表里有块头行，行号与步骤顺序不再一一对应，
+        # 拖拽落点必须靠这张表换算，不能拿行号当数据层下标
+        self._row_to_step = {}
         self._current_theme = ThemeMode.LIGHT
         self._has_wallpaper = False
         self._refresh_timer = QTimer()
@@ -270,8 +274,9 @@ class StepListView(QListWidget):
         ids = []
         for item in self.selectedItems():
             w = self.itemWidget(item)
-            if w is not None and w.step is not None:
-                ids.append(w.step.id)
+            step = getattr(w, 'step', None) if w is not None else None
+            if step is not None:
+                ids.append(step.id)
         return ids
 
     def _sync_selected_cards(self):
@@ -280,7 +285,7 @@ class StepListView(QListWidget):
         for i in range(self.count()):
             item = self.item(i)
             widget = self.itemWidget(item)
-            if widget:
+            if widget is not None and hasattr(widget, 'set_selected'):
                 widget.set_selected(id(widget) in selected_widgets)
 
     def keyPressEvent(self, event):
@@ -451,6 +456,7 @@ class StepListView(QListWidget):
         self.blockSignals(True)
         self.clear()
         self.blockSignals(False)
+        self._row_to_step = {}
 
         if not self._current_steps:
             self.placeholder_label.show()
@@ -475,6 +481,8 @@ class StepListView(QListWidget):
     def _append_card(self, step, indent_from: int):
         """加一张步骤卡片。indent_from 不为 None 表示它属于某个循环块。"""
         item = QListWidgetItem()
+        if step is not None:
+            self._row_to_step[self.count()] = step.id
         widget = StepCardWidget(step, self.element_controller)
         if indent_from is not None:
             widget.set_indented(True)
@@ -513,6 +521,9 @@ class StepListView(QListWidget):
         widget.dissolve_requested.connect(
             lambda i=index: self.loop_dissolve_requested.emit(i))
         item.setSizeHint(widget.sizeHint())
+        # 块头不可选：它不是步骤，混进多选会让「批量删除 / 拖拽」的 id 集合里
+        # 冒出块来，语义说不清
+        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         self.addItem(item)
         self.setItemWidget(item, widget)
 
@@ -549,8 +560,12 @@ class StepListView(QListWidget):
         from_index = self.currentRow()
         super().dropEvent(event)
         to_index = self.currentRow()
-        if from_index != to_index and from_index >= 0 and to_index >= 0:
-            self.step_dropped.emit(from_index, to_index)
+        # 换算成步骤 id 再发出去：结构态下 currentRow 含块头行，
+        # 直接当数据层下标用会挪错位置
+        from_id = self._row_to_step.get(from_index)
+        to_id = self._row_to_step.get(to_index)
+        if from_id and to_id and from_id != to_id:
+            self.step_dropped.emit(from_id, to_id, to_index > from_index)
             self._refresh_visible_items()
 
     def scroll_to_top(self):
@@ -569,6 +584,21 @@ class LoopHeaderWidget(QWidget):
     count_changed = pyqtSignal(int)
     toggle_collapse = pyqtSignal()
     dissolve_requested = pyqtSignal()
+
+    # 列表里有好几处是「遍历所有 itemWidget，调卡片的统一方法」
+    # （同步选中态、刷新内容、插入后闪烁…）。块头虽然不是步骤卡片，
+    # 也得能接住这些调用 —— 否则一个 AttributeError 就会让 Qt 崩进程
+    # （2026-11-29 调循环次数时实测崩溃）。
+    step = None
+
+    def set_selected(self, selected):
+        """块头不参与多选，接口留空。"""
+
+    def update_display(self, index=None):
+        """块头内容不随序号变化。"""
+
+    def _refresh_layout(self):
+        pass
 
     def __init__(self, count: int, child_count: int, collapsed: bool = False,
                  parent=None):

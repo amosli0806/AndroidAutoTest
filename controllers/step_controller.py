@@ -167,24 +167,16 @@ class StepController(QObject):
     def copy_steps(self, src_case_id, dst_case_id):
         self.model.copy_steps_for_case(src_case_id, dst_case_id)
 
-    def _on_step_dropped(self, from_idx, to_idx):
-        """拖拽落点：**按步骤 id 移动，不用 UI 行号**。
+    def _on_step_dropped(self, from_id, to_id, after):
+        """拖拽落点：视图已经把行号换算成步骤 id 发过来了。
 
-        行号是「当前显示列表」的下标，过滤态下与数据层 case_steps 对不上，
-        拿它改数据会把步骤挪到别处（这个缺陷在加循环块之前就存在）。
+        行号是「当前显示列表」的下标，过滤态与结构态下都与数据层 case_steps
+        对不上（结构态还多了块头行），拿它改数据会把步骤挪到别处。
         """
         if not self.current_case_id:
             return
-        steps = self.step_view._current_steps
-        if not (0 <= from_idx < len(steps) and 0 <= to_idx < len(steps)):
-            return
-        src_step = steps[from_idx]
-        dst_step = steps[to_idx]
-        if src_step is dst_step:
-            return
-        self.model.move_step_to(self.current_case_id,
-                                src_step.id, dst_step.id,
-                                after=(to_idx > from_idx))
+        self.model.move_step_to(self.current_case_id, int(from_id), int(to_id),
+                                after=bool(after))
         self.refresh_steps()
 
     def _on_make_loop(self, step_ids):
@@ -212,9 +204,13 @@ class StepController(QObject):
         self.refresh_steps()
 
     def _on_loop_count_changed(self, index, count):
-        if self.current_case_id:
-            self.model.set_loop_count(self.current_case_id, int(index), int(count))
-            self.refresh_steps()
+        if not self.current_case_id:
+            return
+        self.model.set_loop_count(self.current_case_id, int(index), int(count))
+        # 延后一帧再重建：这个信号是块头里的 QSpinBox 发出来的，
+        # 立刻 refresh 会在它的 valueChanged 槽里把 spinbox 自己删掉
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(0, self.refresh_steps)
 
     def _on_loop_dissolve(self, index):
         if not self.current_case_id:
