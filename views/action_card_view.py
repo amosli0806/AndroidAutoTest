@@ -13,7 +13,7 @@ from PyQt6.QtCore import pyqtSignal, Qt, QPoint, QSize
 from PyQt6.QtGui import QPixmap, QPainter, QColor, QPolygon
 
 from utils.dialogs import WarningDialog
-from utils.icons import IconManager
+from utils.icons import IconManager, MENU_PRIMARY, menu_icon
 from utils.settings import Settings
 from models.voice_model import get_wake_word
 from views.element_selector_dialog import ElementSelectorDialog

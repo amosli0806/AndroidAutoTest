@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QToolButton, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget)
 
+from utils.icons import menu_icon, MENU_PRIMARY, MENU_DANGER
 from models.api_model import (
     ASSERT_LABELS, ASSERT_TYPES, BODY_NONE, BODY_TYPES, DEFAULT_BASE_URL,
     METHODS, OPS, OP_EQ, ApiAssert)
