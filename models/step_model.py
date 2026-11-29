@@ -307,17 +307,14 @@ class StepModel:
         self.save()
         return step.id
 
-    def insert_steps_at(self, case_id: str, index: int, steps: List[Step]) -> List[int]:
-        """把一批步骤插到用例的第 index 位；index < 0 或超界则追加到末尾。
+    def _clone_steps(self, steps: List[Step]) -> List[int]:
+        """把一批（模板）快照克隆成真实步骤并分配 id，返回新 id 列表。
 
-        步骤模板用这个：模板里存的是**快照**（没有 id），插入时必须重新分配 id，
+        模板里存的是**快照**（没有 id），插入时必须重新分配，
         否则会跟已有步骤撞号（steps_data.json 的 steps 是全局池，id 唯一）。
-        返回新分配的 id 列表，调用方拿去高亮。
         """
-        if not steps:
-            return []
         new_ids: List[int] = []
-        for src in steps:
+        for src in steps or []:
             step = copy.deepcopy(src)
             # 模板快照里可能留着旧的绝对图像路径，插入时也收口一次
             step.params = _normalize_step_params(step.params)
@@ -325,11 +322,107 @@ class StepModel:
             self._id_counter += 1
             self._steps[step.id] = step
             new_ids.append(step.id)
+        return new_ids
+
+    def insert_steps_at(self, case_id: str, index: int, steps: List[Step]) -> List[int]:
+        """把一批步骤插到用例的第 index 位；index < 0 或超界则追加到末尾。"""
+        if not steps:
+            return []
+        new_ids = self._clone_steps(steps)
         seq = self.case_steps.setdefault(case_id, [])
         pos = len(seq) if index < 0 or index > len(seq) else index
         seq[pos:pos] = new_ids
         self.save()
         return new_ids
+
+    def insert_structure_at(self, case_id: str, index: int, steps: List[Step],
+                            structure: List[Any] = None) -> List[int]:
+        """按**结构**插入一批步骤：structure 里的循环块会被还原成块。
+
+        structure 的元素是「steps 列表的下标」或
+        {"kind": "loop", "count": N, "children": [下标...]}。
+        模板里带块时走这里；没有结构（老模板 / 纯扁平）就退化成 insert_steps_at。
+
+        返回新 id 列表（按 steps 顺序，调用方拿去高亮）。
+        """
+        if not steps:
+            return []
+        new_ids = self._clone_steps(steps)
+        if not structure:
+            seq = self.case_steps.setdefault(case_id, [])
+            pos = len(seq) if index < 0 or index > len(seq) else index
+            seq[pos:pos] = new_ids
+            self.save()
+            return new_ids
+
+        nodes: List[Any] = []
+        for item in structure:
+            if isinstance(item, int):
+                if 0 <= item < len(new_ids):
+                    nodes.append(new_ids[item])
+                continue
+            if not (isinstance(item, dict) and item.get("kind") == LOOP_KIND):
+                continue
+            children = [new_ids[c] for c in (item.get("children") or [])
+                        if isinstance(c, int) and 0 <= c < len(new_ids)]
+            if not children:
+                continue
+            nodes.append({
+                "kind": LOOP_KIND,
+                "count": max(1, min(LOOP_MAX_COUNT, int(item.get("count") or 2))),
+                "children": children,
+            })
+        if not nodes:
+            nodes = list(new_ids)     # 结构对不上就按扁平插，别把步骤丢了
+
+        seq = self.case_steps.setdefault(case_id, [])
+        pos = len(seq) if index < 0 or index > len(seq) else index
+        seq[pos:pos] = nodes
+        self.save()
+        return new_ids
+
+    def collect_template_selection(self, case_id: str, wanted_ids):
+        """挑出要被存成模板的步骤，并给出它们的**结构**。
+
+        返回 (steps, structure)：
+          steps     —— 按用例顺序、**去重**的 Step 列表（循环体只出现一次）
+          structure —— 元素是 steps 的下标，或循环块 {kind, count, children: [下标]}
+
+        必须按结构取，不能拿 get_steps_for_case 过滤：那个是展开后的列表，
+        循环体里的步骤会出现 N 次，存模板就变成 N 份重复快照。
+        只选中块里的一部分时**不保留块**（包成块会把没选的步骤也带进来，
+        语义就变了），退化成普通步骤。
+        """
+        wanted = {int(x) for x in (wanted_ids or [])}
+        steps: List[Step] = []
+        structure: List[Any] = []
+        for node in self.case_steps.get(case_id, []):
+            if isinstance(node, int):
+                if node in wanted and node in self._steps:
+                    steps.append(self._steps[node])
+                    structure.append(len(steps) - 1)
+                continue
+            if not (isinstance(node, dict) and node.get("kind") == LOOP_KIND):
+                continue
+            children = [int(c) for c in (node.get("children") or [])]
+            picked = [c for c in children if c in wanted and c in self._steps]
+            if not picked:
+                continue
+            if len(picked) == len(children):
+                indices = []
+                for c in children:
+                    steps.append(self._steps[c])
+                    indices.append(len(steps) - 1)
+                structure.append({
+                    "kind": LOOP_KIND,
+                    "count": int(node.get("count") or 2),
+                    "children": indices,
+                })
+            else:
+                for c in picked:
+                    steps.append(self._steps[c])
+                    structure.append(len(steps) - 1)
+        return steps, structure
 
     def remove_step(self, step_id: int, case_id: str = None):
         if step_id in self._steps:

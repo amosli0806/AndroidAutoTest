@@ -122,7 +122,11 @@ class _TemplateRow(QWidget):
         steps = template.get("steps") or []
         group = template.get("group") or "未分组"
         used = int(template.get("used_count", 0) or 0)
+        loops = sum(1 for x in (template.get("structure") or [])
+                    if isinstance(x, dict))
         meta = f"{len(steps)} 个步骤 · {group}"
+        if loops:
+            meta = f"{len(steps)} 个步骤（含 {loops} 个循环块） · {group}"
         if used:
             meta += f" · 用过 {used} 次"
         sub = QLabel(meta)
@@ -147,6 +151,8 @@ class TemplatePickerDialog(AutoFreeDialog):
         self._model = model
         self.result_template = None
         self.result_steps = []
+        # 带循环块的模板：插入时按这个结构还原块（None = 纯扁平）
+        self.result_structure = None
         self._pal = _palette()
         pal = self._pal
 
@@ -335,6 +341,10 @@ class TemplatePickerDialog(AutoFreeDialog):
             return
         steps = tpl.get("steps") or []
         lines = [_step_line(i, s) for i, s in enumerate(steps, 1)]
+        loops = self._model.loop_count_of(tpl)
+        if loops:
+            # 提前说明：插入后这些步骤会按原结构还原成循环块
+            lines.insert(0, f"【含 {loops} 个循环块，插入后保留块结构】")
         self._preview.setPlainText("\n".join(lines))
         self._ok.setText("插入")
         self._ok.setEnabled(bool(steps))
@@ -351,6 +361,7 @@ class TemplatePickerDialog(AutoFreeDialog):
         self._model.touch(tpl.get("id"))
         self.result_template = tpl
         self.result_steps = steps
+        self.result_structure = self._model.structure_of(tpl)
         self.accept()
 
     def _on_row_menu(self, pos):

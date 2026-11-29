@@ -886,11 +886,11 @@ class StepController(QObject):
         if not self.current_case_id or not step_ids:
             show_toast(message="请先选中要保存的步骤")
             return
-        wanted = set(step_ids)
-        # 按用例里的顺序取，不用信号传来的顺序 —— 多选时 selectedItems()
-        # 的顺序不保证跟列表显示一致，存下来顺序错了很难发现
-        steps = [s for s in self.model.get_steps_for_case(self.current_case_id)
-                 if s.id in wanted]
+        # 按结构取（不是拿展开列表过滤）：循环体在展开列表里会出现 N 次，
+        # 直接过滤会让模板里存进 N 份重复快照；顺带把结构一起拿到，
+        # 插入时才能把循环块还原出来
+        steps, structure = self.model.collect_template_selection(
+            self.current_case_id, step_ids)
         if not steps:
             show_toast(message="选中的步骤已不存在，请刷新后重试")
             return
@@ -900,7 +900,7 @@ class StepController(QObject):
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         ok, msg = self.template_model.save_from_steps(
-            dlg.result_name, dlg.result_group, steps)
+            dlg.result_name, dlg.result_group, steps, structure=structure)
         # 成功只提示「已保存」：模板名和步骤数用户自己刚填的，重复念一遍是噪音
         show_toast(message="已保存" if ok else msg, duration=2500)
 
@@ -931,7 +931,9 @@ class StepController(QObject):
                       params=dict(s.get("params") or {}),
                       condition=(s.get("condition") or None))
                  for s in snapshots]
-        new_ids = self.model.insert_steps_at(self.current_case_id, index, steps)
+        # 带循环块的模板按结构插（块被还原）；老模板没有 structure，走扁平
+        new_ids = self.model.insert_structure_at(
+            self.current_case_id, index, steps, dlg.result_structure)
         self.refresh_steps()
         self.step_view.flash_steps(new_ids)
         show_toast(message="已插入", duration=2000)

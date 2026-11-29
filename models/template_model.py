@@ -77,10 +77,14 @@ class TemplateModel:
         return out
 
     # ---------- 写入 ----------
-    def save_from_steps(self, name: str, group: str, steps: List[Any]) -> tuple:
+    def save_from_steps(self, name: str, group: str, steps: List[Any],
+                        structure: List[Any] = None) -> tuple:
         """把一批步骤存成模板。同名则覆盖（返回的第二个值会说明）。
 
-        steps 是 `Step` 对象列表，只取 type / name / params 做快照。
+        steps 是 `Step` 对象列表，只取 type / name / params / condition 做快照。
+        structure 是步骤的**结构**（下标 + 循环块），见
+        `StepModel.collect_template_selection`。只有确实含块时才写进模板 ——
+        纯扁平的模板存一份 structure 属于噪音。
         """
         name = (name or "").strip()
         if not name:
@@ -109,15 +113,24 @@ class TemplateModel:
         now = time.strftime("%Y-%m-%d %H:%M:%S")
         group = (group or "").strip() or "未分组"
 
+        # 只有含循环块才存结构：老版本读到没有 structure 的模板按扁平处理
+        loop_struct = ([dict(x) if isinstance(x, dict) else x for x in structure]
+                       if structure and any(isinstance(x, dict) for x in structure)
+                       else None)
+
         existing = next((t for t in self._templates if t.get("name") == name), None)
         if existing:
             existing["group"] = group
             existing["steps"] = snapshot
+            if loop_struct:
+                existing["structure"] = loop_struct
+            else:
+                existing.pop("structure", None)   # 覆盖成不含块的版本，别留旧结构
             existing["updated_at"] = now
             self.save()
             return True, f"已覆盖同名模板「{name}」（{len(snapshot)} 个步骤）"
 
-        self._templates.append({
+        item = {
             "id": self._id_counter,
             "name": name,
             "group": group,
@@ -126,7 +139,10 @@ class TemplateModel:
             "updated_at": now,
             "last_used_at": "",
             "used_count": 0,
-        })
+        }
+        if loop_struct:
+            item["structure"] = loop_struct
+        self._templates.append(item)
         self._id_counter += 1
         self.save()
         return True, f"已保存模板「{name}」（{len(snapshot)} 个步骤）"
@@ -170,3 +186,15 @@ class TemplateModel:
     def steps_to_snapshot_list(template: Dict[str, Any]) -> List[Dict[str, Any]]:
         """取出模板里的步骤快照（深拷贝，避免调用方改到模板本体）。"""
         return copy.deepcopy(template.get("steps") or [])
+
+    @staticmethod
+    def structure_of(template: Dict[str, Any]) -> Optional[List[Any]]:
+        """模板里的结构（含循环块才有）；没有就返回 None，插入时按扁平处理。"""
+        structure = template.get("structure")
+        return copy.deepcopy(structure) if structure else None
+
+    @staticmethod
+    def loop_count_of(template: Dict[str, Any]) -> int:
+        """模板里有几个循环块（选择器上给个「含 N 个循环块」的提示用）。"""
+        return sum(1 for x in (template.get("structure") or [])
+                   if isinstance(x, dict))
