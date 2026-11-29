@@ -31,6 +31,9 @@ class DeviceService:
         self.device = None
         self.serial = serial
         self.element_controller = None
+        # 条件判定用的界面快照（xml, 时间戳）。换设备 / 重连时必须清掉，
+        # 否则会拿上一台设备的界面判「元素在不在」
+        self._ui_xml_cache = None
         self.step_interval = 2
         # 上一步里出现过、但变量表里没有的 ${变量} 名（由 perform 填，执行层读它告警）
         self.last_var_missing: List[str] = []
@@ -65,6 +68,7 @@ class DeviceService:
     def connect(self, serial: Optional[str] = None) -> bool:
         try:
             self.device = u2.connect(serial) if serial else u2.connect()
+            self._ui_xml_cache = None
             self.serial = serial or self.device.serial
             # 换设备后清空分辨率缓存
             self._cached_screen_size = None
@@ -73,6 +77,7 @@ class DeviceService:
             if serial:
                 self.serial = serial
             self.device = None
+            self._ui_xml_cache = None
             raise Exception(f"连接设备失败: {e}")
 
     def disconnect(self):
@@ -87,6 +92,8 @@ class DeviceService:
         self.serial = None
         # 分辨率缓存跟着设备走，换设备/掉线都要失效
         self._cached_screen_size = None
+        # 界面快照同理：留着就会拿旧设备的 XML 判条件
+        self._ui_xml_cache = None
 
     def get_devices(self) -> List[str]:
         """当前可用的 adb 设备序列号列表。
@@ -984,9 +991,10 @@ class DeviceService:
         这个返回 False 让调用方走「跳过」。轮询思路是同一套。
 
         定位方式的支持范围：
-          资源ID / 文本 / 描述 / XPath  → exists()
-          图像                          → _image_center() 截图匹配
-          坐标                          → 不支持（与显式等待一致）
+          资源ID / 文本 / 描述  → 取一次界面 XML、本地匹配（见 _ui_xml）
+          XPath                 → 交给 uiautomator2 的 xpath 引擎
+          图像                  → _image_center() 截图匹配
+          坐标                  → 不支持（与显式等待一致）
         """
         from models.step_model import (COND_EXISTS, COND_NOT_EXISTS,
                                        COND_TEXT_CONTAINS, COND_TEXT_EQUALS)
@@ -1010,25 +1018,29 @@ class DeviceService:
         deadline = time.time() + timeout
         # 轮询间隔：图像慢（一张图几百毫秒），元素/文本快
         gap_limit = 1.0 if loc_type == "图像" else 0.3
+        # 第一次允许吃缓存（上一条条件刚 dump 过就复用），之后每次都必须取新快照 ——
+        # 否则「等它出现」会一直盯着同一份旧 XML，等到超时也不动
+        first = True
         while True:
-            if self._probe_condition_once(kind, loc_type, cond):
+            if self._probe_condition_once(kind, loc_type, cond, fresh=not first):
                 return True
+            first = False
             remain = deadline - time.time()
             if remain <= 0:
                 return False
             time.sleep(min(gap_limit, remain))
 
-    def _probe_condition_once(self, kind: str, loc_type: str, cond: dict) -> bool:
+    def _probe_condition_once(self, kind: str, loc_type: str, cond: dict,
+                             fresh: bool = False) -> bool:
         """单次探测。图像参考图缺失属于配置错误，直接抛出去让调用方判失败。"""
         from models.step_model import (COND_EXISTS, COND_NOT_EXISTS,
                                        COND_TEXT_CONTAINS, COND_TEXT_EQUALS)
 
+        found, text = self._condition_lookup(loc_type, cond, fresh=fresh)
         if kind in (COND_EXISTS, COND_NOT_EXISTS):
-            found = self._condition_element_found(loc_type, cond)
             return found if kind == COND_EXISTS else not found
 
-        text = self._condition_element_text(loc_type, cond)
-        if text is None:
+        if not found or text is None:
             return False
         expect = str(cond.get("expect") or "")
         if kind == COND_TEXT_CONTAINS:
@@ -1037,38 +1049,114 @@ class DeviceService:
             return text.strip() == expect.strip()
         return False
 
-    def _condition_element_found(self, loc_type: str, cond: dict) -> bool:
+    # 界面快照的复用窗口。条件判定只关心「在不在 / 文本是什么」，
+    # 连续几条条件共用同一份 XML 不会判错；轮询里靠 fresh 强制取新。
+    UI_XML_TTL = 0.6
+
+    def _ui_xml(self, fresh: bool = False) -> Optional[str]:
+        """取当前界面层级 XML，短窗口内复用。
+
+        原来走 uiautomator2 的 selector：`exists` 一次全量 dump，`get_text` 再一次，
+        一条文本条件每轮探测就是两个 dump。同一条用例里连着放几个条件时，
+        dump 次数还会乘以条件数 —— 而一次完整 dump 在车机上要 8~12 秒。
+        这里改成「取一次 XML、本地匹配」，一次探测只 dump 一次，
+        `UI_XML_TTL` 内多个条件共用同一份快照。
+        """
+        now = time.time()
+        cache = getattr(self, "_ui_xml_cache", None)
+        if not fresh and cache and (now - cache[0]) <= self.UI_XML_TTL:
+            return cache[1]
+        device = getattr(self, "device", None)
+        if device is None:
+            return None
+        try:
+            xml = device.dump_hierarchy()
+        except Exception:
+            return None
+        if not xml:
+            return None
+        self._ui_xml_cache = (now, xml)
+        return xml
+
+    def _condition_lookup(self, loc_type: str, cond: dict,
+                          fresh: bool = False):
+        """一次快照同时回答「在不在」和「控件文本是什么」。
+
+        返回 (found, text)；text 取不到（不存在 / 图像）时为 None。
+        """
         if loc_type == "图像":
             try:
                 self._image_center(cond)
-                return True
+                return True, None
             except ValueError as e:
                 # 参考图不存在 = 配置错误，不能当成「没匹配到」——
                 # 否则图被删了会被当成「弹窗没出现」，一路静默跳过
                 if "参考图不存在" in str(e):
                     raise
-                return False
-        obj = self._get_ui_object(loc_type, cond.get("locationValue", ""),
-                                  cond.get("instance"))
-        try:
-            return bool(obj.exists)
-        except Exception:
-            return False
+                return False, None
 
-    def _condition_element_text(self, loc_type: str, cond: dict):
-        """取控件文本；图像和取不到都返回 None。"""
-        if loc_type == "图像":
-            return None
-        obj = self._get_ui_object(loc_type, cond.get("locationValue", ""),
-                                  cond.get("instance"))
-        try:
-            return obj.get_text() or ""
-        except Exception:
+        loc_value = str(cond.get("locationValue") or "")
+        instance = cond.get("instance")
+
+        if loc_type == "XPath":
+            # XPath 交给 uiautomator2 的 xpath 引擎，本地没有对等实现
+            obj = self._get_ui_object(loc_type, loc_value, instance)
             try:
-                info = obj.info or {}
-                return str(info.get("text") or "")
+                if not obj.exists:
+                    return False, None
+                return True, (obj.get_text() or "")
             except Exception:
-                return None
+                return False, None
+
+        attr = {"资源ID": "resource-id", "文本": "text",
+                "描述": "content-desc"}.get(loc_type)
+        if attr is None:
+            return False, None
+
+        xml = self._ui_xml(fresh=fresh)
+        if xml is None:
+            # dump 读不到（设备忙 / 离线）时退回 selector，避免把「读不到」
+            # 当成「不存在」而静默跳过
+            obj = self._get_ui_object(loc_type, loc_value, instance)
+            try:
+                if not obj.exists:
+                    return False, None
+                return True, (obj.get_text() or "")
+            except Exception:
+                return False, None
+        return self._find_node_in_xml(xml, attr, loc_value, instance)
+
+    @staticmethod
+    def _find_node_in_xml(xml: str, attr: str, value: str, instance=None):
+        """在 XML 里按属性精确匹配节点，返回 (found, 节点 text)。
+
+        与 selector 语义一致：`resourceId=` / `text=` 都是**精确**匹配
+        （浅层快查那边为方便点击放宽成了包含匹配，条件判定不能放宽 ——
+        否则「登录」会把「登录失败」也算命中）。
+        """
+        import html as _html
+        import re as _re
+
+        node_pat = _re.compile(r"<node[^>]*>")
+        attr_pat = _re.compile(rf'\s{attr}="([^"]*)"')
+        text_pat = _re.compile(r'\stext="([^"]*)"')
+        skip = 0
+        try:
+            want_instance = int(instance) if instance not in (None, "") else None
+        except (TypeError, ValueError):
+            want_instance = None
+        for node in node_pat.finditer(xml):
+            tag = node.group(0)
+            m = attr_pat.search(tag)
+            if not m or _html.unescape(m.group(1)) != value:
+                continue
+            # instance = 同一定位值命中多个时，取第 N 个（与录制时的序号一致）
+            if want_instance is not None and skip < want_instance:
+                skip += 1
+                continue
+            t = text_pat.search(tag)
+            return True, (_html.unescape(t.group(1)) if t else "")
+        return False, None
 
     def _perform_wait_for(self, params):
         """显式等待：等元素出现 / 消失 / 可点击，到点就继续、超时才判失败。
