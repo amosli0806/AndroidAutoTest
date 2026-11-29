@@ -328,7 +328,7 @@ class StepListView(QListWidget):
             cond_act = None
             if len(ids) == 1:
                 cond_act = menu.addAction(
-                    menu_icon('fa6s.filter', '#00897B'), "设置执行条件…")
+                    menu_icon('fa6s.filter', '#00897B'), "设置执行条件")
             menu.addSeparator()
             if len(ids) == 1:
                 act = menu.addAction(menu_icon('fa6s.trash-can', '#e74c3c'),

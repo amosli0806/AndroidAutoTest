@@ -7,6 +7,7 @@ from models.project_model import TreeNode, ProjectModel, new_node_id
 from utils import tree_state
 from utils.dialogs import InputDialog, ConfirmDeleteDialog, WarningDialog
 from utils.theme import Theme, ThemeMode
+from utils.icons import menu_icon
 from utils.settings import Settings, THEME_MODE_DARK
 
 # 树节点图标：与「语音播报」页的分组/用例图标保持同一套（同族图标 + 同色），
@@ -179,12 +180,14 @@ class ProjectTreeView(QTreeView):
     def show_context_menu(self, pos):
         # 图标颜色跟主题走：qta 出的是位图，QSS 改不了颜色，只能建菜单时按主题选。
         # 取色与「语音管理 ▾」下拉菜单、语音页右键菜单保持一致。
-        is_dark = Settings.get_theme_mode() == THEME_MODE_DARK
-        icon_color = "#bbbbbb" if is_dark else "#555555"
-        icon_add = qta.icon('fa6s.plus', color=icon_color)
-        icon_copy = qta.icon('fa6s.copy', color=icon_color)
-        icon_rename = qta.icon('fa6s.pen', color=icon_color)
-        icon_delete = qta.icon('fa6s.trash', color=icon_color)
+        # 配色与步骤卡片右键菜单统一：常规动作蓝、配置类青、删除红。
+        # 用 menu_icon() 而不是 qta.icon() —— 它会给一份「悬浮时转白」的副本，
+        # 否则本色图标压在 Fusion 的蓝底悬浮条上会糊掉。
+        icon_add = menu_icon('fa6s.plus', '#1976d2')
+        icon_copy = menu_icon('fa6s.copy', '#1976d2')
+        icon_rename = menu_icon('fa6s.pen', '#1976d2')
+        icon_delete = menu_icon('fa6s.trash', '#e74c3c')
+        icon_bind = menu_icon('fa6s.file-import', '#00897B')
 
         # 获取选中的节点（仅用例类型）
         selected_indexes = self.selectedIndexes()
@@ -249,7 +252,7 @@ class ProjectTreeView(QTreeView):
                 bind_data.triggered.connect(
                     lambda: self.context_menu_signal.emit(node_id, "clear_data_file"))
             else:
-                bind_data = menu.addAction(icon_add, "绑定数据文件…")
+                bind_data = menu.addAction(icon_bind, "绑定数据文件")
                 bind_data.triggered.connect(
                     lambda: self.context_menu_signal.emit(node_id, "bind_data_file"))
 
