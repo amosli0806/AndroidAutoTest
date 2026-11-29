@@ -441,7 +441,7 @@ class ElementManagerView(QWidget):
                 lambda: self._verify_selected(selected_ids))
             menu.addAction(batch_action)
             menu.addSeparator()
-        delete_action = QAction(menu_icon('fa6s.trash', MENU_DANGER),
+        delete_action = QAction(menu_icon('fa6s.trash-can', MENU_DANGER),
                                 f"删除选中的 {len(selected_ids)} 个元素")
         delete_action.triggered.connect(lambda: self._batch_delete_elements(selected_ids))
         menu.addAction(delete_action)

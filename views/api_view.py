@@ -990,14 +990,14 @@ class ApiView(QWidget):
                                lambda: self._on_add_case(ident))
                 menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "重命名分组",
                                lambda: self._on_rename_group(ident))
-                menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除分组",
+                menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除分组",
                                lambda: self._on_delete_group(ident))
             else:
                 menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY), "复制接口",
                                lambda: self._on_copy_case(ident))
                 menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "重命名接口",
                                lambda: self._on_rename_case(ident))
-                menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除接口",
+                menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除接口",
                                lambda: self._on_delete_case(ident))
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 
@@ -1102,7 +1102,7 @@ class ApiView(QWidget):
                        lambda: self._on_add_case(self._current_group_id))
         menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY), "复制接口",
                        lambda: self._on_copy_selected("copy"))
-        menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除接口",
+        menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除接口",
                        lambda: self._on_copy_selected("delete"))
         menu.exec(self.table.viewport().mapToGlobal(pos))
 

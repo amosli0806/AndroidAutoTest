@@ -299,11 +299,20 @@ class MarkdownEditor(QTextEdit):
         cursor.insertText(f"[[{title}]]", fmt)
         self.setTextCursor(cursor)
 
-    def wiki_link_at(self, pos: int = None) -> str:
-        """光标处（或指定位置）的双链标题；不在双链上返回空串。"""
-        cursor = self.textCursor() if pos is None else self.textCursor()
-        fmt = cursor.charFormat()
-        href = fmt.anchorHref()
+    def wiki_link_at(self, cursor=None) -> str:
+        """双链标题；不在双链上返回空串。
+
+        cursor 传进来就用它 —— 右键菜单必须按**鼠标位置**判断，
+        光标常常和右键点的地方不是一处。
+        """
+        cursor = cursor or self.textCursor()
+        href = cursor.charFormat().anchorHref()
+        if href.startswith(WIKI_HREF_PREFIX):
+            return href[len(WIKI_HREF_PREFIX):]
+        # 光标落在链接第一个字符之前时，charFormat 还是前一字符的格式，往后挪一格再看
+        probe = QTextCursor(cursor)
+        probe.movePosition(QTextCursor.MoveOperation.Right)
+        href = probe.charFormat().anchorHref()
         if href.startswith(WIKI_HREF_PREFIX):
             return href[len(WIKI_HREF_PREFIX):]
         return ""
@@ -343,33 +352,85 @@ class MarkdownEditor(QTextEdit):
     def _code_bg(self) -> str:
         return "#20262E" if getattr(self, "_is_dark", False) else "#F4F6F9"
 
-    def code_block_text(self) -> str:
-        """光标所在代码块的完整文本；不在代码块内返回空串。"""
-        block = self.textCursor().block()
+    def code_block_text(self, cursor=None) -> str:
+        """代码块的完整文本；不在代码块内返回空串。cursor 传入时按它判断。"""
+        block = (cursor or self.textCursor()).block()
         if not _block_is_code(block):
             return ""
         return block.text()
 
     # ---------------- 右键 / 点击 ----------------
     def contextMenuEvent(self, event):
-        menu = self.createStandardContextMenu()
-        code_text = self.code_block_text()
-        link_title = self.wiki_link_at()
+        """自建中文菜单。
+
+        不用 createStandardContextMenu()：那是 Qt 内置的英文菜单
+        （Undo / Cut / Paste / Select All），和整个应用的中文界面、彩色图标
+        完全不搭。自己搭一份，顺带把代码块 / 双链的专属动作放进去。
+        """
+        menu = self.build_context_menu(event.pos())
+        menu.exec(event.globalPos())
+
+    def build_context_menu(self, pos=None) -> QMenu:
+        """构建中文右键菜单。
+
+        拆出来是为了能单独测（exec 会阻塞）；pos 是鼠标位置 —— 判断「点在代码块
+        还是双链上」得用它，用当前光标会错判成旁边那一处。
+        """
+        from utils.icons import menu_icon, MENU_PRIMARY, MENU_CONFIG, MENU_DANGER
+
+        menu = QMenu(self)
+        has_sel = self.textCursor().hasSelection()
+        readonly = self.isReadOnly()
+
+        act_undo = menu.addAction(menu_icon('fa6s.rotate-left', MENU_PRIMARY), "撤销")
+        act_undo.setEnabled(self.document().isUndoAvailable() and not readonly)
+        act_undo.triggered.connect(self.undo)
+        act_redo = menu.addAction(menu_icon('fa6s.rotate-right', MENU_PRIMARY), "重做")
+        act_redo.setEnabled(self.document().isRedoAvailable() and not readonly)
+        act_redo.triggered.connect(self.redo)
+        menu.addSeparator()
+
+        act_cut = menu.addAction(menu_icon('fa6s.scissors', MENU_PRIMARY), "剪切")
+        act_cut.setEnabled(has_sel and not readonly)
+        act_cut.triggered.connect(self.cut)
+        act_copy = menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY), "复制")
+        act_copy.setEnabled(has_sel)
+        act_copy.triggered.connect(self.copy)
+        act_paste = menu.addAction(menu_icon('fa6s.paste', MENU_PRIMARY), "粘贴")
+        act_paste.setEnabled(self.canPaste() and not readonly)
+        act_paste.triggered.connect(self.paste)
+        act_del = menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除")
+        act_del.setEnabled(has_sel and not readonly)
+        act_del.triggered.connect(self._delete_selection)
+        menu.addSeparator()
+        act_all = menu.addAction(menu_icon('fa6s.square-check', MENU_PRIMARY), "全选")
+        act_all.triggered.connect(self.selectAll)
+
+        # ---- 代码块 / 双链的专属动作 ----
+        at = self.cursorForPosition(pos) if pos is not None else self.textCursor()
+        code_text = self.code_block_text(at)
+        link_title = self.wiki_link_at(at)
         if code_text or link_title:
             menu.addSeparator()
         if code_text:
-            copy_act = menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY),
-                                      "复制这条命令")
-            copy_act.triggered.connect(
+            menu.addAction(menu_icon('fa6s.copy', MENU_PRIMARY),
+                           "复制这条命令").triggered.connect(
                 lambda: self.code_action.emit("copy", code_text))
-            adb_act = menu.addAction(menu_icon('fa6s.screwdriver-wrench', MENU_CONFIG),
-                                     "复制并打开 ADB 工具箱")
-            adb_act.triggered.connect(
+            menu.addAction(menu_icon('fa6s.screwdriver-wrench', MENU_CONFIG),
+                           "复制并打开 ADB 工具箱").triggered.connect(
                 lambda: self.code_action.emit("adb", code_text))
         if link_title:
-            act = menu.addAction(f"打开双链「{link_title}」")
-            act.triggered.connect(lambda: self.wiki_link_clicked.emit(link_title))
-        menu.exec(event.globalPos())
+            menu.addAction(menu_icon('fa6s.share-nodes', MENU_CONFIG),
+                           f"打开双链「{link_title}」").triggered.connect(
+                lambda: self.wiki_link_clicked.emit(link_title))
+        return menu
+
+    def _delete_selection(self):
+        cursor = self.textCursor()
+        if cursor.hasSelection():
+            cursor.beginEditBlock()
+            cursor.removeSelectedText()
+            cursor.endEditBlock()
 
     def mousePressEvent(self, event):
         # Ctrl + 点击 = 打开双链（普通点击仍用于定位光标）
@@ -1906,7 +1967,7 @@ class KnowledgeView(QFrame):
             menu.addAction(menu_icon('fa6s.arrow-down', MENU_PRIMARY), "下移",
                            lambda: self._on_move_project(value, 1))
             menu.addSeparator()
-            menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除项目",
+            menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除项目",
                            lambda: self._on_delete_project(value))
         elif kind == KIND_CATEGORY:
             menu.addAction(menu_icon('fa6s.file-circle-plus', MENU_PRIMARY),
@@ -1915,7 +1976,7 @@ class KnowledgeView(QFrame):
             menu.addAction(menu_icon('fa6s.pen', MENU_PRIMARY), "打开",
                            lambda: self._open_note(value))
             menu.addSeparator()
-            menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除条目",
+            menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除条目",
                            lambda: self._on_delete_note(value))
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 

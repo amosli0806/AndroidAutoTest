@@ -7,7 +7,7 @@ from models.project_model import TreeNode, ProjectModel, new_node_id
 from utils import tree_state
 from utils.dialogs import InputDialog, ConfirmDeleteDialog, WarningDialog
 from utils.theme import Theme, ThemeMode
-from utils.icons import menu_icon
+from utils.icons import menu_icon, MENU_DANGER
 from utils.settings import Settings, THEME_MODE_DARK
 
 # 树节点图标：与「语音播报」页的分组/用例图标保持同一套（同族图标 + 同色），
@@ -186,7 +186,7 @@ class ProjectTreeView(QTreeView):
         icon_add = menu_icon('fa6s.plus', '#1976d2')
         icon_copy = menu_icon('fa6s.copy', '#1976d2')
         icon_rename = menu_icon('fa6s.pen', '#1976d2')
-        icon_delete = menu_icon('fa6s.trash', '#e74c3c')
+        icon_delete = menu_icon('fa6s.trash-can', MENU_DANGER)
         icon_bind = menu_icon('fa6s.file-import', '#00897B')
 
         # 获取选中的节点（仅用例类型）

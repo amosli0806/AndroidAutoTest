@@ -1069,7 +1069,7 @@ class VoiceView(QWidget):
         if multi:
             menu.addSeparator()
             menu.addAction(
-                menu_icon('fa6s.trash', MENU_DANGER), f"删除选中的 {len(selected)} 项",
+                menu_icon('fa6s.trash-can', MENU_DANGER), f"删除选中的 {len(selected)} 项",
                 self._on_delete_selected)
             menu.exec(self.tree.viewport().mapToGlobal(pos))
             return
@@ -1094,7 +1094,7 @@ class VoiceView(QWidget):
             menu.addSeparator()
             menu.addAction(menu_icon('fa6s.pen', icon_color), "重命名",
                            lambda: self._on_rename_node(kind, node_id))
-            menu.addAction(menu_icon('fa6s.trash', MENU_DANGER), "删除",
+            menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除",
                            lambda: self._on_delete_node(kind, node_id))
 
         menu.exec(self.tree.viewport().mapToGlobal(pos))
