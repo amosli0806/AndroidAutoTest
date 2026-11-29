@@ -236,7 +236,8 @@ class StepListView(QListWidget):
                 # 循环块头不是步骤卡片，没有 update_display / _refresh_layout；
                 # 不判一下会抛 AttributeError，而 Qt 在槽里遇到异常会直接崩进程
                 if widget is not None and hasattr(widget, 'update_display'):
-                    widget.update_display(i)
+                    # 不传行号：结构态下行号含块头，会把序号带偏
+                    widget.update_display()
                     widget._refresh_layout()
         self.update()
 
@@ -468,8 +469,8 @@ class StepListView(QListWidget):
             if self._structure is not None and not self._filter_text:
                 self._rebuild_structure()
             else:
-                for step in self._current_steps:
-                    self._append_card(step, None)
+                for i, step in enumerate(self._current_steps, 1):
+                    self._append_card(step, None, i)
             self.doItemsLayout()
         self.setCurrentItem(None)
 
@@ -478,12 +479,18 @@ class StepListView(QListWidget):
 
         QTimer.singleShot(10, self._refresh_items)
 
-    def _append_card(self, step, indent_from: int):
-        """加一张步骤卡片。indent_from 不为 None 表示它属于某个循环块。"""
+    def _append_card(self, step, indent_from: int, display_no: int = None):
+        """加一张步骤卡片。
+
+        indent_from 不为 None 表示它属于某个循环块；display_no 是显示用序号
+        （块头不占号，块内用块内序号，所以不能拿列表行号顶替）。
+        """
         item = QListWidgetItem()
         if step is not None:
             self._row_to_step[self.count()] = step.id
         widget = StepCardWidget(step, self.element_controller)
+        if display_no is not None:
+            widget.update_display(display_no)
         if indent_from is not None:
             widget.set_indented(True)
             widget.loop_owner = indent_from
@@ -497,18 +504,22 @@ class StepListView(QListWidget):
         self.setItemWidget(item, widget)
 
     def _rebuild_structure(self):
+        # 外层序号连续：**块本身不占号**，不这么算的话块后面会凭空跳几位
+        # （之前块头占了一个行号，用户看到 1 2 4 5 6 —— 3 不见了）
+        outer_no = 0
         for index, node in enumerate(self._structure or []):
             if isinstance(node, int):
-                self._append_card(self._steps_by_id.get(node), None)
+                outer_no += 1
+                self._append_card(self._steps_by_id.get(node), None, outer_no)
                 continue
-            # 循环块：块头 + 缩进子步骤
+            # 循环块：块头 + 缩进子步骤（块内重新从 1 数）
             self._append_loop_header(index, node)
             if index in self._collapsed_loops:
                 continue
-            for sid in (getattr(node, "children", None) or []):
+            for inner_no, sid in enumerate(getattr(node, "children", None) or [], 1):
                 step = self._steps_by_id.get(int(sid))
                 if step is not None:
-                    self._append_card(step, index)
+                    self._append_card(step, index, inner_no)
 
     def _append_loop_header(self, index: int, block):
         item = QListWidgetItem()
@@ -545,7 +556,8 @@ class StepListView(QListWidget):
             widget = self.itemWidget(item)
             # 块头没有 update_display（上面那处同理）
             if widget is not None and hasattr(widget, 'update_display'):
-                widget.update_display(i)
+                # 不传行号：结构态下行号含块头，会把序号带偏
+                widget.update_display()
                 widget._refresh_layout()
                 widget.updateGeometry()
                 widget.update()
@@ -723,6 +735,7 @@ class StepCardWidget(QWidget):
         self._flash = False        # 插入模板后的短暂高亮（见 flash()）
         self._theme_mode = ThemeMode.LIGHT
         self._has_wallpaper = False
+        self._in_loop = False       # 属于循环块：换底色 + 左侧色条
         self.element_controller = element_controller
         # 内容指纹，用于避免重复重建 chip
         self._content_signature = None
@@ -736,14 +749,20 @@ class StepCardWidget(QWidget):
         self.update_style()
 
     def set_indented(self, indented: bool):
-        """循环块内的步骤往里缩一档，靠左边距表达层级。"""
+        """标成「属于循环块」：往里缩一点 + 换底色 + 左侧色条。
+
+        缩进只给 16：再多卡片左边缘就离序号太远，中间空一块反而看不清从哪开始。
+        底色与色条由 update_style 按 _in_loop 画 —— 不能在这里 setStyleSheet，
+        那会整份覆盖卡片自己的背景/圆角样式。
+        """
+        self._in_loop = bool(indented)
         layout = self.layout()
         if layout is None:
             return
-        left = 34 if indented else 10
+        left = 16 if indented else 10
         layout.setContentsMargins(left, 10, 10, 10)
-        # 不要在这里 setStyleSheet —— 那会整份覆盖 theme.py 里给 #StepCard 的样式
-        # （文字颜色、背景、圆角全丢，卡片变成白底白字）。层级只靠缩进表达。
+        # 底色与左侧色条在 update_style 里按 _in_loop 画，这里要触发一次
+        self.update_style()
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -893,6 +912,16 @@ class StepCardWidget(QWidget):
             text_color = "#333"
             hover_bg = "rgba(0, 0, 0, 0.05)"
 
+        # 循环块内的卡片：淡蓝底 + 左侧色条，让「块的范围」一眼可见。
+        # 必须写在这份 setStyleSheet 里 —— theme.py 里那份会被它整份覆盖。
+        if self._in_loop:
+            bg = "#1E3348" if is_dark else "#F2F7FD"
+            loop_left = "border-left: 3px solid #4A7EBB;"
+        else:
+            loop_left = ""
+        cond_bg = "#24382A" if is_dark else "#E8F5E9"
+        cond_fg = "#8FD69B" if is_dark else "#2E7D32"
+
         # 用双重选择器（QWidget#StepCard + #StepCard），兼容性最好
         self.setStyleSheet(f"""
             QWidget#StepCard, #StepCard {{
@@ -901,6 +930,14 @@ class StepCardWidget(QWidget):
                 border-radius: {radius};
                 margin: 1px 0px;
                 padding: 2px;
+                {loop_left}
+            }}
+            QLabel#StepCondBadge {{
+                background-color: {cond_bg};
+                color: {cond_fg};
+                border-radius: 4px;
+                padding: 2px 6px;
+                font-size: 11px;
             }}
             QWidget#StepCard QPushButton, #StepCard QPushButton {{
                 border: none;
@@ -989,12 +1026,14 @@ class StepCardWidget(QWidget):
         )
 
     def update_display(self, index=None):
+        """刷新卡片内容。index 是**显示用序号**（从 1 开始），不是列表行号 ——
+        结构态下列表里有块头行，行号和序号对不上。"""
         if not self.step:
             return
 
-        # 索引更新（便宜，总是执行）
+        # 序号更新（便宜，总是执行）
         if index is not None:
-            self.index_label.setText(str(index + 1))
+            self.index_label.setText(str(index))
 
         # 内容指纹比对，未变化则跳过重建（优化刷新性能）
         sig = self._compute_content_signature()
