@@ -14,6 +14,7 @@ from PyQt6.QtGui import QColor, QAction, QIcon, QPainter, QPen
 from models.task_model import ScheduledTask
 from models.suite_model import SuiteModel
 from utils.dialogs import ConfirmDeleteDialog, WarningDialog
+from utils.icons import menu_icon, MENU_PRIMARY, MENU_CONFIG, MENU_DANGER
 from utils.toast import show_toast
 from utils.theme import Theme, ThemeMode
 from datetime import datetime
@@ -479,18 +480,26 @@ class TaskView(QWidget):
         menu = QMenu(self)
         # 每个 QAction 都要挂到 menu 上：菜单**不接管**无父 action 的所有权，
         # 本方法返回后局部变量一死，action 就被回收、菜单里只剩「删除」一项
-        toggle_action = QAction("启用" if not task.enabled else "禁用", menu)
+        #
+        # 图标与其它右键菜单同一套语义配色（utils/icons 的 MENU_* 常量）：
+        # 启停属于配置类用青色，执行/编辑是常规动作用蓝色，删除用红色。
+        toggle_action = QAction(
+            menu_icon('fa6s.toggle-off' if task.enabled else 'fa6s.toggle-on',
+                      MENU_CONFIG),
+            "禁用" if task.enabled else "启用", menu)
         toggle_action.triggered.connect(lambda: self.task_toggle_enabled.emit(task.id, not task.enabled))
         menu.addAction(toggle_action)
         menu.addSeparator()
-        run_action = QAction("立即执行", menu)
+        run_action = QAction(menu_icon('fa6s.circle-play', MENU_PRIMARY),
+                             "立即执行", menu)
         run_action.triggered.connect(lambda: self.task_run_now.emit(task.id))
         menu.addAction(run_action)
         menu.addSeparator()
-        edit_action = QAction("编辑", menu)
+        edit_action = QAction(menu_icon('fa6s.pen', MENU_PRIMARY), "编辑", menu)
         edit_action.triggered.connect(lambda: self.task_updated.emit(task.id))
         menu.addAction(edit_action)
-        menu.addAction("删除", lambda: self._on_delete_task())
+        menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除",
+                       lambda: self._on_delete_task())
         return menu
 
     def _show_context_menu(self, pos):
