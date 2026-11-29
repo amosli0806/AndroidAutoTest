@@ -410,31 +410,37 @@ class StepModel:
         return True
 
     # ---------------- 循环块 ----------------
-    def make_loop(self, case_id: str, step_ids: List[int], count: int = 2) -> bool:
-        """把顶层连续的一批步骤包成一个循环块。
+    def make_loop(self, case_id: str, step_ids: List[int],
+                  count: int = 2):
+        """把顶层连续的一批步骤包成一个循环块。返回 (是否成功, 失败原因)。
 
         只接受顶层、连续的步骤：非连续会把中间那些步骤也卷进来，
         而块内顺序必须等于原顺序，否则用户按下的那一下会改变执行次序。
+
+        失败原因要分得清 —— 用户拿「块内的步骤」去包块时，回一句「只能把连续
+        的步骤包成循环块」完全对不上号（2026-11-29 用户反馈）。
         """
         ids = [int(x) for x in (step_ids or [])]
-        if len(ids) < 1:
-            return False
+        if not ids:
+            return False, "请先选中要包成循环的步骤"
         seq = self.case_steps.get(case_id)
         if not seq:
-            return False
-        positions = []
-        for sid in ids:
-            if sid not in seq:
-                return False
-            positions.append(seq.index(sid))
-        positions.sort()
+            return False, "这个用例还没有步骤"
+
+        top_level = {item for item in seq if isinstance(item, int)}
+        if any(sid not in top_level for sid in ids):
+            # 已经在某个块里了。v1 不做嵌套块，所以这不是「选错了」而是「不支持」
+            return False, "循环块里的步骤不能再包一层循环"
+
+        positions = sorted(seq.index(sid) for sid in ids)
         if positions != list(range(positions[0], positions[0] + len(positions))):
-            return False
+            return False, "只能把连续的步骤包成一个循环块"
+
         block = LoopBlock(count=max(1, min(LOOP_MAX_COUNT, int(count))),
                           children=ids)
         seq[positions[0]:positions[-1] + 1] = [block.to_dict()]
         self.save()
-        return True
+        return True, ""
 
     def dissolve_loop(self, case_id: str, index: int) -> bool:
         """拆块：把 children 平铺回顶层（下标是结构层位置）。"""

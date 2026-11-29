@@ -183,8 +183,9 @@ class StepController(QObject):
         """把选中的连续步骤包成循环块。"""
         if not self.current_case_id or not step_ids:
             return
-        if not self.model.make_loop(self.current_case_id, step_ids, 2):
-            show_toast(message="只能把连续的步骤包成一个循环块", duration=2500)
+        ok, reason = self.model.make_loop(self.current_case_id, step_ids, 2)
+        if not ok:
+            show_toast(message=reason, duration=2500)
             return
         self.refresh_steps()
 

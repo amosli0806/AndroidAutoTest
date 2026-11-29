@@ -319,7 +319,11 @@ class StepListView(QListWidget):
                 menu_icon('fa6s.bookmark', '#1976d2'), "存为步骤模板")
             tpl_insert = menu.addAction(
                 menu_icon('fa6s.file-import', '#1976d2'), "插入步骤模板")
-            loop_act = menu.addAction(
+            # 已经在循环块里的步骤不能再包一层（v1 不做嵌套块），
+            # 这种情况直接不显示这一项 —— 显示出来点了才报错，等于挖坑
+            in_loop = any(getattr(self.itemWidget(it), '_in_loop', False)
+                          for it in self.selectedItems())
+            loop_act = None if in_loop else menu.addAction(
                 menu_icon('fa6s.rotate', '#7E57C2'), "包成循环块")
             cond_act = None
             if len(ids) == 1:
