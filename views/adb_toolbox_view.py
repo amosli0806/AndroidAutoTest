@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QLineEdit, QLabel, QListWidget,
     QListWidgetItem, QCheckBox, QSplitter, QGroupBox,
     QToolButton, QMenu, QFrame, QSizePolicy, QScrollArea,
-    QStyleOptionButton, QStyle
+    QStyleOptionButton, QStyle, QAbstractItemView
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QSize, QTimer, QEvent
 from PyQt6.QtGui import QFont, QAction, QIcon, QPainter, QPen, QColor
@@ -376,6 +376,11 @@ class AdbToolboxView(QWidget):
         self.command_list.setObjectName("CommandList")
         self.command_list.setSpacing(0)
         self.command_list.setFrameShape(QFrame.Shape.NoFrame)
+        # 竖向平滑滚动由全局 SmoothWheelFilter 统一处理；这里补横向与等高优化。
+        # 列表项高度固定 47px，uniform 可减少滚动时的布局计算。
+        self.command_list.setHorizontalScrollMode(
+            QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.command_list.setUniformItemSizes(True)
         left_layout.addWidget(self.command_list, 1)
 
         splitter.addWidget(self.left_group)

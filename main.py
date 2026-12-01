@@ -516,6 +516,11 @@ def main():
     from utils.no_context_menu import install as _install_no_ctx_menu
     _install_no_ctx_menu(app)
 
+    # 全局平滑滚轮：所有带竖向滚动条的区域统一走 160ms 缓出动画，
+    # 避免鼠标滚轮一格一跳（逐控件改造会漏掉后续新增的列表/文本区）
+    from utils.smooth_scroll import install_smooth_wheel
+    install_smooth_wheel(app)
+
     # 高 DPI / 小屏兜底：任何弹窗显示时超屏就自动收进屏幕（utils/dpi.py）
     from utils import dpi as _dpi
     _dpi.install_auto_fit(app)
