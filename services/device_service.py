@@ -1326,20 +1326,58 @@ class DeviceService:
         raise AssertionError(f"语音回执未命中：{msg}")
 
     def _perform_swipe(self, params):
+        """滑动：优先用录制时的归一化坐标；预设方向按当前屏幕动态算。
+
+        旧实现把「上滑」写死成 500,800 → 500,200，在 1920x720 的车机上
+        起点 y=800 已经超出屏幕，系统会直接忽略这次 input swipe ——
+        表现就是「动作没执行」。预设方向必须按真实分辨率取安全区。
+        """
         direction = params.get('direction', '自定义坐标')
-        if direction == '上滑':
-            self.device.swipe(500, 800, 500, 200, duration=0.5)
-        elif direction == '下滑':
-            self.device.swipe(500, 200, 500, 800, duration=0.5)
-        elif direction == '左滑':
-            self.device.swipe(800, 500, 200, 500, duration=0.5)
-        elif direction == '右滑':
-            self.device.swipe(200, 500, 800, 500, duration=0.5)
-        elif direction == '自定义坐标':
-            start_x, start_y, end_x, end_y = self._resolve_swipe_coords(params)
-            self.device.swipe(start_x, start_y, end_x, end_y, duration=0.5)
-        else:
+        width, height = self._get_current_screen_size()
+
+        # 录制生成的步骤带归一化坐标，跨分辨率最可靠，优先用它
+        has_norm = all(params.get(k) is not None for k in (
+            'normalizedStartX', 'normalizedStartY',
+            'normalizedEndX', 'normalizedEndY'))
+        if has_norm:
+            sx, sy, ex, ey = self._resolve_swipe_coords(params)
+            self._swipe_in_bounds(sx, sy, ex, ey, width, height)
+            return
+
+        if direction in ('上滑', '下滑', '左滑', '右滑'):
+            # 预设方向只按屏幕比例算，不读卡片里的默认 500/800（小屏会越界）
+            if not width or not height:
+                width, height = 1080, 1920
+            cx, cy = width // 2, height // 2
+            top, bottom = int(height * 0.28), int(height * 0.78)
+            left, right = int(width * 0.20), int(width * 0.80)
+            if direction == '上滑':
+                self.device.swipe(cx, bottom, cx, top, duration=0.5)
+            elif direction == '下滑':
+                self.device.swipe(cx, top, cx, bottom, duration=0.5)
+            elif direction == '左滑':
+                self.device.swipe(right, cy, left, cy, duration=0.5)
+            else:
+                self.device.swipe(left, cy, right, cy, duration=0.5)
+            return
+
+        if direction != '自定义坐标':
             raise ValueError(f"未知滑动方向: {direction}")
+        sx, sy, ex, ey = self._resolve_swipe_coords(params)
+        self._swipe_in_bounds(sx, sy, ex, ey, width, height)
+
+    def _swipe_in_bounds(self, sx, sy, ex, ey, width, height):
+        """坐标兜底：越界时收到屏幕内，避免 input swipe 被系统静默忽略。"""
+        if width and height:
+            sx = max(1, min(width - 2, int(sx)))
+            ex = max(1, min(width - 2, int(ex)))
+            sy = max(1, min(height - 2, int(sy)))
+            ey = max(1, min(height - 2, int(ey)))
+        if (sx, sy) == (ex, ey):
+            raise ValueError(
+                f"滑动坐标超出屏幕范围（当前 {width}x{height}）："
+                f"({sx},{sy}) → ({ex},{ey})")
+        self.device.swipe(sx, sy, ex, ey, duration=0.5)
 
     def _perform_drag_drop(self, params):
         from_type = params.get('fromLocationType')
@@ -1371,11 +1409,23 @@ class DeviceService:
     def _perform_multi_swipe(self, params):
         points_str = params.get('points', '')
         duration_ms = params.get('durationMs', 1000)
-        points = []
+        width, height = self._get_current_screen_size()
+        raw = []
         for p in points_str.split(';'):
             if p.strip():
                 x, y = map(int, p.strip().split(','))
-                points.append((x, y))
+                raw.append((x, y))
+        points = raw
+        if width and height and raw:
+            out = any(not (0 <= x < width and 0 <= y < height)
+                      for x, y in raw)
+            # 卡片默认点按 1080x1920 设计；在小屏车机上按比例缩，而不是压到边缘
+            if out and all(0 <= x <= 1080 and 0 <= y <= 1920 for x, y in raw):
+                points = [(int(round(x * width / 1080)),
+                           int(round(y * height / 1920))) for x, y in raw]
+            else:
+                points = [(max(1, min(width - 2, x)),
+                           max(1, min(height - 2, y))) for x, y in raw]
         if len(points) >= 2:
             self.device.swipe_points(points, duration=duration_ms / 1000)
 
@@ -1384,6 +1434,13 @@ class DeviceService:
         center_x = params.get('centerX', 540)
         center_y = params.get('centerY', 960)
         scale = params.get('scale', 1.5)
+        width, height = self._get_current_screen_size()
+        if width and height:
+            # 卡片默认 540,960 是按 1080x1920 竖屏定的；越界时用屏幕中心，
+            # 不要把中心压到屏幕边缘（那会让捏合落在系统栏上）
+            if not (1 <= int(center_x) < width - 1
+                    and 1 <= int(center_y) < height - 1):
+                center_x, center_y = width // 2, height // 2
         if gesture_type == '捏合（缩小）':
             self.device.pinch_in(center=(center_x, center_y), percent=1.0/scale)
         else:
@@ -1391,15 +1448,31 @@ class DeviceService:
 
     def _perform_flick(self, params):
         direction = params.get('direction', '上')
-        distance = params.get('distance', 300)
-        if direction == '上':
-            self.device.swipe(500, 800, 500, 800-distance, duration=0.1)
-        elif direction == '下':
-            self.device.swipe(500, 200, 500, 200+distance, duration=0.1)
-        elif direction == '左':
-            self.device.swipe(800, 500, 800-distance, 500, duration=0.1)
-        elif direction == '右':
-            self.device.swipe(200, 500, 200+distance, 500, duration=0.1)
+        try:
+            distance = int(params.get('distance', 300))
+        except (TypeError, ValueError):
+            distance = 300
+        width, height = self._get_current_screen_size()
+        if not width or not height:
+            width, height = 1080, 1920
+        cx, cy = width // 2, height // 2
+        # 同样不能写死 500/800：车机高度只有 720，y=800 在屏幕外
+        if direction in ('上', '下'):
+            distance = min(distance, int(height * 0.35))
+            if direction == '上':
+                self.device.swipe(cx, cy + distance // 2, cx, cy - distance // 2,
+                                  duration=0.1)
+            else:
+                self.device.swipe(cx, cy - distance // 2, cx, cy + distance // 2,
+                                  duration=0.1)
+        else:
+            distance = min(distance, int(width * 0.35))
+            if direction == '左':
+                self.device.swipe(cx + distance // 2, cy, cx - distance // 2, cy,
+                                  duration=0.1)
+            elif direction == '右':
+                self.device.swipe(cx - distance // 2, cy, cx + distance // 2, cy,
+                                  duration=0.1)
 
     def _perform_gesture_seq(self, params):
         seq_id = params.get('sequenceId', 'pattern_01')
