@@ -72,6 +72,9 @@ class DeviceService:
             self.serial = serial or self.device.serial
             # 换设备后清空分辨率缓存
             self._cached_screen_size = None
+            # 上次自动化若被崩溃/强停打断，可能把默认输入法留成 AdbKeyboard；
+            # 连上设备时静默自愈，避免用户「怎么点都不弹键盘」。
+            self._heal_headless_ime()
             return True
         except Exception as e:
             if serial:
@@ -134,6 +137,49 @@ class DeviceService:
         "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME",
     )
 
+    # uiautomator2 自动输入用的无界面输入法：能被 `ime list` 列出来，但不会弹键盘。
+    # 自动化执行过带坐标的输入后，它会被设成默认输入法并一直留着 ——
+    # 用户看到的现象就是「怎么点都不弹讯飞键盘」，而恢复逻辑却认为输入法正常。
+    HEADLESS_IMES = (
+        "com.github.uiautomator/.AdbKeyboard",
+        "com.github.uiautomator/.FastInputIME",
+        "com.android.adbkeyboard/.AdbIME",
+    )
+
+    def _is_headless_ime(self, ime_id: str) -> bool:
+        return (ime_id or "").strip() in self.HEADLESS_IMES
+
+    def _pick_user_ime(self, avail: Optional[List[str]] = None) -> str:
+        """从已安装输入法里挑一个真正会弹键盘的（排除自动化输入法）。"""
+        if avail is None:
+            avail = self.available_imes()
+        real = [i for i in avail if not self._is_headless_ime(i)]
+        if not real:
+            return ""
+        # 讯飞/搜狗/百度/QQ 这类第三方输入法优先于 AOSP 兜底键盘
+        preferred_names = ("iflytek", "sogou", "baidu", "qqpinyin", "inputmethod")
+        for key in preferred_names:
+            for ime_id in real:
+                if key in ime_id.lower():
+                    return ime_id
+        return real[0]
+
+    def _heal_headless_ime(self):
+        """连接/启动时若默认输入法是 AdbKeyboard，静默切回真实键盘。
+
+        异常全部吞掉：输入法自愈失败不能影响设备连接本身。
+        """
+        try:
+            if not self._is_headless_ime(self.current_ime()):
+                return
+            target = self._pick_user_ime()
+            if not target:
+                return
+            shell_text(self.device, f"ime enable {target}", timeout=GUI_TIMEOUT)
+            shell_text(self.device, f"ime set {target}", timeout=GUI_TIMEOUT)
+        except Exception:
+            pass
+
     def current_ime(self) -> str:
         """当前默认输入法 id；未设置或读不到时返回空串。"""
         raw = shell_text(self.device, "settings get secure default_input_method", timeout=GUI_TIMEOUT).strip()
@@ -158,8 +204,10 @@ class DeviceService:
         却提示「恢复输入法失败」。
 
         现在的判定顺序：
-          1. 当前默认输入法已安装（或设备不支持 `ime list`）-> 判定正常，**不做任何改动**；
-          2. 否则按「通用键盘优先 -> 设备里任意可用输入法」逐个 enable + set；
+          1. 当前默认输入法是**会弹键盘的真实输入法**且已安装 -> 判定正常，不做改动；
+             AdbKeyboard / FastInputIME 这类自动化输入法一律视为「异常」；
+          2. 否则按「当前真实输入法 -> 第三方键盘 -> 通用键盘 -> 任意非自动化输入法」
+             逐个 enable + set；
           3. 成功与否以**重新读取默认输入法**为准，不再猜 `ime set` 的输出文字。
         """
         if not self.device:
@@ -168,21 +216,29 @@ class DeviceService:
         cur = self.current_ime()
         avail = self.available_imes()
 
-        if cur and (not avail or cur in avail):
+        if (cur and not self._is_headless_ime(cur)
+                and (not avail or cur in avail)):
             return "当前输入法正常，无需恢复"
 
-        # 需要恢复：通用键盘优先，其次设备里任意一个可用输入法
-        if avail:
-            candidates = [i for i in self.PREFERRED_IMES if i in avail]
-            candidates += [i for i in avail if i not in candidates]
-        else:
-            # 读不到已安装列表（个别 ROM 没有 ime 命令）-> 退回旧行为：盲试通用键盘
+        real = [i for i in avail if not self._is_headless_ime(i)]
+        candidates = []
+        if cur and not self._is_headless_ime(cur):
+            candidates.append(cur)
+        picked = self._pick_user_ime(avail)
+        if picked:
+            candidates.append(picked)
+        candidates += [i for i in self.PREFERRED_IMES
+                       if i in real and i not in candidates]
+        candidates += [i for i in real if i not in candidates]
+
+        if not candidates and not avail:
+            # 个别 ROM 没有 ime 命令，退回旧行为：盲试通用键盘
             candidates = list(self.PREFERRED_IMES)
 
         if not candidates:
             raise Exception(
-                "恢复输入法失败：设备上读不到任何可用输入法。\n"
-                "💡 请手动在设备设置里启用一款输入法后再试。")
+                "恢复输入法失败：设备上只有自动化输入法，没有可用的系统键盘。\n"
+                "💡 请手动在设备设置里启用讯飞/搜狗等输入法后再试。")
 
         for ime_id in candidates:
             # 未启用的输入法 ime set 会失败，先 enable 一次；失败也无妨，下面以实际状态为准
@@ -969,7 +1025,23 @@ class DeviceService:
         if is_coord:
             self.device.click(target, y)
             time.sleep(0.5)
-            self.device.send_keys(text)
+            # 坐标输入没有元素句柄，先试 u2 的 focused.set_text（不会切输入法）；
+            # 失败才退回 send_keys —— 后者会把默认输入法切到 AdbKeyboard，
+            # 结束前必须把用户原来的真实输入法换回来，否则车机键盘再也弹不出来。
+            prev = self.current_ime()
+            restore_to = (prev if prev and not self._is_headless_ime(prev)
+                          else self._pick_user_ime())
+            try:
+                try:
+                    self.device(focused=True).set_text(text)
+                except Exception:
+                    self.device.send_keys(text)
+            finally:
+                if restore_to and self._is_headless_ime(self.current_ime()):
+                    shell_text(self.device, f"ime enable {restore_to}",
+                               timeout=GUI_TIMEOUT)
+                    shell_text(self.device, f"ime set {restore_to}",
+                               timeout=GUI_TIMEOUT)
         else:
             target.set_text(text)
 
