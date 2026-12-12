@@ -533,6 +533,10 @@ class StepListView(QListWidget):
         for i in range(self.count()):
             w = self.itemWidget(self.item(i))
             if isinstance(w, StepCardWidget):
+                # 内容刚更新时 sizeHint 可能还是旧值：先让内部布局算一遍再量
+                w.ensurePolished()
+                if w.layout() is not None:
+                    w.layout().activate()
                 heights.append(w.sizeHint().height())
         if not heights:
             self._unified_card_height = 0
@@ -623,7 +627,6 @@ class StepListView(QListWidget):
 
     def _refresh_items(self):
         self.doItemsLayout()
-        self._unify_card_heights()
         self.updateGeometry()
         self.update()
         self.repaint()
@@ -638,6 +641,10 @@ class StepListView(QListWidget):
                 widget.updateGeometry()
                 widget.update()
         self.update()
+        # **必须放在内容刷新之后**：先统一再刷新的话，widget 的 sizeHint 还是旧值，
+        # 算出来的高度偏小，随后又被 _update_item_size 打回各自自然高度 ——
+        # 表现就是卡片依旧高矮不齐（2026-12-12 用户复现）
+        self._unify_card_heights()
 
     def dropEvent(self, event):
         # 多选拖拽防护：数据层的 step_dropped 只支持单步移动，
