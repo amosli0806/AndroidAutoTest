@@ -977,21 +977,28 @@ class StepCardWidget(QWidget):
         self.update_style()
 
     def update_style(self):
-        """根据主题和选中状态更新样式（选中只加粗边框，背景不变，圆角保持一致）"""
+        """根据主题和选中状态更新样式。
+
+        选中态**不改变边框宽度**（固定 1px）：QSS 的 border 会计入 sizeHint，
+        3px 的选中边框会让卡片比未选中的高 4px，同列卡片高度就对不齐
+        （2026-12-12 用户选定方案 A）。选中改用「边框换主色 + 底色压深」区分。
+        """
         from utils.settings import Settings, THEME_MODE_DARK
         import os as _os
 
-        border_color = self.COLOR_MAP.get(self.step.type, '#888888')
-        border_width = "3px" if self._selected else "1px"
-        # 选中态边框更粗，圆角稍大，视觉上更协调
-        radius = "10px" if self._selected else "8px"
-
-        # 判断主题
+        # 判断主题（要早于选中态配色）
         try:
             theme_mode = Settings.get_theme_mode()
         except Exception:
             theme_mode = "light"
         is_dark = (theme_mode == THEME_MODE_DARK)
+
+        border_color = self.COLOR_MAP.get(self.step.type, '#888888')
+        if self._selected:
+            # 主色描边：1px 也能一眼看出选中，且不影响布局高度
+            border_color = "#64b5f6" if is_dark else "#1976d2"
+        border_width = "1px"
+        radius = "10px" if self._selected else "8px"
 
         # 判断壁纸
         try:
@@ -1034,6 +1041,13 @@ class StepCardWidget(QWidget):
             loop_left = ""
         cond_bg = "#24382A" if is_dark else "#E8F5E9"
         cond_fg = "#8FD69B" if is_dark else "#2E7D32"
+
+        # 选中态：底色压深一档（边框宽度不变，靠「主色描边 + 深底色」区分）
+        if self._selected:
+            if is_dark:
+                bg = "rgba(100, 181, 246, 0.22)" if has_wp else "#27405A"
+            else:
+                bg = "rgba(25, 118, 210, 0.14)" if has_wp else "#D8E7F8"
 
         # 用双重选择器（QWidget#StepCard + #StepCard），兼容性最好
         self.setStyleSheet(f"""
