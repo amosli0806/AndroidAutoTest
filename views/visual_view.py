@@ -546,7 +546,7 @@ class VisualView(QWidget):
         bar = QHBoxLayout()
         bar.setSpacing(6)
 
-        self.refresh_btn = QPushButton("刷新")
+        self.refresh_btn = QPushButton("页面加载")
         self.refresh_btn.setObjectName("VisualRefreshBtn")
         self.refresh_btn.clicked.connect(self.refresh)
         bar.addWidget(self.refresh_btn)
@@ -584,11 +584,14 @@ class VisualView(QWidget):
 
         bar.addStretch(1)
 
+        # 右上角设备 ID 不再展示（2026-12-12 用户要求）：顶部设备栏已有当前设备，
+        # 这里只保留「上次加载」时间。对象保留（update_device 仍在写它），仅隐藏。
         self.device_label = QLabel("未连接设备")
         self.device_label.setObjectName("VisualDeviceLabel")
+        self.device_label.setVisible(False)
         bar.addWidget(self.device_label)
 
-        self.time_label = QLabel("尚未刷新")
+        self.time_label = QLabel("尚未加载")
         self.time_label.setObjectName("VisualTimeLabel")
         bar.addWidget(self.time_label)
         root.addLayout(bar)
@@ -731,7 +734,7 @@ class VisualView(QWidget):
         self.save_bar.setVisible(False)
         root.addWidget(self.save_bar)
 
-        self.canvas.clear("点击「刷新」读取当前设备画面",
+        self.canvas.clear("点击「页面加载」读取当前设备画面",
                           "首次进入不会自动读取，避免车机长时间等待")
         self._set_zoom_enabled(False)
 
@@ -771,16 +774,16 @@ class VisualView(QWidget):
         ready = bool(self.controller is not None and self.controller.device_ready())
         name = self._current_device_name() if ready else ""
         self.device_label.setText(name or ("已连接设备" if ready else "未连接设备"))
-        self.time_label.setText("尚未刷新")
+        self.time_label.setText("尚未加载")
         self._hide_error()
-        self.canvas.clear("点击「刷新」读取当前设备画面",
+        self.canvas.clear("点击「页面加载」读取当前设备画面",
                           "首次进入不会自动读取，避免车机长时间等待")
         self.hint_label.setText("")
         self.count_label.setText("")
         self.zoom_label.setText("100%")
         self._set_zoom_enabled(False)
         self.refresh_btn.setEnabled(True)
-        self.refresh_btn.setText("刷新")
+        self.refresh_btn.setText("页面加载")
         self.progress.setVisible(False)
         self._tick_timer.stop()
 
@@ -806,7 +809,7 @@ class VisualView(QWidget):
 
     # ------------------------------------------------------------------
     def refresh(self):
-        """手动刷新：后台读画面 + 层级，界面不阻塞。"""
+        """手动加载：后台读画面 + 层级，界面不阻塞。"""
         if self.controller is None:
             return
         # 换了设备就先清空：不能拿旧设备的画面配新设备的层级
@@ -822,7 +825,7 @@ class VisualView(QWidget):
             return
         self._hide_error()
         self.refresh_btn.setEnabled(False)
-        self.refresh_btn.setText("刷新中…")
+        self.refresh_btn.setText("加载中…")
         self.progress.setVisible(True)
         self._load_started = time.time()
         self.hint_label.setText("正在读取设备画面…")
@@ -844,7 +847,7 @@ class VisualView(QWidget):
         self._tick_timer.stop()
         self.progress.setVisible(False)
         self.refresh_btn.setEnabled(True)
-        self.refresh_btn.setText("刷新")
+        self.refresh_btn.setText("页面加载")
 
     def _on_load_finished(self, image, elapsed):
         self._finish_loading_ui()
@@ -867,11 +870,11 @@ class VisualView(QWidget):
         self.canvas.set_pixmap(self._pixmap)
         self.canvas.fit_to_window()
         self._set_zoom_enabled(True)
-        self.time_label.setText("上次刷新 " + datetime.now().strftime("%H:%M:%S"))
+        self.time_label.setText("上次加载 " + datetime.now().strftime("%H:%M:%S"))
 
         if self.controller is not None and not self.controller.has_hierarchy():
             self._show_error("画面已读取，但界面层级不可用（界面可能一直在动，"
-                             "或应用是自绘 UI）—— 可以再点「刷新」重试")
+                             "或应用是自绘 UI）—— 可以再点「页面加载」重试")
             self.hint_label.setText("层级不可用，只能查看画面")
             self.count_label.setText(f"{elapsed:.1f} 秒")
             return
@@ -883,13 +886,13 @@ class VisualView(QWidget):
     def _on_load_failed(self, message):
         self._finish_loading_ui()
         if "未检测到设备" in (message or ""):
-            # 与手动刷新一致：设备类提示走 toast，不占横幅
+            # 与手动加载一致：设备类提示走 toast，不占横幅
             show_toast(parent=self, message="未检测到设备")
         else:
             self._show_error(message)
         self.hint_label.setText("读取失败，可重试")
         if not self.canvas.has_image:
-            self.canvas.clear("读取失败", "点「刷新」重试")
+            self.canvas.clear("读取失败", "点「页面加载」重试")
 
     # ------------------------------------------------------------------
     def _on_canvas_clicked(self, x, y):
@@ -1002,7 +1005,7 @@ class VisualView(QWidget):
     # ---------------------------- 图像框选 ----------------------------
     def _start_crop(self):
         if not self.canvas.has_image:
-            show_toast(parent=self, message="先点「刷新」读取画面")
+            show_toast(parent=self, message="先点「页面加载」读取画面")
             return
         self.canvas.set_crop_mode(True)
         self.hint_label.setText("在画面上拖出要识别的区域（特征越多越稳），Esc 取消")
@@ -1161,7 +1164,7 @@ class VisualView(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        # 切到本页只同步设备状态，**不自动刷新**（手动刷新是明确要求）
+        # 切到本页只同步设备状态，**不自动加载**（手动加载是明确要求）
         key = self._device_key()
         if key != self._last_device_key:
             self._last_device_key = key
@@ -1173,7 +1176,7 @@ class VisualView(QWidget):
             self.device_label.setText(
                 name or ("已连接设备" if ready else "未连接设备"))
         if not self._loaded_once and not self.canvas.has_image:
-            self.canvas.clear("点击「刷新」读取当前设备画面",
+            self.canvas.clear("点击「页面加载」读取当前设备画面",
                               "首次进入不会自动读取，避免车机长时间等待")
 
     def apply_theme(self, theme_mode: ThemeMode = None, has_wallpaper: bool = None):
@@ -1311,16 +1314,17 @@ class VisualView(QWidget):
                 selection-color: #ffffff;
                 outline: none;
             }}
-            QPushButton#VisualApplyBtn, QPushButton#VisualSaveConfirmBtn {{
+            QPushButton#VisualApplyBtn, QPushButton#VisualSaveElemBtn,
+            QPushButton#VisualSaveConfirmBtn {{
                 background-color: {primary};
                 color: #ffffff;
                 border: 1px solid {primary};
             }}
-            QPushButton#VisualApplyBtn:hover,
+            QPushButton#VisualApplyBtn:hover, QPushButton#VisualSaveElemBtn:hover,
             QPushButton#VisualSaveConfirmBtn:hover {{
                 background-color: {primary_hover};
             }}
-            QPushButton#VisualApplyBtn:disabled {{
+            QPushButton#VisualApplyBtn:disabled, QPushButton#VisualSaveElemBtn:disabled {{
                 background-color: {border};
                 border-color: {border};
                 color: {sub};
