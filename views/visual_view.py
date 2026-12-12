@@ -405,6 +405,7 @@ class _LocatorRow(QFrame):
     """侧栏里的一行定位方式：名称 + 值 + 右侧状态，整行可点即复制。"""
 
     activated = pyqtSignal(str, str)      # (定位方式, 定位值)
+    copy_requested = pyqtSignal(str)      # 图像行右侧「复制」按钮
 
     def __init__(self, type_name: str, parent=None):
         super().__init__(parent)
@@ -438,8 +439,17 @@ class _LocatorRow(QFrame):
                                      | Qt.AlignmentFlag.AlignVCenter)
         self.tail_label.setFixedWidth(64)
 
+        # 图像行专属的「复制」按钮：整行点击是「重选」，复制单独给一个入口，
+        # 两个动作同排可见（2026-12-12 用户要求）；其他行不开，保持原样。
+        self.copy_btn = QPushButton("复制")
+        self.copy_btn.setObjectName("VisualRowCopyBtn")
+        self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.copy_btn.setVisible(False)
+        self.copy_btn.clicked.connect(lambda: self.copy_requested.emit(self.type_name))
+
         layout.addWidget(self.name_label)
         layout.addWidget(self.value_label, 1)
+        layout.addWidget(self.copy_btn)
         layout.addWidget(self.tail_label)
 
     def set_row(self, value: str, ok: bool, note: str = "",
@@ -490,16 +500,13 @@ class _LocatorRow(QFrame):
             w.style().polish(w)
         self.update()
 
-    def flash_copied(self):
-        self.tail_label.setText("已复制")
-        QTimer.singleShot(1200, lambda: self.tail_label.setText(
-            "复制" if self.available else ("框选" if self.clickable else "")))
+    def set_copy_visible(self, visible: bool):
+        """显示「复制」按钮（只有图像行拿到模板后才亮）。"""
+        self.copy_btn.setVisible(bool(visible) and self.available)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.clickable:
             self.activated.emit(self.type_name, self.value)
-            if self.available and self.value:
-                self.flash_copied()
             return
         super().mousePressEvent(event)
 
@@ -666,8 +673,18 @@ class VisualView(QWidget):
         for type_name in ("资源ID", "文本", "描述", "XPath", "坐标", "图像"):
             row = _LocatorRow(type_name)
             row.activated.connect(self._on_row_action)
+            if type_name == "图像":
+                row.copy_requested.connect(self._on_image_copy)
             self._rows[type_name] = row
             side_layout.addWidget(row)
+
+        # 图像模板预览：框选后在图像行下方直接看效果（2026-12-12 用户要求）
+        self.image_preview = QLabel("")
+        self.image_preview.setObjectName("VisualImagePreview")
+        self.image_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.image_preview.setFixedHeight(110)
+        self.image_preview.setVisible(False)
+        side_layout.addWidget(self.image_preview)
 
         side_layout.addStretch(1)
         self.splitter.addWidget(side)
@@ -769,6 +786,7 @@ class VisualView(QWidget):
         self._chain = []
         self._loaded_once = False
         self._image_path = ""          # 旧设备的图像模板不能留给新设备
+        self._sync_image_row()         # 行与预览一起回到「框选」，不留旧图
         self.canvas.set_crop_mode(False)
         self._clear_node_panel()
         ready = bool(self.controller is not None and self.controller.device_ready())
@@ -974,7 +992,11 @@ class VisualView(QWidget):
         self._sync_apply_button()
 
     def _on_row_action(self, type_name, value):
-        """点右侧定位行：图像 → 进入框选；其余 → 复制到剪贴板并设为当前项。"""
+        """点右侧定位行：图像 → 进入框选；其余 → 复制到剪贴板并设为当前项。
+
+        复制反馈统一走 toast（2026-12-12 用户要求）：不再把行内文案临时改成
+        「已复制」再还原 —— 那会让「复制 / 重选」这类动作入口一闪一闪。
+        """
         if type_name == "图像":
             self._start_crop()
             return
@@ -983,9 +1005,20 @@ class VisualView(QWidget):
         try:
             QApplication.clipboard().setText(value)
         except Exception:
-            pass
+            return
         self._set_active_row(type_name)
-        self.hint_label.setText(f"已复制{type_name}：{value}")
+        show_toast(parent=self, message=f"已复制{type_name}")
+
+    def _on_image_copy(self):
+        """图像行右侧「复制」：复制模板路径，反馈走 toast，不改按钮文案。"""
+        if not self._image_path:
+            return
+        try:
+            QApplication.clipboard().setText(self._image_path)
+        except Exception:
+            return
+        self._set_active_row("图像")
+        show_toast(parent=self, message="已复制图像路径")
 
     def _set_active_row(self, type_name):
         if self._active_type == type_name:
@@ -1055,7 +1088,40 @@ class VisualView(QWidget):
                         display=_asset_display_name(self._image_path))
         else:
             row.set_row("", False, "框选", clickable=True)
+        row.set_copy_visible(bool(self._image_path))
         row.set_selected(self._active_type == "图像")
+        self._update_image_preview()
+
+    def _image_abs_path(self) -> str:
+        """把存着的相对路径还原成磁盘绝对路径（旧版可能只存文件名）。"""
+        p = self._image_path
+        if not p:
+            return ""
+        if os.path.isabs(p):
+            return p if os.path.exists(p) else ""
+        base = get_data_dir()
+        for cand in (os.path.join(base, p),
+                     os.path.join(base, "assets", os.path.basename(p))):
+            if os.path.exists(cand):
+                return cand
+        return ""
+
+    def _update_image_preview(self):
+        """图像行下方的模板预览：有图就按比例缩放显示，没有就收起。"""
+        path = self._image_abs_path()
+        pix = QPixmap(path) if path else QPixmap()
+        if pix.isNull():
+            self.image_preview.clear()
+            self.image_preview.setVisible(False)
+            return
+        target_h = max(60, self.image_preview.height() or 110)
+        panel = getattr(self, "_side_panel", None)
+        max_w = max(120, (panel.width() if panel else 320) - 28)
+        scaled = pix.scaled(max_w, target_h,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation)
+        self.image_preview.setPixmap(scaled)
+        self.image_preview.setVisible(True)
 
     # ---------------------------- 存入元素库 ----------------------------
     def set_element_model(self, element_model):
@@ -1292,6 +1358,19 @@ class VisualView(QWidget):
                 background-color: {primary};
                 border-radius: 2px;
             }}
+            QPushButton#VisualRowCopyBtn {{
+                background: transparent;
+                border: none;
+                color: {primary};
+                font-size: 12px;
+                padding: 0px 2px;
+            }}
+            QPushButton#VisualRowCopyBtn:hover {{ color: {primary_hover}; }}
+            QLabel#VisualImagePreview {{
+                background-color: {card_bg};
+                border: 1px solid {border};
+                border-radius: 6px;
+            }}
             QFrame#VisualSaveBar {{
                 background-color: {card_bg};
                 border: 1px solid {border};
@@ -1332,3 +1411,19 @@ class VisualView(QWidget):
             QSplitter::handle {{ background-color: transparent; }}
         """)
         self.canvas.set_theme(is_dark, self._has_wallpaper)
+        self._fix_refresh_btn_width()
+
+    def _fix_refresh_btn_width(self):
+        """「页面加载 / 加载中…」两个状态保持同宽。
+
+        否则文字一变短按钮就跟着缩一截（2026-12-12 用户反映「加载中」比
+        「页面加载」窄）。sizeHint 已包含 QSS 的 padding / border，取两者较宽者
+        固定下来；每次应用主题后重算一次（字体 / DPI 可能变）。
+        """
+        cur = self.refresh_btn.text()
+        self.refresh_btn.setText("页面加载")
+        w1 = self.refresh_btn.sizeHint().width()
+        self.refresh_btn.setText("加载中…")
+        w2 = self.refresh_btn.sizeHint().width()
+        self.refresh_btn.setText(cur)
+        self.refresh_btn.setFixedWidth(max(w1, w2))
