@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QComboBox, QTextEdit, QGroupBox
 )
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QPalette
 
 from utils.adb_path import get_adb_path
 from utils.theme import ThemeMode
@@ -745,10 +746,10 @@ class WeakNetworkPanel(QWidget):
         is_dark = (self._theme_mode == ThemeMode.DARK)
         if is_dark:
             hdr_bg, hdr_fg = "#3c3c3c", "#eeeeee"
-            grid_c = "#5a5a5a"
+            grid_c = "#6b7280"
         else:
             hdr_bg, hdr_fg = "#eeeeee", "#333333"
-            grid_c = "#bbbbbb"
+            grid_c = "#8f96a0"
 
         dlg = QDialog(self)
         dlg.setWindowTitle("场景说明")
@@ -756,6 +757,10 @@ class WeakNetworkPanel(QWidget):
         lay = QVBoxLayout(dlg)
         text = QTextEdit()
         text.setReadOnly(True)
+        # 网格线用「表格底色 + 单元格盖住」造出来：QTextEdit 对 CSS border-color
+        # 支持很弱，直接写 border 只会得到几乎看不见的默认灰线（2026-12-12 用户反馈）。
+        # 单元格必须填编辑器自己的 Base 色，否则会露出整块色差。
+        body_bg = text.palette().color(QPalette.ColorRole.Base).name()
         headers = ("场景", "延迟(ms)", "丢包率(%)", "带宽(kbit)", "典型效果")
         rows = [
             ("2G (GPRS/EDGE)", "300~500", "5~10", "50~100", "仅文本，图片加载缓慢"),
@@ -766,13 +771,13 @@ class WeakNetworkPanel(QWidget):
             ("弱信号", "200~400", "10~20", "100~500", "综合模拟信号不稳定"),
         ]
         hdr_html = "".join(
-            f'<th style="background:{hdr_bg}; color:{hdr_fg};">{h}</th>' for h in headers)
+            f'<th bgcolor="{hdr_bg}" style="color:{hdr_fg};">{h}</th>' for h in headers)
         body_html = "".join(
-            "<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows)
+            "<tr>" + "".join(f'<td bgcolor="{body_bg}">{c}</td>' for c in row) + "</tr>"
+            for row in rows)
         text.setHtml(f"""
         <h3>📊 弱网场景参考表</h3>
-        <table border="1" cellpadding="6"
-               style="border-collapse: collapse; width:100%; border-color:{grid_c};">
+        <table cellspacing="1" cellpadding="6" width="100%" bgcolor="{grid_c}">
         <tr>{hdr_html}</tr>
         {body_html}
         </table>
