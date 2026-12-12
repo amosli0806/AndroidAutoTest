@@ -13,7 +13,7 @@ import time
 import threading
 from PyQt6.QtWidgets import (
     QApplication, QMessageBox, QWidget, QLabel,
-    QVBoxLayout, QHBoxLayout, QPushButton
+    QVBoxLayout, QHBoxLayout, QPushButton, QProxyStyle, QStyle
 )
 from PyQt6.QtGui import QPalette, QColor, QIcon, QFont
 from PyQt6.QtCore import QTimer, Qt, QThread, QObject, pyqtSignal, pyqtSlot, QProcess
@@ -436,6 +436,21 @@ def _apply_dpi_rounding_policy():
         logger.warning("设置高 DPI 舍入策略失败：%s", e)
 
 
+class _ComboPopupStyle(QProxyStyle):
+    """让所有下拉面板统一在输入框**下方**展开（2026-12-12 用户反馈）。
+
+    为什么需要：Fusion 风格的 SH_ComboBox_Popup 返回 1，非可编辑的 QComboBox
+    因此采用「弹层覆盖输入框、当前选中项对齐控件」的定位 —— 用户看到的就是
+    「面板没在输入框下方、往上飘」。这里把这个 hint 压成 0，回到常规的
+    「从输入框左下角向下展开」。其余 styleHint 原样透传给 Fusion，绘制不受影响。
+    """
+
+    def styleHint(self, hint, option=None, widget=None, returnData=None):
+        if hint == QStyle.StyleHint.SH_ComboBox_Popup:
+            return 0
+        return super().styleHint(hint, option, widget, returnData)
+
+
 def main():
     global _APP
     # ---------- 子进程无黑窗补丁（必须在任何 adb 调用之前）----------    # 虫师打包为无控制台 GUI 后，第三方库（adbutils/u2 等）内部 spawn 的控制台
@@ -583,7 +598,7 @@ def main():
         logger.warning("未找到图标文件: %s（任务栏/标题栏会显示成通用图标）", icon_path)
 
     # ---------- 设置全局外观（仅保留基础调色板，不设置全局样式表） ----------
-    app.setStyle("Fusion")
+    app.setStyle(_ComboPopupStyle("Fusion"))
     palette = QPalette()
     palette.setColor(QPalette.ColorRole.Window, QColor(245, 246, 250))
     palette.setColor(QPalette.ColorRole.WindowText, QColor(0, 0, 0))
