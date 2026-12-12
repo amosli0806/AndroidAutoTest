@@ -438,21 +438,29 @@ class _LocatorRow(QFrame):
         self.tail_label.setAlignment(Qt.AlignmentFlag.AlignRight
                                      | Qt.AlignmentFlag.AlignVCenter)
         # 40 而非 64：图像行的「复制」「重选」要挨得近一点（2026-12-12 用户反馈）；
-        # 两个字的动作最宽也就「框选」，40 足够，各行右边缘仍对齐。
-        self.tail_label.setFixedWidth(40)
+        # 两个字的动作最宽也就「框选」，30 足够，各行右边缘仍对齐。
+        self.tail_label.setFixedWidth(30)
 
         # 图像行专属的「复制」按钮：整行点击是「重选」，复制单独给一个入口，
         # 两个动作同排可见（2026-12-12 用户要求）；其他行不开，保持原样。
         self.copy_btn = QPushButton("复制")
         self.copy_btn.setObjectName("VisualRowCopyBtn")
         self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.copy_btn.setFixedWidth(32)
         self.copy_btn.setVisible(False)
         self.copy_btn.clicked.connect(lambda: self.copy_requested.emit(self.type_name))
 
+        # 「复制」+「重选」放进一个紧凑小盒（间距 2），两个动作贴着；
+        # 不并进主布局是为了不动 name/value 的 8px 间距（2026-12-12 用户反馈）
+        self.action_box = QHBoxLayout()
+        self.action_box.setContentsMargins(0, 0, 0, 0)
+        self.action_box.setSpacing(2)
+        self.action_box.addWidget(self.copy_btn)
+        self.action_box.addWidget(self.tail_label)
+
         layout.addWidget(self.name_label)
         layout.addWidget(self.value_label, 1)
-        layout.addWidget(self.copy_btn)
-        layout.addWidget(self.tail_label)
+        layout.addLayout(self.action_box)
 
     def set_row(self, value: str, ok: bool, note: str = "",
                 recommended: bool = False, clickable: bool = None,
@@ -1116,9 +1124,11 @@ class VisualView(QWidget):
             self.image_preview.clear()
             self.image_preview.setVisible(False)
             return
-        target_h = max(60, self.image_preview.height() or 170)
+        # 预留 padding 6px + 边框 1px：缩放尺寸按内容区算，图片才不会盖住边框
+        pad = 14
+        target_h = max(40, (self.image_preview.height() or 170) - pad)
         panel = getattr(self, "_side_panel", None)
-        max_w = max(120, (panel.width() if panel else 320) - 28)
+        max_w = max(80, (panel.width() if panel else 320) - 28 - pad)
         scaled = pix.scaled(max_w, target_h,
                             Qt.AspectRatioMode.KeepAspectRatio,
                             Qt.TransformationMode.SmoothTransformation)
@@ -1372,6 +1382,8 @@ class VisualView(QWidget):
                 background-color: {card_bg};
                 border: 1px solid {border};
                 border-radius: 6px;
+                /* 给图片留出内边距，否则 pixmap 会压住边框/圆角 */
+                padding: 6px;
             }}
             QFrame#VisualSaveBar {{
                 background-color: {card_bg};
