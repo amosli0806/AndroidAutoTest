@@ -853,8 +853,8 @@ class StepCardWidget(QWidget):
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setSpacing(10)
-        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(6)
+        layout.setContentsMargins(10, 7, 10, 7)
 
         row1 = QHBoxLayout()
         row1.setAlignment(Qt.AlignmentFlag.AlignVCenter)
@@ -893,7 +893,7 @@ class StepCardWidget(QWidget):
         self.cond_label.setVisible(False)
         layout.addWidget(self.cond_label)
 
-        layout.addSpacing(4)
+        layout.addSpacing(2)
 
         params_container = QWidget()
         params_container.setObjectName("ParamsContainer")
