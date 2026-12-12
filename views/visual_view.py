@@ -437,7 +437,9 @@ class _LocatorRow(QFrame):
         self.tail_label.setObjectName("VisualLocTail")
         self.tail_label.setAlignment(Qt.AlignmentFlag.AlignRight
                                      | Qt.AlignmentFlag.AlignVCenter)
-        self.tail_label.setFixedWidth(64)
+        # 40 而非 64：图像行的「复制」「重选」要挨得近一点（2026-12-12 用户反馈）；
+        # 两个字的动作最宽也就「框选」，40 足够，各行右边缘仍对齐。
+        self.tail_label.setFixedWidth(40)
 
         # 图像行专属的「复制」按钮：整行点击是「重选」，复制单独给一个入口，
         # 两个动作同排可见（2026-12-12 用户要求）；其他行不开，保持原样。
@@ -682,7 +684,7 @@ class VisualView(QWidget):
         self.image_preview = QLabel("")
         self.image_preview.setObjectName("VisualImagePreview")
         self.image_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.image_preview.setFixedHeight(110)
+        self.image_preview.setFixedHeight(170)
         self.image_preview.setVisible(False)
         side_layout.addWidget(self.image_preview)
 
@@ -1114,7 +1116,7 @@ class VisualView(QWidget):
             self.image_preview.clear()
             self.image_preview.setVisible(False)
             return
-        target_h = max(60, self.image_preview.height() or 110)
+        target_h = max(60, self.image_preview.height() or 170)
         panel = getattr(self, "_side_panel", None)
         max_w = max(120, (panel.width() if panel else 320) - 28)
         scaled = pix.scaled(max_w, target_h,
