@@ -910,7 +910,7 @@ class MainWindow(QMainWindow):
         welcome_layout.setSpacing(5)
 
         # 主标题
-        welcome_title = QLabel("🐞 欢迎使用虫师")
+        welcome_title = QLabel("欢迎使用虫师")
         welcome_title.setObjectName("WelcomeTitle")
         welcome_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         welcome_layout.addWidget(welcome_title)
