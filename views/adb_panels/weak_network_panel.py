@@ -757,6 +757,8 @@ class WeakNetworkPanel(QWidget):
         lay = QVBoxLayout(dlg)
         text = QTextEdit()
         text.setReadOnly(True)
+        # 只读表格不需要右键菜单（Copy / Select All 对表格没意义，还容易误触）
+        text.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         # 网格线用「表格底色 + 单元格盖住」造出来：QTextEdit 对 CSS border-color
         # 支持很弱，直接写 border 只会得到几乎看不见的默认灰线（2026-12-12 用户反馈）。
         # 单元格必须填编辑器自己的 Base 色，否则会露出整块色差。
