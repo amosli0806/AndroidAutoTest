@@ -52,9 +52,9 @@ class StepListView(QListWidget):
     edit_condition = pyqtSignal(int)         # 编辑条件：步骤 id
     recording_state_changed = pyqtSignal(bool)
 
-    # 卡片最小高度。原来 46 比真实环境下「滑动」这类单行参数卡片的自然高度还矮，
-    # 单个「等待」步骤看着就塌一条（2026-12-12 用户对比截图）。取 60 兜住。
-    MIN_CARD_HEIGHT = 60
+    # 卡片最小高度。单看「等待」（只有一行参数）比「滑动」矮一截，是兜底值偏小；
+    # 取 64 让它和常见单行参数卡片齐平（2026-12-12 用户对比截图）。
+    MIN_CARD_HEIGHT = 64
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -574,7 +574,11 @@ class StepListView(QListWidget):
         widget.update_signal.connect(self.update_step)
         widget.delete_signal.connect(self.delete_step)
         widget.duplicate_signal.connect(self.duplicate_step)
-        item.setSizeHint(widget.sizeHint())
+        # 初始就把最小高度兜上：不依赖后面的统一环节，单张卡片第一帧也不会塌；
+        # 之前的兜底只在 _unify_card_heights 里做，个别刷新路径会绕过它
+        _hint = widget.sizeHint()
+        _hint.setHeight(max(_hint.height(), self.MIN_CARD_HEIGHT))
+        item.setSizeHint(_hint)
         self.addItem(item)
         self.setItemWidget(item, widget)
 
