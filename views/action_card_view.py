@@ -4,7 +4,8 @@ import os
 import tempfile
 
 import qtawesome as qta
-from PyQt6.QtWidgets import (QScrollArea, QWidget, QGridLayout, QGroupBox,
+from PyQt6.QtWidgets import (QScrollArea, QAbstractScrollArea, QWidget,
+                             QGridLayout, QGroupBox,
                              QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
                              QLineEdit, QSpinBox, QDoubleSpinBox, QPushButton,
                              QSizePolicy, QMessageBox, QToolButton, QDialog,

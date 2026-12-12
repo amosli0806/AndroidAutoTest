@@ -1538,6 +1538,8 @@ class MainWindow(QMainWindow):
         self._wallpaper_source = None
         # 上次缩放到的窗口尺寸：内部布局变化触发的 resize 不必重新缩放
         self._wallpaper_scaled_size = None
+        # 透明度（0-100），重缩放时烘焙进 pixmap，见 _set_wallpaper_pixmap
+        self._wallpaper_opacity = 100
 
     def load_wallpaper(self):
         path = Settings.get_wallpaper_path()
@@ -1583,17 +1585,36 @@ class MainWindow(QMainWindow):
         )
         self._wallpaper_source = pixmap
         self._wallpaper_scaled_size = rect.size()
-        self.wallpaper_label.setPixmap(scaled_pixmap)
-        self.wallpaper_label.setScaledContents(False)
+        self._wallpaper_opacity = int(opacity)
+        self._set_wallpaper_pixmap(scaled_pixmap)
         self.wallpaper_label.setGeometry(rect)
-        effect = QGraphicsOpacityEffect()
-        effect.setOpacity(opacity / 100.0)
-        self.wallpaper_label.setGraphicsEffect(effect)
         self.wallpaper_label.show()
         self.wallpaper_label.lower()
         # 标记加载成功
         self._wallpaper_loaded = True
         self._wallpaper_key = key
+
+    def _set_wallpaper_pixmap(self, scaled: QPixmap):
+        """把透明度直接烘焙进 pixmap 再贴到 label。
+
+        **不用 QGraphicsOpacityEffect**：透明度特效会让每次重绘都走一遍离屏合成，
+        滚动透明子控件（动作卡片区）时会把壁纸跟着重绘，表现为背景抖动/掉帧
+        （2026-12-12 用户反馈）。烘焙一次，之后重绘就是普通的 pixmap 贴图。
+        """
+        opacity = max(0, min(100, int(getattr(self, "_wallpaper_opacity", 100))))
+        if opacity < 100:
+            canvas = QPixmap(scaled.size())
+            canvas.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(canvas)
+            painter.setOpacity(opacity / 100.0)
+            painter.drawPixmap(0, 0, scaled)
+            painter.end()
+            scaled = canvas
+        self.wallpaper_label.setPixmap(scaled)
+        self.wallpaper_label.setScaledContents(False)
+        if self.wallpaper_label.graphicsEffect() is not None:
+            # 兜底：旧版本可能给它挂过 QGraphicsOpacityEffect
+            self.wallpaper_label.setGraphicsEffect(None)
 
     def remove_wallpaper(self):
         self.wallpaper_label.clear()
@@ -1633,7 +1654,7 @@ class MainWindow(QMainWindow):
                         Qt.AspectRatioMode.KeepAspectRatioByExpanding,
                         Qt.TransformationMode.SmoothTransformation
                     )
-                    self.wallpaper_label.setPixmap(scaled)
+                    self._set_wallpaper_pixmap(scaled)
                     self._wallpaper_scaled_size = rect.size()
         # 高度变化后重新判断左工具栏是否需要紧凑密度（避免省略箭头被压没）
         self._schedule_left_toolbar_sync()
