@@ -52,6 +52,10 @@ class StepListView(QListWidget):
     edit_condition = pyqtSignal(int)         # 编辑条件：步骤 id
     recording_state_changed = pyqtSignal(bool)
 
+    # 卡片最小高度：只有一张单行参数的卡片时，也没有比它更高的卡片参照，
+    # 兜底保证不会塌成一条（2026-12-12 用户反馈「只有等待步骤时太窄」）
+    MIN_CARD_HEIGHT = 46
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("StepListView")
@@ -519,7 +523,7 @@ class StepListView(QListWidget):
         QTimer.singleShot(10, self._refresh_items)
 
     def _unify_card_heights(self):
-        """把列表里所有步骤卡片统一成最高那张的高度。
+        """把列表里所有步骤卡片统一成最高那张的高度（不低于 MIN_CARD_HEIGHT）。
 
         不同动作的参数行数不一样（物理按键没有定位、多步滑动有长路径），
         自然高度就会参差，整列看着不齐（2026-12-12 用户反馈）。
@@ -533,7 +537,9 @@ class StepListView(QListWidget):
         if not heights:
             self._unified_card_height = 0
             return
-        h = max(heights)
+        # 只有一张「等待」这类单行参数卡片时，没有更高的卡片可参照，
+        # 统一高度会塌到内容本身，比多步骤时窄一截 —— 兜一个最小高度
+        h = max(max(heights), self.MIN_CARD_HEIGHT)
         self._unified_card_height = h
         for i in range(self.count()):
             item = self.item(i)
@@ -617,6 +623,7 @@ class StepListView(QListWidget):
 
     def _refresh_items(self):
         self.doItemsLayout()
+        self._unify_card_heights()
         self.updateGeometry()
         self.update()
         self.repaint()
