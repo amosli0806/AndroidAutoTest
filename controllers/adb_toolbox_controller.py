@@ -195,7 +195,7 @@ class AdbToolboxController(QObject):
         self.view.set_command_state(cmd_id, 'idle')
 
     def _refresh_weak_panel_after_root(self):
-        """root 命令成功、adbd 稳定后，让弱网面板重新检测一次。"""
+        """root 命令成功、adbd 稳定后，让弱网面板退回「未检测」状态。"""
         try:
             self.view.weak_network_panel.refresh_capability()
         except Exception:

@@ -19,7 +19,7 @@ import qtawesome as qta
 from utils.toast import show_toast
 from utils.theme import Theme, ThemeMode
 from utils.settings import Settings, THEME_MODE_DARK
-from utils.widget_helpers import clear_hover
+from utils.widget_helpers import clear_hover, prepare_combo_view
 from utils import busy
 from views.perf_widgets import MetricCard, ProbeValueCard
 from views.perf_control_bar import ChipBar
@@ -1114,6 +1114,9 @@ class PerfView(QWidget):
         self.app_combo.addItem("未检测到应用")
         self.app_combo.setToolTip("当前目标应用（包名）")
         self.app_combo.currentTextChanged.connect(self._on_app_text_changed)
+        # 弹出面板统一成「进程列表」那种规整样式（行高、内边距、滚动），
+        # 与「模式」下拉保持同一宽度基准，避免一个宽一个窄（2026-12-12 用户要求）
+        prepare_combo_view(self.app_combo, min_popup_width=220)
         self.app_multi_btn = QPushButton("主副进程")
         self.app_multi_btn.setMinimumWidth(96)      # 容得下「主副进程」四个字
         self.app_multi_btn.setToolTip(
@@ -1150,6 +1153,9 @@ class PerfView(QWidget):
             "独立监控：只看当前应用\n"
             "选择套件：按套件顺序做场景化测试\n"
             "「语音 · 」开头的套件：边播语音边采集性能，播完自动停")
+        # 与「进程列表」下拉（app_combo）共用同一套弹出面板：行高统一、按内容撑宽、
+        # 超过可见行数自动出滚动条（2026-12-12 用户要求 —— 原先面板偏窄偏挤）
+        prepare_combo_view(self.mode_combo, min_popup_width=220)
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         # 监控时长：到点自动停止（典型场景：车机跑 12 小时 Monkey 检测内存泄露）
         self.duration_label = QLabel("时长")

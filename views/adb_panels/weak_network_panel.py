@@ -94,7 +94,7 @@ ROOT_FEASIBILITY_MESSAGES = {
     ROOT_ADB_ROOT: "可以（调试版），执行 adb root 后重试",
     ROOT_SU_UNGRANTED: "可以（已装 root），手机上授权后重试",
     ROOT_NO_WAY: "不能（正式版且无 su），建议换台设备",
-    ROOT_UNKNOWN: "未探明，可点「重新检测」",
+    ROOT_UNKNOWN: "未探明，可点「弱网检测」",
 }
 
 # ---- 状态行的一句话结论 ----
@@ -125,10 +125,10 @@ ROOT_DETAIL_SUMMARY = {
     ROOT_UNKNOWN: "未探明（设备通道异常）",
 }
 ROOT_DETAIL_STEP = {
-    ROOT_ADB_ROOT: "adb root 后点「重新检测」",
-    ROOT_SU_UNGRANTED: "手机上授权 root 后点「重新检测」",
+    ROOT_ADB_ROOT: "adb root 后点「弱网检测」",
+    ROOT_SU_UNGRANTED: "手机上授权 root 后点「弱网检测」",
     ROOT_NO_WAY: "换台设备，或先解锁刷机后再试",
-    ROOT_UNKNOWN: "确认设备在线后点「重新检测」",
+    ROOT_UNKNOWN: "确认设备在线后点「弱网检测」",
 }
 
 # 「详情」按钮的基础提示（探测到依据后会在后面追加一行"判断依据"）
@@ -245,9 +245,9 @@ class WeakNetworkPanel(QWidget):
         self._root_ready.connect(self._on_root_ready)
         self.apply_theme()
         self._reset_network_rule()   # 静默清理可能残留的规则
-        # 初始也要探一次：否则面板在「被显示」之前一直停在「正在检测…」，
-        # 而 serial 从 None 到 None 不算变化，定时器不会替它纠正（2026-10-16）
-        self._probe_capability()
+        # 不再一上来就自动探测（2026-12-12 用户要求）：首次显示停在「尚未检测」，
+        # 等用户点「弱网检测」再真正跑一轮 adb。
+        self._show_not_detected()
 
     # ------------------------------------------------------------------
     def setup_ui(self):
@@ -338,7 +338,7 @@ class WeakNetworkPanel(QWidget):
         cap_row = QHBoxLayout()
         cap_row.setContentsMargins(0, 0, 0, 0)
         cap_row.setSpacing(6)
-        self.capability_label = QLabel("正在检测本机弱网能力…")
+        self.capability_label = QLabel("尚未检测，点「弱网检测」查看本机弱网能力")
         self.capability_label.setObjectName("panelHint")
         self.capability_label.setWordWrap(True)
         cap_row.addWidget(self.capability_label, 1)
@@ -351,11 +351,12 @@ class WeakNetworkPanel(QWidget):
         self.detail_btn.clicked.connect(self._show_detail)
         self.detail_btn.setVisible(False)
         cap_row.addWidget(self.detail_btn)
-        # 「重新检测」按钮：设备刚连上、或刚 root 完，探测结论会变（serial 没变，
-        # 定时器看不出来），给用户一个手动刷新的入口
-        self.redetect_btn = QPushButton("重新检测")
+        # 「弱网检测」按钮：不再自动探测（2026-12-12 用户要求 —— 连设备不一定关心
+        # 弱网，每次都跑一轮 adb 检测太重），只在用户点它时才探测本机能力与能否 root。
+        self.redetect_btn = QPushButton("弱网检测")
         self.redetect_btn.setObjectName("helpBtn")   # 复用面板里已有的小按钮样式
-        self.redetect_btn.setToolTip("设备刚连上 / 刚 root 完，点这里重新检测本机能力与能否 root")
+        self.redetect_btn.setToolTip("检测本机是否支持弱网模拟（netem）以及能否 root；"
+                                     "刚 root 完、或换了设备，点这里重新检测")
         self.redetect_btn.clicked.connect(lambda: self._probe_capability(force=True))
         cap_row.addWidget(self.redetect_btn)
         layout.addLayout(cap_row)
@@ -385,27 +386,49 @@ class WeakNetworkPanel(QWidget):
     # netem 能力探测
     # ------------------------------------------------------------------
     def showEvent(self, event):
-        """面板每次显示时确认一次能力（切设备后回到本面板要重新判定）"""
+        """面板显示时不再自动探测（2026-12-12 用户要求），等用户点「弱网检测」。"""
         super().showEvent(event)
-        self._probe_capability()
 
     def _watch_serial(self):
-        """设备连接状态变了就重探能力（只比字符串，不发 adb）"""
+        """设备变了就丢掉旧结论、回到「未检测」（不自动跑 adb，等用户点「弱网检测」）"""
         serial = self._get_serial()
         if serial == self._last_seen_serial:
             return
         self._last_seen_serial = serial
-        self._probe_capability(force=True)
+        self._show_not_detected()
 
     def refresh_capability(self):
-        """外部（如 root 命令成功后）触发重新检测。"""
-        self._probe_capability(force=True)
+        """外部（如 root 命令成功后）调用：旧结论可能已过时，退回「未检测」等用户手动点。"""
+        self._show_not_detected()
+
+    def _show_not_detected(self):
+        """回到「未检测」状态：清空旧结论、恢复延迟/丢包可编辑，等用户点「弱网检测」。
+
+        为什么重置时把延迟/丢包改回可用：还没检测就不知道这台设备能不能做延迟/丢包，
+        不该替用户提前禁用输入框。真正探测完再由 _on_capability_ready 按结论决定。
+        """
+        self._probed_serial = None
+        self._netem_ok = None
+        self._capability_reason = None
+        self._root_level = None
+        self._root_evidence = ""
+        self.detail_btn.setVisible(False)
+        self.detail_btn.setEnabled(True)
+        self.detail_btn.setToolTip(DETAIL_BTN_TIP)
+        for spin in (self.delay_spin, self.loss_spin):
+            spin.setEnabled(True)
+            spin.setToolTip("")
+        if self._get_serial():
+            self.capability_label.setText("尚未检测，点「弱网检测」查看本机弱网能力")
+        else:
+            self.capability_label.setText(
+                "未连接设备，无法检测内核能力（连上后点「弱网检测」）")
 
     def _probe_capability(self, force: bool = False):
         """后台探测弱网能力 + root 可行性；同一设备且已有结论时跳过（force=True 强制重探）。"""
         serial = self._get_serial()
         if not serial:
-            self.capability_label.setText("未连接设备，无法检测内核能力（连上后会自动检测）")
+            self.capability_label.setText("未连接设备，无法检测内核能力（连上后点「弱网检测」）")
             self._capability_reason = None
             self._root_level = None
             self._root_evidence = ""
@@ -421,7 +444,7 @@ class WeakNetworkPanel(QWidget):
         self._root_evidence = ""
         self.capability_label.setText("正在检测本机弱网能力…")
         self.detail_btn.setToolTip(DETAIL_BTN_TIP)
-        # 探测期间**只置灰、不隐藏**：隐藏会让整行重排（「详情」「重新检测」一起左右跳），
+        # 探测期间**只置灰、不隐藏**：隐藏会让整行重排（「详情」「弱网检测」一起左右跳），
         # 看起来就是在闪 —— 2026-10-17 用户反馈。置灰同时也能挡住"点开后看到空详情"
         # （此刻结论刚被清空，弹出来只有主因、没有内容）。
         self.detail_btn.setEnabled(False)
