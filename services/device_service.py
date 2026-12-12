@@ -1321,6 +1321,10 @@ class DeviceService:
         **不做回执验证**：验证的判定依据是「预期结果」关键词，而 voice 步骤
         本身没有这个概念（关键词是按用例配在语音播报页的检测步骤上的）。
         设置页的回执验证开关只对语音播报页里配了检测步骤的用例生效。
+
+        **唤醒词例外**（2026-12-12 用户要求）：文案命中唤醒词、且设置里开了
+        「唤醒确认」、且设备在线时，改走 _perform_voice_wake —— 播完抓车机日志
+        确认是否真的被唤醒，没确认就重播。回执验证与唤醒确认是两条独立通道。
         """
         text = (params.get('voiceText') or '').strip()
         if not text:
@@ -1330,6 +1334,20 @@ class DeviceService:
         from utils import voice_log
 
         short = text[:20] + ("…" if len(text) > 20 else "")
+
+        # ---- 唤醒词确认（方案 A：文案命中唤醒词即确认）----
+        # 配置与判定完全复用「语音播报页」那套 settings.verify.wake，不新增参数。
+        # 三个条件同时满足才走确认：设置里开启 + 文案是唤醒词 + 设备在线
+        # （要读车机 logcat，没设备确认不了）。
+        wake = self._wake_config()
+        if wake.get("enabled") and text in self._wake_words():
+            if not self.serial:
+                voice_log.emit(
+                    "warning",
+                    "⚠ 未连接设备，唤醒确认需要读取车机日志，本次只播报不确认")
+            else:
+                self._perform_voice_wake(text, params, wake)
+                return
 
         try:
             voice_log.emit("info", f"🔊 开始播报「{short}」")
@@ -1345,6 +1363,117 @@ class DeviceService:
             time.sleep(remain)
 
         voice_log.emit("success", f"✅ 播报完成「{short}」（语音步骤不做回执验证）")
+
+    # ---------------- 唤醒词确认（自动化步骤） ----------------
+    def _wake_config(self) -> dict:
+        """读取唤醒确认配置（settings.verify.wake）；读不到按「关闭」处理。
+
+        只读，不抛错：配置坏了不该让播报步骤跟着失败。
+        """
+        try:
+            from models.voice_model import get_verify_config
+            return (get_verify_config() or {}).get("wake") or {}
+        except Exception:
+            return {}
+
+    def _wake_words(self) -> list:
+        """当前配置的全部唤醒词（已去空去重），读不到返回空列表。"""
+        try:
+            from models.voice_model import get_wake_words
+            return [str(w).strip() for w in (get_wake_words() or []) if str(w).strip()]
+        except Exception:
+            return []
+
+    def _perform_voice_wake(self, text, params, wake):
+        """唤醒词播报：播报 → 等稳定窗口 → 抓车机日志确认 → 失败重播。
+
+        判定与重试口径**对齐语音播报页**的 VoicePlaybackWorker._run_wake_cycle
+        （关键词 / 日志标签 / 等待窗口都取自 settings.verify.wake），两处行为一致，
+        避免同一个唤醒词在语音页能确认、在自动化里却不能。
+
+        与语音页的唯一差别：这里是单步执行，重试用尽后**抛错**让该步骤判失败，
+        「失败后是否继续跑后续步骤」交给执行层决定；语音页管的是整个播报队列，
+        用 on_fail=continue/skip_case 自己控制。
+        """
+        from models.voice_model import get_verify_config
+        from services.voice_feedback_service import VoiceFeedbackService
+        from services.voice_service import VoiceError, get_voice_service
+        from utils import voice_log
+
+        try:
+            attempts = 1 + max(0, min(10, int(wake.get("max_retries", 2) or 0)))
+        except (TypeError, ValueError):
+            attempts = 3
+        try:
+            settle = max(0.0, int(wake.get("settle_ms", 2000) or 0) / 1000.0)
+        except (TypeError, ValueError):
+            settle = 2.0
+        success_keywords = wake.get("success_keywords") or []
+        fail_keywords = wake.get("fail_keywords") or []
+        # 唤醒日志标签留空时复用回执验证的 log_tag（与语音页一致）
+        try:
+            tag = ((wake.get("log_tag") or "").strip()
+                   or (get_verify_config() or {}).get("log_tag", ""))
+        except Exception:
+            tag = (wake.get("log_tag") or "").strip()
+        # 播后等待：settle 已经等过一个窗口，这里只补差额，避免叠加成近 6 秒
+        try:
+            delay = max(0.0, float(params.get("afterDelay", 2) or 0))
+        except (TypeError, ValueError):
+            delay = 0.0
+        tail = max(0.0, delay - settle)
+
+        words = self._wake_words() or [text]
+        svc = VoiceFeedbackService(getattr(self, "serial", None))
+        say = get_voice_service()
+
+        for attempt in range(1, attempts + 1):
+            cur = words[(attempt - 1) % len(words)]
+            cur_short = cur[:20] + ("…" if len(cur) > 20 else "")
+
+            try:
+                # 必须清基线：不清的话上一次唤醒的日志还在，本轮必然「命中」
+                svc.clear()
+            except Exception:
+                voice_log.emit(
+                    "warning", "语音验证：无法清空车机日志基线，本次只播报不确认")
+                try:
+                    say.speak(cur)
+                except VoiceError as e:
+                    raise Exception(str(e))
+                time.sleep(delay)
+                return
+
+            voice_log.emit(
+                "info", f"🎤 唤醒确认（第 {attempt}/{attempts} 次）「{cur_short}」")
+            try:
+                say.speak(cur)          # 阻塞到这句播完，避免后续步骤抢跑
+            except VoiceError as e:
+                voice_log.emit("error", f"❌ 播报失败「{cur_short}」：{e}")
+                raise Exception(str(e))
+
+            time.sleep(settle)          # 车机从识别到进入聆听态有延迟
+
+            try:
+                lines = svc.capture(tag)
+            except Exception:
+                voice_log.emit(
+                    "warning", "语音验证：读取车机日志失败，本次唤醒按通过处理")
+                time.sleep(tail)
+                return
+
+            ok, msg, _ = svc.judge_result(lines, success_keywords, fail_keywords)
+            if ok:
+                voice_log.emit("success", f"✅ 唤醒成功「{cur_short}」")
+                time.sleep(tail)
+                return
+            if attempt < attempts:
+                voice_log.emit(
+                    "warning",
+                    f"⚠ 未确认唤醒（{msg}），准备重播（第 {attempt + 1}/{attempts} 次）")
+
+        voice_log.emit("error", f"❌ 唤醒失败「{text[:20]}」：已尝试 {attempts} 次")
+        raise AssertionError(f"唤醒未确认：已尝试 {attempts} 次")
 
     def _perform_voice_receipt(self, params):
         """语音回执：抓车机 logcat，判定上一句播报有没有被正确识别。
