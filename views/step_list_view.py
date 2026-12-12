@@ -904,8 +904,9 @@ class StepCardWidget(QWidget):
             "#ParamsContainer { background: transparent; }"
         )
         self.params_layout = FlowLayout(params_container, margin=0, spacing=2)
-        # 关键：给最小高度兜底，避免 FlowLayout 被压扁导致 chip 底部被裁
-        params_container.setMinimumHeight(24)
+        # 关键：最小高度兜底防压扁，但不能比 chip 本身高 —— 多出来的几像素会变成
+        # 参数行底部的空白，导致「下边比上边大」（2026-12-12 用户反馈）
+        params_container.setMinimumHeight(20)
         layout.addWidget(params_container)
 
         # 编辑 / 复制 / 删除放在第一行末尾（与序号、动作类型同一行）：

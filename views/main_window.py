@@ -690,6 +690,16 @@ class MainWindow(QMainWindow):
             "QPushButton:hover{color:%s;}"
             "QPushButton:disabled{color:#999999;}" % (color, hover))
 
+    def _fix_record_btn_width(self):
+        """按两种文案里较宽的「录制生成」定死按钮宽度，避免录制状态切换时挤动搜索框。"""
+        cur = self.record_btn.text()
+        self.record_btn.setText("录制生成")
+        w1 = self.record_btn.sizeHint().width()
+        self.record_btn.setText("录制中")
+        w2 = self.record_btn.sizeHint().width()
+        self.record_btn.setText(cur)
+        self.record_btn.setFixedWidth(max(w1, w2))
+
     def setup_ui(self):
         # 主窗口本身透明（为了壁纸透出）
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -3661,6 +3671,8 @@ class MainWindow(QMainWindow):
             QPushButton:disabled { color: #999999; }
         """)
         title_layout.addWidget(self.record_btn)
+        # 固定宽度：「录制生成 / 录制中」字数不同，按钮一缩搜索框就被拉伸右移
+        self._fix_record_btn_width()
 
         step_layout.addLayout(title_layout)
         step_layout.addWidget(step_list)
