@@ -55,6 +55,8 @@ class StepListView(QListWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("StepListView")
+        # 列表内所有步骤卡片统一到的高度（0 = 还没算）；见 _unify_card_heights
+        self._unified_card_height = 0
         self.element_controller = None
         self._current_steps = []
         self._all_steps = []
@@ -508,12 +510,39 @@ class StepListView(QListWidget):
                 for i, step in enumerate(self._current_steps, 1):
                     self._append_card(step, None, i)
             self.doItemsLayout()
+            self._unify_card_heights()
         self.setCurrentItem(None)
 
         if scroll_bar:
             scroll_bar.setValue(scroll_value)
 
         QTimer.singleShot(10, self._refresh_items)
+
+    def _unify_card_heights(self):
+        """把列表里所有步骤卡片统一成最高那张的高度。
+
+        不同动作的参数行数不一样（物理按键没有定位、多步滑动有长路径），
+        自然高度就会参差，整列看着不齐（2026-12-12 用户反馈）。
+        循环块头不参与：它带次数/折叠按钮，是另一种结构，保持自身高度。
+        """
+        heights = []
+        for i in range(self.count()):
+            w = self.itemWidget(self.item(i))
+            if isinstance(w, StepCardWidget):
+                heights.append(w.sizeHint().height())
+        if not heights:
+            self._unified_card_height = 0
+            return
+        h = max(heights)
+        self._unified_card_height = h
+        for i in range(self.count()):
+            item = self.item(i)
+            if isinstance(self.itemWidget(item), StepCardWidget):
+                sh = item.sizeHint()
+                if sh.height() != h:
+                    sh.setHeight(h)
+                    item.setSizeHint(sh)
+        self.doItemsLayout()
 
     def _append_card(self, step, indent_from: int, display_no: int = None):
         """加一张步骤卡片。
@@ -898,6 +927,10 @@ class StepCardWidget(QWidget):
         self.delete_btn.setStyleSheet("border: none; background: transparent;")
         self.delete_btn.clicked.connect(lambda: self.delete_signal.emit(self.step.id))
         row1.addWidget(self.delete_btn)
+
+        # 底部弹簧：卡片被列表拉到统一高度时，内容靠上、多余空间留在底部，
+        # 而不是把「说明行」和参数行平均摊开（2026-12-12 卡片等高改造）
+        layout.addStretch(1)
 
         self.update_display()
 
@@ -1286,6 +1319,10 @@ class StepCardWidget(QWidget):
                     max_width = max(parent_list.viewport().width() - 4, self.minimumWidth())
                     if new_hint.width() > max_width:
                         new_hint.setWidth(max_width)
+                    # 高度跟列表统一值走，别在窗口缩放时被打回自然高度
+                    unified = getattr(parent_list, "_unified_card_height", 0)
+                    if unified > new_hint.height():
+                        new_hint.setHeight(unified)
                     if item.sizeHint() != new_hint:
                         item.setSizeHint(new_hint)
                         parent_list.doItemsLayout()
