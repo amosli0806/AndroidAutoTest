@@ -189,6 +189,8 @@ class SearchResultsDialog(QDialog):
             exec_hover = "#2ecc71"
             copy_bg = "#3498db"
             copy_hover = "#5dade2"
+            # 滚动条与项目树 / 动作卡片区保持同一套色（2026-12-12）
+            scroll_bg, scroll_handle, scroll_hover = "#3a3a3a", "#666666", "#888888"
         else:
             bg = "#ffffff"
             text = "#333333"
@@ -204,6 +206,7 @@ class SearchResultsDialog(QDialog):
             exec_hover = "#2ecc71"
             copy_bg = "#3498db"
             copy_hover = "#5dade2"
+            scroll_bg, scroll_handle, scroll_hover = "#e0e0e0", "#c0c0c0", "#a8a8a8"
 
         self.setStyleSheet(f"""
             QDialog {{
@@ -234,17 +237,17 @@ class SearchResultsDialog(QDialog):
             /* 细滚动条：与项目树 / 动作卡片区统一 6px（2026-12-12 用户要求） */
             QDialog QListWidget#resultsList QScrollBar:vertical {{
                 width: 6px;
-                background: {border};
+                background: {scroll_bg};
                 border-radius: 3px;
                 margin: 0px;
             }}
             QDialog QListWidget#resultsList QScrollBar::handle:vertical {{
-                background: {sub_text};
+                background: {scroll_handle};
                 border-radius: 3px;
                 min-height: 24px;
             }}
             QDialog QListWidget#resultsList QScrollBar::handle:vertical:hover {{
-                background: {title_color};
+                background: {scroll_hover};
             }}
             QDialog QListWidget#resultsList QScrollBar::add-line:vertical,
             QDialog QListWidget#resultsList QScrollBar::sub-line:vertical {{
