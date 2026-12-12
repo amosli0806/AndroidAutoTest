@@ -518,6 +518,10 @@ class MainWindow(QMainWindow):
             tip_label_color = "#eeeeee"
             tip_desc_color = "#888888"
             icon_color = "#bbbbbb"
+            primary = "#64b5f6"
+            mcp_bg = "#212b36"
+            mcp_border = "#2f4256"
+            mcp_desc = "#9fb8cf"
         else:
             bg = "transparent" if has_wallpaper else "#ffffff"
             border = "#b0b0b0" if has_wallpaper else "#d0d0d0"
@@ -527,6 +531,10 @@ class MainWindow(QMainWindow):
             tip_label_color = "#333333"
             tip_desc_color = "#888888"
             icon_color = "#666666"
+            primary = "#1976d2"
+            mcp_bg = "#eef5fd"
+            mcp_border = "#c8e0fa"
+            mcp_desc = "#4a6b8a"
 
         # ---------- 应用 QSS ----------
         welcome_widget.setStyleSheet(f"""
@@ -572,6 +580,23 @@ class MainWindow(QMainWindow):
                 background: transparent;
             }}
             QWidget#WelcomeTipsContainer {{
+                background: transparent;
+            }}
+            QFrame#WelcomeMcpBar {{
+                background-color: {mcp_bg};
+                border: 1px solid {mcp_border};
+                border-left: 3px solid {primary};
+                border-radius: 6px;
+            }}
+            QLabel#WelcomeMcpBadge {{
+                color: {primary};
+                font-size: 12px;
+                font-weight: 700;
+                background: transparent;
+            }}
+            QLabel#WelcomeMcpDesc {{
+                color: {mcp_desc};
+                font-size: 12px;
                 background: transparent;
             }}
         """)
@@ -881,8 +906,8 @@ class MainWindow(QMainWindow):
         welcome_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         # 高度预算很紧：1366×768@150%（逻辑 512 高）展开虫师日志后，欢迎页
         # 只剩 306px 可用。所以上下边距、行距都按「装得下」定，不是随便收的
-        welcome_layout.setContentsMargins(40, 12, 40, 12)
-        welcome_layout.setSpacing(6)
+        welcome_layout.setContentsMargins(40, 10, 40, 10)
+        welcome_layout.setSpacing(5)
 
         # 主标题
         welcome_title = QLabel("🐞 欢迎使用虫师")
@@ -898,6 +923,37 @@ class MainWindow(QMainWindow):
 
         welcome_layout.addSpacing(8)
 
+        # ---------- MCP 亮点条 ----------
+        # 整页唯一的彩色块：用主色竖条 + 等宽字标，把「支持 MCP」做成视觉焦点，
+        # 而不是埋进「特色能力」里一笔带过（2026-12-12 用户要求）。
+        mcp_bar = QFrame()
+        mcp_bar.setObjectName("WelcomeMcpBar")
+        mcp_row = QHBoxLayout(mcp_bar)
+        mcp_row.setContentsMargins(12, 4, 12, 4)
+        mcp_row.setSpacing(10)
+        mcp_badge = QLabel("MCP")
+        mcp_badge.setObjectName("WelcomeMcpBadge")
+        mcp_badge.setFixedWidth(40)
+        mcp_badge.setAlignment(Qt.AlignmentFlag.AlignLeft
+                               | Qt.AlignmentFlag.AlignVCenter)
+        mcp_row.addWidget(mcp_badge)
+        mcp_desc = QLabel("支持 MCP · 让 AI 直接分析界面、编排用例、执行测试")
+        mcp_desc.setObjectName("WelcomeMcpDesc")
+        mcp_desc.setAlignment(Qt.AlignmentFlag.AlignLeft
+                              | Qt.AlignmentFlag.AlignVCenter)
+        mcp_row.addWidget(mcp_desc, 1)
+        # 与「快速开始」列表的内容左边缘对齐（列表容器 560 宽、左缩进 56），
+        # 否则亮条会比列表宽出一截，看着像没对齐（2026-12-12）
+        mcp_wrap = QWidget()
+        mcp_wrap.setFixedWidth(560)
+        mcp_wrap_lay = QHBoxLayout(mcp_wrap)
+        mcp_wrap_lay.setContentsMargins(56, 0, 0, 0)
+        mcp_wrap_lay.setSpacing(0)
+        mcp_wrap_lay.addWidget(mcp_bar)
+        welcome_layout.addWidget(mcp_wrap, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        welcome_layout.addSpacing(10)
+
         # 快速开始提示
         welcome_tips_title = QLabel("快速开始")
         welcome_tips_title.setObjectName("WelcomeTipsTitle")
@@ -912,7 +968,7 @@ class MainWindow(QMainWindow):
         tips_container.setFixedWidth(560)
         tips_layout = QVBoxLayout(tips_container)
         tips_layout.setContentsMargins(56, 0, 0, 0)
-        tips_layout.setSpacing(2)
+        tips_layout.setSpacing(1)
 
         self._welcome_tip_rows = []
         # 五条讲清「从零跑通一个用例」，再两条收口全部专项入口。
