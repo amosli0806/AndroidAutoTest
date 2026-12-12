@@ -231,6 +231,29 @@ class SearchResultsDialog(QDialog):
             QDialog QListWidget#resultsList::item:selected {{
                 background: {item_hover};
             }}
+            /* 细滚动条：与项目树 / 动作卡片区统一 6px（2026-12-12 用户要求） */
+            QDialog QListWidget#resultsList QScrollBar:vertical {{
+                width: 6px;
+                background: {border};
+                border-radius: 3px;
+                margin: 0px;
+            }}
+            QDialog QListWidget#resultsList QScrollBar::handle:vertical {{
+                background: {sub_text};
+                border-radius: 3px;
+                min-height: 24px;
+            }}
+            QDialog QListWidget#resultsList QScrollBar::handle:vertical:hover {{
+                background: {title_color};
+            }}
+            QDialog QListWidget#resultsList QScrollBar::add-line:vertical,
+            QDialog QListWidget#resultsList QScrollBar::sub-line:vertical {{
+                height: 0px;
+            }}
+            QDialog QListWidget#resultsList QScrollBar::add-page:vertical,
+            QDialog QListWidget#resultsList QScrollBar::sub-page:vertical {{
+                background: transparent;
+            }}
             QWidget#resultItem {{
                 background: {item_bg};
                 border-radius: 6px;
