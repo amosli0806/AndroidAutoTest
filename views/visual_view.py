@@ -486,7 +486,6 @@ class _LocatorRow(QFrame):
         else:
             shown = note or "无"
         self.value_label.setText(shown)
-        self.value_label.setToolTip(self.value if ok else "")
         if ok and note:
             tail = note
         elif self.clickable and note:
@@ -1017,7 +1016,7 @@ class VisualView(QWidget):
         except Exception:
             return
         self._set_active_row(type_name)
-        show_toast(parent=self, message=f"已复制{type_name}")
+        show_toast(parent=self, message="复制成功")
 
     def _on_image_copy(self):
         """图像行右侧「复制」：复制模板路径，反馈走 toast，不改按钮文案。"""
@@ -1028,7 +1027,7 @@ class VisualView(QWidget):
         except Exception:
             return
         self._set_active_row("图像")
-        show_toast(parent=self, message="已复制图像路径")
+        show_toast(parent=self, message="复制成功")
 
     def _set_active_row(self, type_name):
         if self._active_type == type_name:
