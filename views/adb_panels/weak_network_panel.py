@@ -753,7 +753,7 @@ class WeakNetworkPanel(QWidget):
 
         dlg = QDialog(self)
         dlg.setWindowTitle("场景说明")
-        dlg.resize(520, 430)
+        dlg.resize(520, 320)
         lay = QVBoxLayout(dlg)
         text = QTextEdit()
         text.setReadOnly(True)
@@ -786,6 +786,11 @@ class WeakNetworkPanel(QWidget):
         <p>💡 数值为典型参考，实际效果因设备和网络环境而异。</p>
         """)
         lay.addWidget(text)
+        # 高度跟着内容走：写死 430 时内容只有 280 左右，底下留一大片空白
+        # （2026-12-12 用户反馈）。先给文档一个固定宽度，行数算准后再读高度。
+        text.document().setTextWidth(500)
+        content_h = int(text.document().size().height())
+        dlg.resize(520, max(240, min(640, content_h + 40)))
         dlg.exec()
 
     # ------------------------------------------------------------------
