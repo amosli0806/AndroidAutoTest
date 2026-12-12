@@ -3614,6 +3614,8 @@ class MainWindow(QMainWindow):
         """)
         step_layout = QVBoxLayout(step_group)
         step_layout.setContentsMargins(0, 0, 0, 0)
+        # 标题行与列表之间留点气（原来默认 6，卡片几乎贴着「步骤列表」，2026-12-12）
+        step_layout.setSpacing(12)
 
         title_layout = QHBoxLayout()
         title_label = QLabel("步骤列表")
