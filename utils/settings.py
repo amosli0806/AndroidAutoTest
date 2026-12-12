@@ -38,7 +38,6 @@ DEFAULT_SHORTCUTS = {
 
     # ---------- 自动化编辑页 ----------
     "toggle_record": "Ctrl+Shift+R",
-    "generate_steps": "Ctrl+Shift+G",
     "focus_step_search": "Ctrl+F",
     "import_cases": "Ctrl+Shift+I",
     "export_cases": "Ctrl+Shift+E",

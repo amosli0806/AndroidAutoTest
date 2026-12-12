@@ -103,7 +103,6 @@ class MainWindow(QMainWindow):
         self.project_controller = None
         self.step_controller = None
         self.record_btn = None
-        self.step_generate_btn = None
         self.step_search_input = None
         self.step_list = None
         self.logs_view = None
@@ -657,17 +656,17 @@ class MainWindow(QMainWindow):
             return
         if self.step_controller and self.step_controller.current_case_id:
             self.record_btn.setEnabled(True)
-            if self.step_generate_btn:
-                self.step_generate_btn.setEnabled(True)
             if getattr(self.step_controller, '_recording', False):
-                self.record_btn.setIcon(qta.icon('fa6s.circle', color='#ff0000'))
+                self.record_btn.setText("录制中")
+                self._style_record_btn("#e53935", "#c62828")
                 try:
                     from utils.fx import pulse_widget
                     pulse_widget(self.record_btn, True)
                 except Exception:
                     pass
             else:
-                self.record_btn.setIcon(qta.icon('fa6s.circle', color='#00cc00'))
+                self.record_btn.setText("录制生成")
+                self._style_record_btn("#2e7d32", "#1b5e20")
                 try:
                     from utils.fx import pulse_widget
                     pulse_widget(self.record_btn, False)
@@ -675,14 +674,21 @@ class MainWindow(QMainWindow):
                     pass
         else:
             self.record_btn.setEnabled(False)
-            if self.step_generate_btn:
-                self.step_generate_btn.setEnabled(False)
-            self.record_btn.setIcon(qta.icon('fa6s.circle', color='#888888'))
+            self.record_btn.setText("录制生成")
+            self._style_record_btn("#999999", "#999999")
             try:
                 from utils.fx import pulse_widget
                 pulse_widget(self.record_btn, False)
             except Exception:
                 pass
+
+    def _style_record_btn(self, color: str, hover: str):
+        """录制动作用文字按钮，颜色随状态走（空闲绿 / 录制中红 / 不可用灰）。"""
+        self.record_btn.setStyleSheet(
+            "QPushButton{background:transparent;border:none;padding:0 8px;"
+            "font-size:12px;font-weight:600;color:%s;}"
+            "QPushButton:hover{color:%s;}"
+            "QPushButton:disabled{color:#999999;}" % (color, hover))
 
     def setup_ui(self):
         # 主窗口本身透明（为了壁纸透出）
@@ -1347,9 +1353,6 @@ class MainWindow(QMainWindow):
         # ============ 自动化编辑（index 1）============
         register("toggle_record",
                  lambda: self.step_controller.toggle_recording() if self.step_controller else None,
-                 page_index=1)
-        register("generate_steps",
-                 lambda: self._on_step_generate(),
                  page_index=1)
         register("focus_step_search",
                  lambda: self.step_search_input.setFocus() if self.step_search_input else None,
@@ -3625,7 +3628,7 @@ class MainWindow(QMainWindow):
         title_layout.addStretch()
 
         self.step_search_input = QLineEdit()
-        self.step_search_input.setPlaceholderText("搜索具体步骤或文案描述一键生成步骤...")
+        self.step_search_input.setPlaceholderText("搜索步骤（类型、文案、参数）...")
         self.step_search_input.setFixedHeight(24)
         self.step_search_input.setStyleSheet("""
             QLineEdit {
@@ -3639,34 +3642,23 @@ class MainWindow(QMainWindow):
         self.step_search_input.textChanged.connect(self._on_step_search)
         title_layout.addWidget(self.step_search_input)
 
-        self.step_generate_btn = QPushButton("生成")
-        self.step_generate_btn.setFixedHeight(24)
-        self.step_generate_btn.setEnabled(False)
-        self.step_generate_btn.setStyleSheet("""
-            QPushButton {
-                background: #1976d2;
-                color: white;
-                border: none;
-                border-radius: 4px;
-                padding: 0 12px;
-                font-weight: 500;
-            }
-            QPushButton:hover { background: #1565c0; }
-            QPushButton:disabled { background: #b0b0b0; color: #e0e0e0; }
-        """)
-        self.step_generate_btn.clicked.connect(self._on_step_generate)
-        title_layout.addWidget(self.step_generate_btn)
-
-        self.record_btn = QPushButton()
-        self.record_btn.setFixedSize(24, 24)
+        # 「录制」改成文字按钮：原来是个绿点图标，不看悬停提示根本不知道能点
+        # （2026-12-12 用户要求）；录制中变红字「录制中」。
+        self.record_btn = QPushButton("录制生成")
+        self.record_btn.setFixedHeight(24)
         self.record_btn.setEnabled(False)
-        self.record_btn.setIcon(qta.icon('fa6s.circle', color='#888888'))
+        self.record_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.record_btn.setStyleSheet("""
             QPushButton {
                 background: transparent;
                 border: none;
-                padding: 0px;
+                padding: 0 8px;
+                font-size: 12px;
+                font-weight: 600;
+                color: #2e7d32;
             }
+            QPushButton:hover { color: #1b5e20; }
+            QPushButton:disabled { color: #999999; }
         """)
         title_layout.addWidget(self.record_btn)
 
@@ -4507,16 +4499,6 @@ class MainWindow(QMainWindow):
                     self.step_list.set_steps(self.step_list._all_steps)
             else:
                 self.step_list.filter_steps(text)
-
-    def _on_step_generate(self):
-        if not self.step_controller or not self.step_controller.current_case_id:
-            return
-        text = self.step_search_input.text().strip()
-        if not text:
-            show_toast(message="请输入操作描述")
-            return
-        self.step_controller.generate_steps_from_text(text)
-        self.step_search_input.clear()
 
     def set_perf_view(self, perf_view):
         """挂载性能检测视图到 index 8"""

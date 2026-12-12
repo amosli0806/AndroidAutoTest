@@ -28,7 +28,6 @@ _SHORTCUT_LABELS = {
     "toggle_log_panel": "显示/隐藏日志面板",
     "restore_ime": "恢复设备输入法",
     "toggle_record": "开始/停止录制",
-    "generate_steps": "生成步骤",
     "focus_step_search": "聚焦步骤搜索",
     "import_cases": "导入自动化用例",
     "export_cases": "导出自动化用例",
@@ -2953,7 +2952,7 @@ class SettingsDialog(QDialog):
         groups = [
             ("—— 全局 ——", ["help_center", "knowledge_base", "open_settings",
                           "refresh_devices", "toggle_log_panel", "restore_ime"]),
-            ("—— 自动化编辑 ——", ["toggle_record", "generate_steps",
+            ("—— 自动化编辑 ——", ["toggle_record",
                                  "focus_step_search", "import_cases", "export_cases"]),
             ("—— 自动化执行 ——", ["execute_cases", "toggle_select_all",
                                  "save_suite", "delete_suite", "generate_report"]),
