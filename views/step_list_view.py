@@ -855,6 +855,9 @@ class StepCardWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.setSpacing(6)
         layout.setContentsMargins(10, 7, 10, 7)
+        # 顶部弹簧：与底部那个配对，卡片被统一拉高时内容垂直居中，
+        # 上下留白一样多（否则全挤上边、下边空一块，2026-12-12 用户反馈）
+        layout.addStretch(1)
 
         row1 = QHBoxLayout()
         row1.setAlignment(Qt.AlignmentFlag.AlignVCenter)
