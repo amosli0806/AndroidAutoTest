@@ -38,14 +38,27 @@ class PerfThresholdDialog(QDialog):
         self.setObjectName("PerfThresholdDialog")
         self.setWindowTitle("阈值设置")
         self.setModal(True)
-        # 高度 +40：自动转储开关从表单底部挪到顶部，并补一行说明
-        self.setFixedSize(460, 446 if reference else 414)
+        # 宽度固定（一行表单正好排开），高度由 _fit_to_content() 按内容算
+        self.resize(460, 420)
         self.threshold = threshold
         self._reference = reference or {}
 
         self.setup_ui()
         self.load_data()
         self.apply_theme()
+        self._fit_to_content()
+
+    def _fit_to_content(self):
+        """高度跟着内容走。
+
+        原来写死 446/414 两套：有「最近一次会话」参考值时多两行，
+        两种情形只能押一个，另一种就会在下半部多出十几像素空白。
+        """
+        lay = self.layout()
+        if lay is not None:
+            lay.activate()
+        self.setFixedWidth(460)
+        self.setFixedHeight(max(360, self.sizeHint().height()))
 
     def setup_ui(self):
         root = QVBoxLayout(self)
@@ -57,7 +70,7 @@ class PerfThresholdDialog(QDialog):
         root.addWidget(title)
 
         subtitle = QLabel("采集过程中，超过阈值会触发告警（曲线变红 + 日志提示）")
-        subtitle.setStyleSheet("font-size: 12px; color: #999;")
+        subtitle.setObjectName("PerfThresholdSubtitle")
         subtitle.setWordWrap(True)
         root.addWidget(subtitle)
 
@@ -72,8 +85,8 @@ class PerfThresholdDialog(QDialog):
             ref_bits.append(f"帧率 最低 {ref['fps'].get('min', 0):.0f}")
         if ref_bits:
             hint = QLabel("最近一次会话：" + "  ·  ".join(ref_bits) + "（可直接作为上限参考）")
+            hint.setObjectName("PerfThresholdRef")
             hint.setWordWrap(True)
-            hint.setStyleSheet("font-size: 12px; color: #1976d2;")
             root.addWidget(hint)
 
         # 两个开关放在一起：自动转储是阈值告警的子能力，原来放在表单底部，
@@ -91,18 +104,21 @@ class PerfThresholdDialog(QDialog):
 
         self.auto_hprof_hint = QLabel(
             "默认开启；内存首次越过阈值会立即抓一次堆，约 10~30 秒、产物几十 MB")
+        self.auto_hprof_hint.setObjectName("PerfThresholdHint")
         self.auto_hprof_hint.setWordWrap(True)
         self.auto_hprof_hint.setIndent(24)
-        self.auto_hprof_hint.setStyleSheet("font-size: 12px; color: #999;")
         root.addWidget(self.auto_hprof_hint)
 
         # 阈值告警关闭时，自动转储不会触发；跟着置灰，避免用户误以为它还在工作
         self.enable_check.toggled.connect(self.auto_hprof_check.setEnabled)
         self.enable_check.toggled.connect(self.auto_hprof_hint.setEnabled)
 
+        # 分隔线：用 QSS 上色（QFrame 的 HLine/Sunken 默认描边不跟主题，
+        # 深色主题下会是一条亮白线，2026-12-13 用户反馈）
         line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("background-color: #e0e0e0; max-height: 1px;")
+        line.setObjectName("PerfThresholdSep")
+        line.setFrameShape(QFrame.Shape.NoFrame)
+        line.setFixedHeight(1)
         root.addWidget(line)
 
         # 表单
@@ -131,9 +147,8 @@ class PerfThresholdDialog(QDialog):
 
         root.addStretch()
 
-        # 按钮
+        # 按钮：恢复默认靠左（低频），取消/确定靠右（动作）
         btn_row = QHBoxLayout()
-        btn_row.addStretch()
 
         reset_btn = QPushButton("恢复默认")
         reset_btn.setObjectName("resetBtn")
@@ -151,6 +166,7 @@ class PerfThresholdDialog(QDialog):
         ok_btn.clicked.connect(self._on_ok)
 
         btn_row.addWidget(reset_btn)
+        btn_row.addStretch()
         btn_row.addWidget(cancel_btn)
         btn_row.addWidget(ok_btn)
         root.addLayout(btn_row)
@@ -221,6 +237,19 @@ class PerfThresholdDialog(QDialog):
                 color: {text};
                 background: transparent;
             }}
+            #PerfThresholdDialog QLabel#PerfThresholdSubtitle,
+            #PerfThresholdDialog QLabel#PerfThresholdHint {{
+                color: {'#9aa0a6' if theme_mode == ThemeMode.DARK else '#8a9099'};
+                font-size: 12px;
+            }}
+            #PerfThresholdDialog QLabel#PerfThresholdRef {{
+                color: {'#64b5f6' if theme_mode == ThemeMode.DARK else '#1976d2'};
+                font-size: 12px;
+            }}
+            #PerfThresholdDialog QFrame#PerfThresholdSep {{
+                background-color: {'#45494F' if theme_mode == ThemeMode.DARK else '#DDE1E6'};
+                border: none;
+            }}
             #PerfThresholdDialog QCheckBox {{
                 background: transparent;
             }}
@@ -236,7 +265,8 @@ class PerfThresholdDialog(QDialog):
                 color: {input_text};
                 border: 1px solid {input_border};
                 border-radius: 4px;
-                padding: 4px 8px;
+                /* 右侧留给上下箭头：否则 400.0 % 会顶到箭头上 */
+                padding: 4px 20px 4px 8px;
                 min-height: 22px;
             }}
             #PerfThresholdDialog QPushButton#okBtn {{
