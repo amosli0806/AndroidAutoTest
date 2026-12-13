@@ -45,7 +45,7 @@ class EmptyOverlay(QLabel):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setStyleSheet(empty_hint_style(is_dark))
         target.installEventFilter(self)
-        self._fit()
+        self.fit()
         self.hide()
 
     def set_theme(self, is_dark: bool):
@@ -53,8 +53,10 @@ class EmptyOverlay(QLabel):
 
     def eventFilter(self, obj, event):
         if obj is self._target and event.type() in (QEvent.Type.Resize, QEvent.Type.Show):
-            self._fit()
+            self.fit()
         return False
 
-    def _fit(self):
+    def fit(self):
+        """铺满目标控件。内容刷新后尺寸可能还没定稿，调用方也可以手动再调一次。"""
         self.setGeometry(0, 0, self._target.width(), self._target.height())
+        self.raise_()

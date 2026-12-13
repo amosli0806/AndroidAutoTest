@@ -629,8 +629,12 @@ class ExecuteView(QWidget):
         # 展开状态持久化：默认全折叠，记住用户上次展开的项目/模块（存 data/config.json）
         self._tree_state = tree_state.bind_view(self.tree_view, "execute_tree")
 
-        from utils.empty_state import make_empty_hint
-        self.placeholder = make_empty_hint("无自动化执行", self)
+        from utils.empty_state import EmptyOverlay
+        # 用覆盖层而不是普通 QLabel：refresh() 往往早于窗口最终布局，
+        # 那时 view 的 width/height 还是初始值，写死的 setGeometry 会把提示
+        # 摆到左上角（2026-12-13 用户反馈"没有居中"）。
+        # EmptyOverlay 监听宿主 resize/show，尺寸一定是最新的。
+        self.placeholder = EmptyOverlay(self, "无自动化执行")
 
         self._executing = False
 
@@ -698,8 +702,8 @@ class ExecuteView(QWidget):
         with self._tree_state.pause():
             self.model.clear()
         if not self.project_model or not self.project_model.root_nodes:
+            self.placeholder.fit()
             self.placeholder.show()
-            self.placeholder.setGeometry(0, 0, self.width(), self.height())
             self.execute_btn.setEnabled(False)
             self._update_buttons()
             return
@@ -715,7 +719,7 @@ class ExecuteView(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.placeholder.isVisible():
-            self.placeholder.setGeometry(0, 0, self.width(), self.height())
+            self.placeholder.fit()
 
     def _create_item(self, node: TreeNode):
         item = QStandardItem(node.name)
