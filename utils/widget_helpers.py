@@ -213,9 +213,16 @@ def prepare_combo_view(combo: QComboBox, min_row_height: int = _MIN_ROW_HEIGHT,
     view.setStyleSheet(_popup_qss)
     if min_row_height:
         view.setItemDelegate(_MinHeightDelegate(min_row_height, view))
+        # 弹窗最多 8 行：套件 / 进程一多，面板不会一路顶到屏幕外，超出即出滚动条
+        # （custom view 下 QComboBox.maxVisibleItems 不一定生效，这里显式限高）
+        view.setMaximumHeight(min_row_height * 8 + 16)
     if min_popup_width:
         view.setMinimumWidth(min_popup_width)
     combo.setView(view)
+    # 滚轮滚动后 Qt 不会重算 :hover 落在哪一行，浅色高亮会停在旧行上（错位色块）。
+    # 滚动时主动清掉 hover 状态，直到鼠标再次移动（2026-12-13 用户反馈）
+    view.verticalScrollBar().valueChanged.connect(
+        lambda _v, _view=view: clear_hover(_view))
     _sync_popup_width(view)
     # setView() 之后弹出容器才存在，这时才能同步它的底色
     _style_popup_container(view)
