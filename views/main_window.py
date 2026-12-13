@@ -418,47 +418,13 @@ class MainWindow(QMainWindow):
         """)
 
         if self._action_cards_menu is not None:
-            # 关键：去掉系统窗口装饰 + 允许透明背景，让 QSS 的圆角四角真正生效
-            self._action_cards_menu.setWindowFlags(
-                Qt.WindowType.Popup
-                | Qt.WindowType.FramelessWindowHint
-                | Qt.WindowType.NoDropShadowWindowHint
+            # 与「指令管理 / 项目管理 / 接口 / 语音」同一套紧凑外观（2026-12-13）
+            from utils.menu_style import apply_compact_menu
+            apply_compact_menu(
+                self._action_cards_menu,
+                is_dark,
+                {"展示动作": 'fa6s.eye'},
             )
-            self._action_cards_menu.setAttribute(
-                Qt.WidgetAttribute.WA_TranslucentBackground, True)
-            self._action_cards_menu.setStyleSheet(f"""
-                QMenu#ActionCardsMenu {{
-                    background-color: {menu_bg};
-                    border: 1px solid {menu_border};
-                    border-radius: 8px;
-                    padding: 6px;
-                }}
-                QMenu#ActionCardsMenu::item {{
-                    background: transparent;
-                    padding: 7px 28px 7px 32px;
-                    margin: 1px 2px;
-                    border-radius: 5px;
-                    color: {menu_text};
-                    font-size: 13px;
-                }}
-                QMenu#ActionCardsMenu::item:selected {{
-                    background-color: {menu_hover_bg};
-                    color: {menu_hover_text};
-                }}
-                QMenu#ActionCardsMenu::separator {{
-                    height: 1px;
-                    background: {sep_color};
-                    margin: 4px 8px;
-                }}
-                QMenu#ActionCardsMenu::icon {{
-                    left: 10px;
-                }}
-            """)
-
-            # 图标颜色跟主题走（qta 出的是位图，QSS 改不了）
-            for act in self._action_cards_menu.actions():
-                if act.text() == "展示动作":
-                    act.setIcon(qta.icon('fa6s.eye', color=icon_color))
 
     def _apply_welcome_page_theme(self, is_dark, has_wallpaper=False):
         """应用主题到欢迎页（参照 PyCharm 欢迎页风格）
