@@ -135,9 +135,8 @@ class _ProcCheckDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = option.rect
 
-        # 不画「选中」底色：这个列表里勾选才是状态，点一下留一整条蓝底反而干扰
-        if option.state & QStyle.StateFlag.State_MouseOver:
-            painter.fillRect(rect, QColor(self.c["hover"]))
+        # 不画悬停底色：列表里「勾没勾」才是唯一状态，
+        # 鼠标扫过时整行铺一层浅色只是噪音（2026-12-13 用户要求去掉）
 
         # index.data(CheckStateRole) 在 PyQt6 返回 int，直接和 Qt.CheckState 枚举比
         # 永远是 False（枚举不是 IntEnum）—— 初始勾选的行会画不出勾。统一按 int 比。
