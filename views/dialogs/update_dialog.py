@@ -62,7 +62,8 @@ class UpdateAvailableDialog(QDialog):
 
         divider = QFrame()
         divider.setObjectName("UpdateDivider")
-        divider.setFrameShape(QFrame.Shape.HLine)
+        # 不用 HLine：那层系统描边不跟主题，叠在 1px 背景色上会让线偏深
+        divider.setFrameShape(QFrame.Shape.NoFrame)
         divider.setFixedHeight(1)
         root.addWidget(divider)
 
@@ -79,6 +80,11 @@ class UpdateAvailableDialog(QDialog):
             notes.setPlainText("（该版本没有填写更新说明）")
         notes.setMinimumHeight(160)
         notes.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        # 右键在内容区或滚动条上都要禁掉：QTextEdit 只覆盖自身，
+        # viewport 与两条滚动条是独立子控件，右键会冒泡出英文菜单（2026-12-13）
+        notes.viewport().setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        for _sb in (notes.verticalScrollBar(), notes.horizontalScrollBar()):
+            _sb.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         root.addWidget(notes, 1)
 
         btn_row = QHBoxLayout()
@@ -120,11 +126,14 @@ class UpdateAvailableDialog(QDialog):
             notes_bg, notes_fg = "#333333", "#cccccc"
             ghost_bg, ghost_fg, ghost_hover = "#555", "#eeeeee", "#666666"
             sb_handle, sb_handle_hover = "#5c5c5c", "#7a7a7a"
+            divider_color = "#45494F"
         else:
             bg, border, title_color, body_color = "#ffffff", "#d0d0d0", "#1a1a1a", "#555555"
             notes_bg, notes_fg = "#fafafa", "#444444"
             ghost_bg, ghost_fg, ghost_hover = "#f0f0f0", "#333333", "#e0e0e0"
             sb_handle, sb_handle_hover = "#c8c8c8", "#b0b0b0"
+            # 标题与内容之间的细线：比边框更淡，避免横贯一条重线
+            divider_color = "#E7EAF0"
 
         self.setStyleSheet(f"""
             #UpdateDialog {{
@@ -145,8 +154,8 @@ class UpdateAvailableDialog(QDialog):
                 font-size: 12px;
             }}
             #UpdateDialog QFrame#UpdateDivider {{
-                background-color: {border};
-                max-height: 1px;
+                background-color: {divider_color};
+                border: none;
             }}
             #UpdateDialog QTextEdit#UpdateNotes {{
                 background-color: {notes_bg};
