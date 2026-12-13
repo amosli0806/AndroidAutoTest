@@ -591,8 +591,9 @@ class VisualView(QWidget):
         self.zoom_out_btn.clicked.connect(lambda: self.canvas.zoom_by(1 / 1.15))
         bar.addWidget(self.zoom_out_btn)
 
-        self.fit_btn = QPushButton("适配")
+        self.fit_btn = QPushButton("还原")
         self.fit_btn.setObjectName("VisualFitBtn")
+        self.fit_btn.setToolTip("还原画面到适应窗口的大小")
         self.fit_btn.clicked.connect(lambda: self.canvas.fit_to_window())
         bar.addWidget(self.fit_btn)
 
