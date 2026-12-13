@@ -1749,8 +1749,11 @@ class SettingsDialog(QDialog):
 
         # ---------- 区块二：性能历史数据 ----------
         line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setFrameShadow(QFrame.Shadow.Sunken)
+        # 用 QSS 上色，别用 QFrame 的 HLine/Sunken 默认描边：
+        # 那套颜色不跟主题，深色主题下会亮得刺眼（2026-12-13 用户反馈）
+        line.setObjectName("SettingsSectionLine")
+        line.setFrameShape(QFrame.Shape.NoFrame)
+        line.setFixedHeight(1)
         layout.addWidget(line)
 
         perf_title = QLabel("性能历史数据")
@@ -2415,7 +2418,8 @@ class SettingsDialog(QDialog):
             danger_fg = "#ffffff"
             danger_hover = "#e74c3c"
             danger_pressed = "#96281b"
-            bottom_border = "#393b40"
+            # 分隔线：比背景(#2b2d30)略亮一档才能看见，但又不能像系统默认描边那样发白
+            bottom_border = "#45494F"
             scroll_track = "rgba(58, 58, 58, 0.5)"
             scroll_handle = "#666666"
             scroll_handle_hover = "#888888"
@@ -2868,6 +2872,12 @@ class SettingsDialog(QDialog):
 
             /* ---------- 底部分隔线 ---------- */
             #SettingsBottomLine {{
+                background-color: {bottom_border};
+                border: none;
+            }}
+
+            /* ---------- 区块之间的细分隔线 ---------- */
+            #SettingsSectionLine {{
                 background-color: {bottom_border};
                 border: none;
             }}
