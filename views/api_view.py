@@ -450,12 +450,15 @@ class ApiView(QWidget):
 
         # qta 图标是位图，QSS 改不了颜色，按主题重建。
         # 键必须与 addAction 的文案一字不差
+        # 注意：**这里不能用 menu_icon()** —— 它会把 Selected 模式设成白色（给
+        # 「蓝底白字」的全局右键菜单用），而 ApiMenu 自己的 hover 是浅蓝底 + 蓝字，
+        # 图标悬停时被染白就糊在浅底上看不见了（2026-12-13 用户反馈）。
+        # 语音页也是这么处理的：单色 qta.icon，悬停不变色。
         icon_map = {"导入接口": 'fa6s.file-import', "导出接口": 'fa6s.file-export'}
         for act in self.menu.actions():
             name = act.text()
             if name in icon_map:
-                # 与其它右键菜单同一套语义配色（导入导出属于常规动作）
-                act.setIcon(menu_icon(icon_map[name], MENU_PRIMARY))
+                act.setIcon(qta.icon(icon_map[name], color=icon_color))
 
     # ==================================================================
     # 构建
