@@ -54,6 +54,9 @@ class ChipBar(QWidget):
         self.panel = QWidget()
         self.panel.setObjectName("PerfPopupPanel")
         self.panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # 同指标面板：点面板内空白不要把事件传给 QMenu，否则弹层会被当成
+        # 「点了菜单空白」直接关掉（2026-12-13）
+        self.panel.setAttribute(Qt.WidgetAttribute.WA_NoMousePropagation, True)
         self._panel_layout = QVBoxLayout(self.panel)
         self._panel_layout.setContentsMargins(12, 10, 12, 10)
         self._panel_layout.setSpacing(8)

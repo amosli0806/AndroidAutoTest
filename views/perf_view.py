@@ -1782,6 +1782,9 @@ class PerfView(QWidget):
         panel = QWidget()
         panel.setObjectName("PerfPopupPanel")
         panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # 点面板内的空白处不要把点击继续传给 QMenu —— 否则菜单会当成
+        # 「点了菜单空白」直接关掉，勾选到一半就被收起来了（2026-12-13 用户反馈）
+        panel.setAttribute(Qt.WidgetAttribute.WA_NoMousePropagation, True)
         self._metric_panel = panel
         # 固定面板宽度：两列复选 + 底栏摘要需要横向余量，否则会被压成一条窄条
         panel.setMinimumWidth(360)
