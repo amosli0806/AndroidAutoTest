@@ -84,6 +84,8 @@ class HistoryModel(QObject):
         super().__init__(parent)
         self._dir = history_dir()
         self._last_sig = ""
+        # 快照目录一旦写完就不再变化，按目录名缓存，避免每次 refresh 重读 meta
+        self._snap_cache: Dict[str, Dict] = {}
         self._poll = QTimer(self)
         self._poll.setInterval(self.POLL_MS)
         self._poll.timeout.connect(self._on_poll)
@@ -175,12 +177,27 @@ class HistoryModel(QObject):
 
     # ---------- 读 ----------
     def list_snapshots(self) -> List[Dict]:
-        """全部快照，按时间**倒序**（最新的在前）。"""
+        """全部快照，按时间**倒序**（最新的在前）。
+
+        结果按目录名缓存：快照写完就不会再变，只有新增/删除才需要读盘。
+        不加缓存时 456 份要 ~450ms（456 次 open + json 解析），而历史面板
+        每次打开都会 refresh —— 用户看到的就是"点开要顿一下"（2026-12-13）。
+        """
         out: List[Dict] = []
         try:
             if not os.path.isdir(self._dir):
                 return out
-            for name in os.listdir(self._dir):
+            names = os.listdir(self._dir)
+            # 已被删除的快照从缓存里清掉（_cleanup 会删旧快照）
+            alive = set(names)
+            for stale in [k for k in self._snap_cache if k not in alive]:
+                del self._snap_cache[stale]
+
+            for name in names:
+                cached = self._snap_cache.get(name)
+                if cached is not None:
+                    out.append(cached)
+                    continue
                 snap_dir = os.path.join(self._dir, name)
                 if not os.path.isdir(snap_dir):
                     continue
@@ -195,7 +212,7 @@ class HistoryModel(QObject):
                             size += os.path.getsize(os.path.join(snap_dir, fn))
                         except OSError:
                             pass
-                out.append({
+                record = {
                     "id": name,
                     "path": snap_dir,
                     "created_at": meta.get("created_at") or self._fmt_from_id(name),
@@ -204,7 +221,9 @@ class HistoryModel(QObject):
                     "files": files,
                     "size": size,
                     "mtime": self._mtime(snap_dir),
-                })
+                }
+                self._snap_cache[name] = record
+                out.append(record)
         except Exception:
             pass
         out.sort(key=lambda s: s["id"], reverse=True)
@@ -216,8 +235,11 @@ class HistoryModel(QObject):
                 return s
         return None
 
-    def total_bytes(self) -> int:
-        return sum(s["size"] for s in self.list_snapshots())
+    def total_bytes(self, snaps: List[Dict] = None) -> int:
+        """占用体积。refresh 里已经有 list 结果时传进来，别再扫一遍目录。"""
+        if snaps is None:
+            snaps = self.list_snapshots()
+        return sum(s["size"] for s in snaps)
 
     # ---------- 改 / 删 ----------
     def restore(self, snap_id: str) -> bool:

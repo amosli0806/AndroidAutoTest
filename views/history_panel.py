@@ -175,7 +175,7 @@ class HistoryPanel(QWidget):
         self._list.blockSignals(False)
 
         total = len(snaps)
-        size_kb = self._model.total_bytes() / 1024
+        size_kb = self._model.total_bytes(snaps) / 1024
         size_text = f"{size_kb:.0f} KB" if size_kb < 1024 else f"{size_kb / 1024:.1f} MB"
         self._summary.setText(f"{total} 份快照 · 占用 {size_text}"
                               if total else "还没有历史记录")
