@@ -2412,64 +2412,15 @@ class VoiceView(QWidget):
         )
         self.voice_menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
-        if is_dark:
-            menu_bg = "#2b2d30"
-            menu_border = "#4a4a4a"
-            menu_text = "#dddddd"
-            menu_hover_bg = "#1e3a5f"
-            menu_hover_text = "#ffffff"
-            sep_color = "#4a4a4a"
-            icon_color = "#bbbbbb"
-        else:
-            menu_bg = "#ffffff"
-            menu_border = "#d0d0d0"
-            menu_text = "#333333"
-            menu_hover_bg = "#e8f0fe"
-            menu_hover_text = "#1976d2"
-            sep_color = "#e0e0e0"
-            icon_color = "#555555"
-
-        self.voice_menu.setStyleSheet(f"""
-            QMenu#VoiceMenu {{
-                background-color: {menu_bg};
-                border: 1px solid {menu_border};
-                border-radius: 8px;
-                padding: 6px;
-            }}
-            QMenu#VoiceMenu::item {{
-                background: transparent;
-                padding: 7px 28px 7px 32px;
-                margin: 1px 2px;
-                border-radius: 5px;
-                color: {menu_text};
-                font-size: 13px;
-            }}
-            QMenu#VoiceMenu::item:selected {{
-                background-color: {menu_hover_bg};
-                color: {menu_hover_text};
-            }}
-            QMenu#VoiceMenu::separator {{
-                height: 1px;
-                background: {sep_color};
-                margin: 4px 8px;
-            }}
-            QMenu#VoiceMenu::icon {{
-                left: 10px;
-            }}
-        """)
-
-        # 图标是 qta 生成的位图，QSS 改不了颜色，只能按主题重建。
+        # 紧凑外观 + 图标悬停变色，与「指令管理」「接口管理」同一套（2026-12-13）。
         # 键必须与 _build_left_pane 里 addAction 的文案一字不差
-        #（「语音文案」是导入导出改 Excel 前的旧名，改完没同步这里，
-        #  导致夜间模式重建图标一直没生效，深底上仍是深灰图标）
-        icon_map = {
-            "导入语音用例": 'fa6s.file-import',
-            "导出语音用例": 'fa6s.file-export',
-        }
-        for act in self.voice_menu.actions():
-            name = act.text()
-            if name in icon_map:
-                act.setIcon(qta.icon(icon_map[name], color=icon_color))
+        from utils.menu_style import apply_compact_menu
+        apply_compact_menu(
+            self.voice_menu,
+            is_dark,
+            {"导入语音用例": 'fa6s.file-import',
+             "导出语音用例": 'fa6s.file-export'},
+        )
 
     def apply_theme(self, theme_mode: ThemeMode):
         is_dark = (theme_mode == ThemeMode.DARK)

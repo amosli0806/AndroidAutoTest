@@ -408,57 +408,15 @@ class ApiView(QWidget):
         if getattr(self, "menu", None) is None:
             return
 
-        self.menu.setWindowFlags(
-            Qt.WindowType.Popup
-            | Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.NoDropShadowWindowHint
+        # 紧凑外观 + 图标悬停变色，与「指令管理」「语音管理」同一套（2026-12-13）。
+        # 注意不能用 icons.menu_icon()：它会把 Selected 模式设成白色，
+        # 而本菜单的 hover 是浅底蓝字，图标会被染白糊掉。
+        from utils.menu_style import apply_compact_menu
+        apply_compact_menu(
+            self.menu,
+            is_dark,
+            {"导入接口": 'fa6s.file-import', "导出接口": 'fa6s.file-export'},
         )
-        self.menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-
-        if is_dark:
-            menu_bg, menu_border, menu_text = "#2b2d30", "#4a4a4a", "#dddddd"
-            menu_hover_bg, menu_hover_text = "#1e3a5f", "#ffffff"
-            icon_color = "#bbbbbb"
-        else:
-            menu_bg, menu_border, menu_text = "#ffffff", "#d0d0d0", "#333333"
-            menu_hover_bg, menu_hover_text = "#e8f0fe", "#1976d2"
-            icon_color = "#555555"
-
-        self.menu.setStyleSheet(f"""
-            QMenu#ApiMenu {{
-                background-color: {menu_bg};
-                border: 1px solid {menu_border};
-                border-radius: 8px;
-                padding: 6px;
-            }}
-            QMenu#ApiMenu::item {{
-                background: transparent;
-                padding: 7px 28px 7px 32px;
-                margin: 1px 2px;
-                border-radius: 5px;
-                color: {menu_text};
-                font-size: 13px;
-            }}
-            QMenu#ApiMenu::item:selected {{
-                background-color: {menu_hover_bg};
-                color: {menu_hover_text};
-            }}
-            QMenu#ApiMenu::icon {{
-                left: 10px;
-            }}
-        """)
-
-        # qta 图标是位图，QSS 改不了颜色，按主题重建。
-        # 键必须与 addAction 的文案一字不差
-        # 注意：**这里不能用 menu_icon()** —— 它会把 Selected 模式设成白色（给
-        # 「蓝底白字」的全局右键菜单用），而 ApiMenu 自己的 hover 是浅蓝底 + 蓝字，
-        # 图标悬停时被染白就糊在浅底上看不见了（2026-12-13 用户反馈）。
-        # 语音页也是这么处理的：单色 qta.icon，悬停不变色。
-        icon_map = {"导入接口": 'fa6s.file-import', "导出接口": 'fa6s.file-export'}
-        for act in self.menu.actions():
-            name = act.text()
-            if name in icon_map:
-                act.setIcon(qta.icon(icon_map[name], color=icon_color))
 
     # ==================================================================
     # 构建

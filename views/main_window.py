@@ -342,48 +342,14 @@ class MainWindow(QMainWindow):
         """)
 
         if self._project_menu is not None:
-            self._project_menu.setWindowFlags(
-                Qt.WindowType.Popup
-                | Qt.WindowType.FramelessWindowHint
-                | Qt.WindowType.NoDropShadowWindowHint
+            # 与「指令管理」「接口管理」「语音管理」同一套紧凑外观（2026-12-13）
+            from utils.menu_style import apply_compact_menu
+            apply_compact_menu(
+                self._project_menu,
+                is_dark,
+                {"导入自动化用例": 'fa6s.file-import',
+                 "导出自动化用例": 'fa6s.file-export'},
             )
-            self._project_menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-            self._project_menu.setStyleSheet(f"""
-                QMenu#ProjectMenu {{
-                    background-color: {menu_bg};
-                    border: 1px solid {menu_border};
-                    border-radius: 8px;
-                    padding: 6px;
-                }}
-                QMenu#ProjectMenu::item {{
-                    background: transparent;
-                    padding: 7px 28px 7px 32px;
-                    margin: 1px 2px;
-                    border-radius: 5px;
-                    color: {menu_text};
-                    font-size: 13px;
-                }}
-                QMenu#ProjectMenu::item:selected {{
-                    background-color: {menu_hover_bg};
-                    color: {menu_hover_text};
-                }}
-                QMenu#ProjectMenu::separator {{
-                    height: 1px;
-                    background: {sep_color};
-                    margin: 4px 8px;
-                }}
-                QMenu#ProjectMenu::icon {{
-                    left: 10px;
-                }}
-            """)
-
-            # 更新菜单图标颜色
-            for action in self._project_menu.actions():
-                txt = action.text()
-                if txt == "导入自动化用例":
-                    action.setIcon(qta.icon('fa6s.file-import', color=icon_color))
-                elif txt == "导出自动化用例":
-                    action.setIcon(qta.icon('fa6s.file-export', color=icon_color))
 
     # ------------------------------------------------------------------
     # 「动作卡片 ▾」：勾选卡片区显示哪几张卡片
