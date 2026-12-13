@@ -29,17 +29,18 @@ class WirelessDialog(QDialog):
 
         self.setWindowTitle("无线联调")
         self.setModal(True)
-        self.resize(520, 260)
+        self.resize(520, 200)
 
         self.setup_ui()
         self.apply_theme()
         self._update_state()
+        self._fit_to_content()
 
     # ------------------------------------------------------------------
     def setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(16, 14, 16, 12)
+        layout.setSpacing(10)
 
         # 版本警告横幅（默认隐藏）
         self.warning_label = QLabel(
@@ -54,8 +55,8 @@ class WirelessDialog(QDialog):
         ip_layout = QHBoxLayout()
         ip_layout.setSpacing(8)
 
-        ip_label = QLabel("设备 IP:")
-        ip_label.setFixedWidth(60)
+        ip_label = QLabel("设备 IP")
+        ip_label.setFixedWidth(44)
         ip_layout.addWidget(ip_label)
 
         self.ip_edit = QLineEdit()
@@ -72,26 +73,25 @@ class WirelessDialog(QDialog):
 
         layout.addLayout(ip_layout)
 
-        # 按钮行
+        # 按钮行：动作按钮靠右（桌面软件惯例），不再居中拉满
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
         btn_layout.addStretch()
 
         self.connect_btn = QPushButton("连接")
         self.connect_btn.setObjectName("connectBtn")
-        self.connect_btn.setFixedHeight(34)
-        self.connect_btn.setMinimumWidth(160)
+        self.connect_btn.setFixedHeight(32)
+        self.connect_btn.setFixedWidth(104)
         self.connect_btn.clicked.connect(self._on_connect)
         btn_layout.addWidget(self.connect_btn)
 
         self.disconnect_btn = QPushButton("断开")
         self.disconnect_btn.setObjectName("disconnectBtn")
-        self.disconnect_btn.setFixedHeight(34)
-        self.disconnect_btn.setMinimumWidth(160)
+        self.disconnect_btn.setFixedHeight(32)
+        self.disconnect_btn.setFixedWidth(104)
         self.disconnect_btn.clicked.connect(self._on_disconnect)
         btn_layout.addWidget(self.disconnect_btn)
 
-        btn_layout.addStretch()
         layout.addLayout(btn_layout)
 
         # 状态标签
@@ -99,7 +99,17 @@ class WirelessDialog(QDialog):
         self.status_label.setObjectName("statusLabel")
         layout.addWidget(self.status_label)
 
-        layout.addStretch()
+    def _fit_to_content(self):
+        """窗口高度跟着内容走。
+
+        原来写死 resize(520, 260)：Android 12+ 只显示一条警告横幅时，
+        下方会空出一大截（2026-12-13 用户反馈）。
+        """
+        lay = self.layout()
+        if lay is not None:
+            lay.activate()
+        self.setFixedWidth(520)
+        self.setFixedHeight(max(176, self.sizeHint().height()))
 
     # ------------------------------------------------------------------
     def _get_serial(self):
@@ -151,9 +161,11 @@ class WirelessDialog(QDialog):
             self.connect_btn.setEnabled(False)
             self.disconnect_btn.setEnabled(False)
             self.status_label.setText("")
+            self._fit_to_content()
             return
         else:
             self.warning_label.hide()
+            self._fit_to_content()
 
         # 已连接无线设备
         if self._is_wireless_connected():
