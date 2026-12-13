@@ -213,9 +213,6 @@ def prepare_combo_view(combo: QComboBox, min_row_height: int = _MIN_ROW_HEIGHT,
     view.setStyleSheet(_popup_qss)
     if min_row_height:
         view.setItemDelegate(_MinHeightDelegate(min_row_height, view))
-        # 弹窗最多 8 行：套件 / 进程一多，面板不会一路顶到屏幕外，超出即出滚动条
-        # （custom view 下 QComboBox.maxVisibleItems 不一定生效，这里显式限高）
-        view.setMaximumHeight(min_row_height * 8 + 16)
     if min_popup_width:
         view.setMinimumWidth(min_popup_width)
     combo.setView(view)

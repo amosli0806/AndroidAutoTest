@@ -156,10 +156,6 @@ class Theme:
             border: none;
             border-radius: 4px;
         }
-        QListView::item:hover {
-            background-color: #e8f0fe;
-            color: #1976d2;
-        }
         QListView::item:selected {
             background-color: #1976d2;
             color: #ffffff;
@@ -211,10 +207,6 @@ class Theme:
             margin: 1px 2px;
             border: none;
             border-radius: 4px;
-        }
-        QListView::item:hover {
-            background-color: #4a4a4a;
-            color: #ffffff;
         }
         QListView::item:pressed {
             background-color: #3a3a3a;

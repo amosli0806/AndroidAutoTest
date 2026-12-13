@@ -1149,8 +1149,6 @@ class PerfView(QWidget):
         # 「有套件」时由 _rebuild_mode_combo 换成真实的套件名
         self.mode_combo.addItem("（无套件）")
         self.mode_combo.setFixedWidth(150)
-        # 套件会越建越多，弹窗固定最多 8 行、超出滚动（与 prepare_combo_view 限高一致）
-        self.mode_combo.setMaxVisibleItems(8)
         self.mode_combo.setToolTip(
             "独立监控：只看当前应用\n"
             "选择套件：按套件顺序做场景化测试\n"
