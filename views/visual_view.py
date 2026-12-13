@@ -12,8 +12,9 @@ import os
 import time
 from datetime import datetime
 
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
+from PyQt6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import (QColor, QFont, QImage, QPainter, QPainterPath, QPen,
+                         QPixmap)
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout,
                              QLabel, QLineEdit, QProgressBar, QPushButton,
                              QSizePolicy, QSplitter, QVBoxLayout, QWidget)
@@ -211,10 +212,22 @@ class _ScreenCanvas(QWidget):
             return
 
         target = self._image_rect()
+        # 画面圆角：pixmap 是自绘的，QSS 的 border-radius 管不到它，
+        # 只能在这里用圆角路径裁剪（连边框一起画圆角）。
+        radius = 8
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(target), radius, radius)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setClipPath(clip)
         painter.drawPixmap(target, self._pixmap)
+        painter.restore()
+
         border = QColor("#4a4a4a") if self._is_dark else QColor("#d0d3d8")
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(QPen(border, 1))
-        painter.drawRect(target.adjusted(-1, -1, 0, 0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(target.adjusted(0, 0, -1, -1), radius, radius)
         if self._crop_rect is not None:
             self._paint_crop(painter)
         else:
