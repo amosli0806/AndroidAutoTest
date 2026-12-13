@@ -119,10 +119,12 @@ class UpdateAvailableDialog(QDialog):
             bg, border, title_color, body_color = "#3c3c3c", "#555", "#ffffff", "#dddddd"
             notes_bg, notes_fg = "#333333", "#cccccc"
             ghost_bg, ghost_fg, ghost_hover = "#555", "#eeeeee", "#666666"
+            sb_handle, sb_handle_hover = "#5c5c5c", "#7a7a7a"
         else:
             bg, border, title_color, body_color = "#ffffff", "#d0d0d0", "#1a1a1a", "#555555"
             notes_bg, notes_fg = "#fafafa", "#444444"
             ghost_bg, ghost_fg, ghost_hover = "#f0f0f0", "#333333", "#e0e0e0"
+            sb_handle, sb_handle_hover = "#c8c8c8", "#b0b0b0"
 
         self.setStyleSheet(f"""
             #UpdateDialog {{
@@ -153,6 +155,53 @@ class UpdateAvailableDialog(QDialog):
                 border-radius: 6px;
                 padding: 8px;
                 font-size: 12px;
+            }}
+            /* 更新说明的滚动条：原来没写规则，吃的是系统默认粗条
+               （2026-12-13 用户反馈）。这里与下拉弹窗/项目树统一成细条。 */
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar:vertical {{
+                width: 6px;
+                background: transparent;
+                border: none;
+                margin: 2px 2px 2px 0px;
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::handle:vertical {{
+                background: {sb_handle};
+                border-radius: 3px;
+                min-height: 24px;
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::handle:vertical:hover {{
+                background: {sb_handle_hover};
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::add-line:vertical,
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::sub-line:vertical {{
+                height: 0px;
+                border: none;
+                background: none;
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::add-page:vertical,
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::sub-page:vertical {{
+                background: none;
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar:horizontal {{
+                height: 6px;
+                background: transparent;
+                border: none;
+                margin: 0px 2px 2px 2px;
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::handle:horizontal {{
+                background: {sb_handle};
+                border-radius: 3px;
+                min-width: 24px;
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::add-line:horizontal,
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::sub-line:horizontal {{
+                width: 0px;
+                border: none;
+                background: none;
+            }}
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::add-page:horizontal,
+            #UpdateDialog QTextEdit#UpdateNotes QScrollBar::sub-page:horizontal {{
+                background: none;
             }}
             #UpdateDialog QPushButton#UpdatePrimaryBtn {{
                 background-color: #1976d2;
