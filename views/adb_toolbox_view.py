@@ -322,25 +322,28 @@ class AdbToolboxView(QWidget):
         menu = QMenu(self.menu_btn)
         menu.setObjectName("CommandMenu")
 
-        # 导入 / 导出
-        act_export = QAction("导出指令", self)
-        act_export.setIcon(qta.icon('fa6s.file-export', color='#555555'))
-        act_export.triggered.connect(self.export_commands_requested.emit)
-        menu.addAction(act_export)
-
+        # 组 1：文件（导入在前，符合多数软件习惯；2026-12-13 用户确认）
         act_import = QAction("导入指令", self)
         act_import.setIcon(qta.icon('fa6s.file-import', color='#555555'))
         act_import.triggered.connect(self.import_commands_requested.emit)
         menu.addAction(act_import)
 
+        act_export = QAction("导出指令", self)
+        act_export.setIcon(qta.icon('fa6s.file-export', color='#555555'))
+        act_export.triggered.connect(self.export_commands_requested.emit)
+        menu.addAction(act_export)
+
         menu.addSeparator()
 
-        # 展示 / 增 / 改 / 删
+        # 组 2：视图
         act_display = QAction("展示指令", self)
         act_display.setIcon(qta.icon('fa6s.eye', color='#555555'))
         act_display.triggered.connect(self.display_commands_requested.emit)
         menu.addAction(act_display)
 
+        menu.addSeparator()
+
+        # 组 3：维护（增 / 改 / 删；删除放最后并用红图标区分）
         act_add = QAction("创建指令", self)
         act_add.setIcon(qta.icon('fa6s.plus', color='#555555'))
         act_add.triggered.connect(self.add_command_requested.emit)
@@ -886,31 +889,34 @@ class AdbToolboxView(QWidget):
 
         if is_dark:
             menu_bg = "#2b2d30"
-            menu_border = "#4a4a4a"
-            menu_text = "#dddddd"
-            menu_hover_bg = "#1e3a5f"
-            menu_hover_text = "#ffffff"
-            sep_color = "#4a4a4a"
+            menu_border = "#3A3F45"
+            menu_text = "#DFE3E8"
+            menu_hover_bg = "#1E3350"
+            menu_hover_text = "#64B5F6"
+            sep_color = "#3A3F45"
         else:
             menu_bg = "#ffffff"
-            menu_border = "#d0d0d0"
-            menu_text = "#333333"
-            menu_hover_bg = "#e8f0fe"
-            menu_hover_text = "#1976d2"
-            sep_color = "#e0e0e0"
+            menu_border = "#E4E7EC"
+            menu_text = "#2B2F36"
+            menu_hover_bg = "#E9F2FC"
+            menu_hover_text = "#1976D2"
+            sep_color = "#E4E7EC"
 
         self.command_menu.setStyleSheet(f"""
             QMenu#CommandMenu {{
                 background-color: {menu_bg};
                 border: 1px solid {menu_border};
-                border-radius: 8px;
-                padding: 6px;
+                border-radius: 6px;
+                padding: 4px;
             }}
             QMenu#CommandMenu::item {{
                 background: transparent;
-                padding: 7px 28px 7px 32px;
+                /* 图标占位（8 + 16 + 间距）由 Qt 自己算，左内边距只留 8，
+                   否则会在默认的图标列宽上再叠一层，图标和文字被推得很开
+                   （原来 padding-left 32 时实测间距约 35px） */
+                padding: 6px 16px 6px 8px;
                 margin: 1px 2px;
-                border-radius: 5px;
+                border-radius: 4px;
                 color: {menu_text};
                 font-size: 13px;
             }}
@@ -921,18 +927,25 @@ class AdbToolboxView(QWidget):
             QMenu#CommandMenu::separator {{
                 height: 1px;
                 background: {sep_color};
-                margin: 4px 8px;
+                margin: 4px 6px;
             }}
             QMenu#CommandMenu::icon {{
-                left: 10px;
+                left: 8px;
             }}
         """)
 
-        # 图标颜色
-        icon_color = "#bbbbbb" if is_dark else "#555555"
+        # 图标颜色：普通项悬停时图标要跟着文字一起变蓝（否则只有字变色、图标还是灰的，
+        # 浅底上看着像半个高亮）；删除项常态就用红图标做危险提示。
+        # 注意：QMenu::item 的 QSS 无法给单个菜单项设文字色，所以删除项只红图标。
+        if is_dark:
+            icon_color, icon_active = "#9AA3AD", "#64B5F6"
+            danger_color, danger_active = "#F08A8A", "#FF9B9B"
+        else:
+            icon_color, icon_active = "#6B7280", "#1976D2"
+            danger_color, danger_active = "#D14343", "#1976D2"
         icon_map = {
-            "导出指令": 'fa6s.file-export',
             "导入指令": 'fa6s.file-import',
+            "导出指令": 'fa6s.file-export',
             "展示指令": 'fa6s.eye',
             "创建指令": 'fa6s.plus',
             "编辑指令": 'fa6s.pen',
@@ -941,4 +954,9 @@ class AdbToolboxView(QWidget):
         for act in self.command_menu.actions():
             txt = act.text()
             if txt in icon_map:
-                act.setIcon(qta.icon(icon_map[txt], color=icon_color))
+                is_danger = (txt == "删除指令")
+                act.setIcon(qta.icon(
+                    icon_map[txt],
+                    color=(danger_color if is_danger else icon_color),
+                    color_active=(danger_active if is_danger else icon_active),
+                ))
