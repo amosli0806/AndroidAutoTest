@@ -1047,6 +1047,11 @@ class PerfView(QWidget):
         # 卡片显隐 / 整机探针勾选：非空闲一律禁用（列表统一处理）
         for chk in self._idle_only_checks():
             chk.setEnabled(idle)
+        # 「恢复默认」跟空闲态走：运行中指标已锁定，按钮也不该还能点
+        # （2026-12-13 用户反馈运行中没被禁用）
+        metric_reset = getattr(self, "_metric_reset_btn", None)
+        if metric_reset is not None:
+            metric_reset.setEnabled(idle)
         # 整机探针的间隔下拉：探针只在开始时启动，运行中同样锁定
         for key in ('sys_cpu', 'sys_mem', 'netdev', 'iotop'):
             combo = self._probe_interval_combo(key)
@@ -1879,6 +1884,7 @@ class PerfView(QWidget):
         reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         reset_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         reset_btn.clicked.connect(self._reset_metrics)
+        self._metric_reset_btn = reset_btn
         bottom.addWidget(reset_btn)
         root.addLayout(bottom)
         self._update_metric_summary()
@@ -2712,9 +2718,11 @@ class PerfView(QWidget):
             if metric_panel is not None:
                 reset_btn = metric_panel.findChild(QPushButton, "PerfMetricReset")
                 if reset_btn is not None:
+                    reset_disabled = "#6a6f76" if is_dark else "#b0b4ba"
                     reset_btn.setStyleSheet(
                         "QPushButton { background: transparent; border: none;"
-                        f" color: {accent}; font-size: 12px; padding: 2px 0px; }}")
+                        f" color: {accent}; font-size: 12px; padding: 2px 0px; }}"
+                        f"QPushButton:disabled {{ color: {reset_disabled}; }}")
             menu_qss = (f"QMenu {{ background: {panel_bg};"
                         f" border: 1px solid {panel_border}; padding: 0px;"
                         f" border-radius: 0px; }}")
