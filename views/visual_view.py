@@ -204,7 +204,12 @@ class _ScreenCanvas(QWidget):
                   else QColor(244, 246, 248, 150))
         else:
             bg = QColor("#1e1f22") if self._is_dark else QColor("#f2f3f5")
-        painter.fillRect(self.rect(), bg)
+        # 背景按圆角填充：fillRect 会把四角填成直角，盖掉 QSS 的圆角
+        # （画布是自绘控件，圆角必须在这里画）
+        bg_path = QPainterPath()
+        bg_path.addRoundedRect(QRectF(self.rect()), 10, 10)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillPath(bg_path, bg)
 
         if not self.has_image:
             self._paint_hint(painter)
