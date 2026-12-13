@@ -164,6 +164,33 @@ class Theme:
             background-color: #1976d2;
             color: #ffffff;
         }
+        /* 下拉弹窗的滚动条：原来没写规则，吃的是系统默认粗条
+           （性能页「进程」下拉尤其明显，2026-12-13 用户反馈）。
+           这里与项目树 / 动作卡片区统一成 6px 细条。 */
+        QScrollBar:vertical {
+            width: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            margin: 2px 0px;
+        }
+        QScrollBar::handle:vertical {
+            background: #c0c0c0;
+            border-radius: 3px;
+            min-height: 24px;
+        }
+        QScrollBar::handle:vertical:hover {
+            background: #a8a8a8;
+        }
+        QScrollBar::add-line:vertical,
+        QScrollBar::sub-line:vertical {
+            height: 0px;
+            border: none;
+            background: none;
+        }
+        QScrollBar::add-page:vertical,
+        QScrollBar::sub-page:vertical {
+            background: none;
+        }
     """
     COMBO_POPUP_DARK = """
         QListView {
@@ -196,6 +223,31 @@ class Theme:
         QListView::item:selected {
             background-color: #1976d2;
             color: #ffffff;
+        }
+        /* 同亮色：下拉弹窗统一 6px 细滚动条 */
+        QScrollBar:vertical {
+            width: 6px;
+            background: #3a3a3a;
+            border-radius: 3px;
+            margin: 2px 0px;
+        }
+        QScrollBar::handle:vertical {
+            background: #666666;
+            border-radius: 3px;
+            min-height: 24px;
+        }
+        QScrollBar::handle:vertical:hover {
+            background: #888888;
+        }
+        QScrollBar::add-line:vertical,
+        QScrollBar::sub-line:vertical {
+            height: 0px;
+            border: none;
+            background: none;
+        }
+        QScrollBar::add-page:vertical,
+        QScrollBar::sub-page:vertical {
+            background: none;
         }
     """
 
