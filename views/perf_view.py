@@ -1202,9 +1202,15 @@ class PerfView(QWidget):
         self.metric_group.setExclusive(True)
         self.metric_radios = {}
         for key, label in [('cpu', 'CPU'), ('mem', '内存')]:
-            rb = BorderedRadioButton(label)
-            self.metric_group.addButton(rb)
-            self.metric_radios[key] = rb
+            # 分段按钮：QRadioButton 的文字画不了居中（QSS 的 text-align 对它无效），
+            # 所以用 checkable 的 QPushButton 做「CPU | 内存」两段切换。
+            # API 与 radio 一致（isChecked/setChecked/toggled），
+            # 采样、配置记忆那些调用方都不用改。
+            seg = QPushButton(label)
+            seg.setCheckable(True)
+            seg.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.metric_group.addButton(seg)
+            self.metric_radios[key] = seg
         self.metric_radios['cpu'].setChecked(True)
         for key, label in [('fps', 'FPS'), ('traffic', '应用流量')]:
             cb = BorderedCheckBox(label)
@@ -1772,34 +1778,110 @@ class PerfView(QWidget):
         panel.setObjectName("PerfPopupPanel")
         panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._metric_panel = panel
-        grid = QGridLayout(panel)
-        grid.setContentsMargins(14, 12, 14, 12)
-        grid.setHorizontalSpacing(18)
-        grid.setVerticalSpacing(9)
+        # 固定面板宽度：两列复选 + 底栏摘要需要横向余量，否则会被压成一条窄条
+        panel.setMinimumWidth(360)
+
+        root = QVBoxLayout(panel)
+        root.setContentsMargins(16, 14, 16, 12)
+        root.setSpacing(0)
 
         def _section(text):
             lbl = QLabel(text)
             lbl.setObjectName("PerfMetricSection")
             return lbl
 
-        grid.addWidget(_section("采样（CPU 与内存二选一）"), 0, 0, 1, 5)
-        grid.addWidget(self.metric_radios['cpu'], 1, 0)
-        grid.addWidget(self.metric_radios['mem'], 1, 1)
+        def _hsep():
+            line = QFrame()
+            line.setObjectName("PerfMetricSep")
+            line.setFrameShape(QFrame.Shape.HLine)
+            line.setFrameShadow(QFrame.Shadow.Plain)
+            line.setFixedHeight(1)
+            return line
 
-        grid.addWidget(_section("附加指标（可多选）"), 2, 0, 1, 5)
-        for i, w in enumerate((self.metric_radios['fps'],
-                               self.metric_radios['traffic'],
-                               self.sys_mem_check, self.netdev_check,
-                               self.iotop_check)):
-            grid.addWidget(w, 3, i)
+        # ---- 采样方式：CPU / 内存 二选一，做成两段式切换 ----
+        root.addWidget(_section("采样方式"))
+        root.addSpacing(6)
+        seg = QWidget()
+        seg.setObjectName("PerfMetricSeg")
+        seg_lay = QHBoxLayout(seg)
+        seg_lay.setContentsMargins(0, 0, 0, 0)
+        seg_lay.setSpacing(4)
+        seg_items = (("cpu", "PerfMetricSegCpu", "CPU"),
+                     ("mem", "PerfMetricSegMem", "内存"))
+        for key, obj_name, label in seg_items:
+            rb = self.metric_radios[key]
+            rb.setText(label)
+            rb.setObjectName(obj_name)
+            rb.setCursor(Qt.CursorShape.PointingHandCursor)
+            rb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            rb.setFixedHeight(30)
+            rb.toggled.connect(self._update_metric_summary)
+            seg_lay.addWidget(rb, 1)
+        root.addWidget(seg)
+        root.addSpacing(6)
+        hint = QLabel("二者共用 top 采样，只能选一个")
+        hint.setObjectName("PerfMetricHint")
+        root.addWidget(hint)
 
-        grid.addWidget(_section("现场留证（勾选即采集，同时显示卡片）"), 4, 0, 1, 5)
-        for i, w in enumerate((self.hprof_visible_check,
-                               self.screenshot_visible_check,
-                               self.record_visible_check,
-                               self.packet_visible_check,
-                               self.smaps_visible_check)):
-            grid.addWidget(w, 5, i)
+        root.addSpacing(12)
+        root.addWidget(_hsep())
+        root.addSpacing(10)
+
+        # ---- 附加指标：两列网格 ----
+        root.addWidget(_section("附加指标"))
+        root.addSpacing(6)
+        add_items = (self.metric_radios['fps'], self.metric_radios['traffic'],
+                     self.sys_mem_check, self.netdev_check, self.iotop_check)
+        grid_a = QGridLayout()
+        grid_a.setContentsMargins(0, 0, 0, 0)
+        grid_a.setHorizontalSpacing(14)
+        grid_a.setVerticalSpacing(0)
+        for i, w in enumerate(add_items):
+            w.setObjectName("PerfMetricCheck")
+            w.toggled.connect(self._update_metric_summary)
+            grid_a.addWidget(w, i // 2, i % 2)
+        root.addLayout(grid_a)
+
+        root.addSpacing(12)
+        root.addWidget(_hsep())
+        root.addSpacing(10)
+
+        # ---- 现场留证：两列网格 ----
+        root.addWidget(_section("现场留证"))
+        root.addSpacing(6)
+        proof_items = (self.hprof_visible_check, self.screenshot_visible_check,
+                       self.record_visible_check, self.packet_visible_check,
+                       self.smaps_visible_check)
+        grid_b = QGridLayout()
+        grid_b.setContentsMargins(0, 0, 0, 0)
+        grid_b.setHorizontalSpacing(14)
+        grid_b.setVerticalSpacing(0)
+        for i, w in enumerate(proof_items):
+            w.setObjectName("PerfMetricCheck")
+            w.toggled.connect(self._update_metric_summary)
+            grid_b.addWidget(w, i // 2, i % 2)
+        root.addLayout(grid_b)
+
+        root.addSpacing(12)
+        root.addWidget(_hsep())
+        root.addSpacing(8)
+
+        # ---- 底栏：已选摘要 + 恢复默认 ----
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(0, 0, 0, 0)
+        self._metric_summary = QLabel("")
+        self._metric_summary.setObjectName("PerfMetricSummary")
+        bottom.addWidget(self._metric_summary)
+        bottom.addStretch()
+        reset_btn = QPushButton("恢复默认")
+        reset_btn.setObjectName("PerfMetricReset")
+        reset_btn.setFlat(True)
+        reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        reset_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        reset_btn.clicked.connect(self._reset_metrics)
+        bottom.addWidget(reset_btn)
+        root.addLayout(bottom)
+        self._update_metric_summary()
 
         action = QWidgetAction(panel)
         action.setDefaultWidget(panel)
@@ -1814,6 +1896,35 @@ class PerfView(QWidget):
         btn.setFixedWidth(92)
         btn.clicked.connect(self._show_metrics_menu)
         return btn
+
+    def _update_metric_summary(self):
+        """底栏那句「已选 N 项 · CPU 采样」，勾选一变就刷新。"""
+        summary = getattr(self, "_metric_summary", None)
+        if summary is None:
+            return
+        sample = "内存采样" if self.metric_radios['mem'].isChecked() else "CPU 采样"
+        boxes = (self.sys_mem_check, self.netdev_check, self.iotop_check,
+                 self.hprof_visible_check, self.screenshot_visible_check,
+                 self.record_visible_check, self.packet_visible_check,
+                 self.smaps_visible_check)
+        count = sum(1 for k in ('fps', 'traffic')
+                    if self.metric_radios[k].isChecked())
+        count += sum(1 for cb in boxes if cb.isChecked())
+        summary.setText(f"已选 {count} 项 · {sample}")
+
+    def _reset_metrics(self):
+        """恢复默认勾选：CPU 采样，附加指标与现场留证全关（与首次启动一致）。"""
+        self.metric_radios['cpu'].setChecked(True)
+        for key in ('fps', 'traffic'):
+            cb = self.metric_radios.get(key)
+            if cb is not None:
+                cb.setChecked(False)
+        for cb in (self.sys_mem_check, self.netdev_check, self.iotop_check,
+                   self.hprof_visible_check, self.screenshot_visible_check,
+                   self.record_visible_check, self.packet_visible_check,
+                   self.smaps_visible_check):
+            cb.setChecked(False)
+        self._update_metric_summary()
 
     def _on_mode_changed(self, index):
         """统一选择器：第 0 项 = 独立监控，其余 = 场景化 + 对应套件。
@@ -2477,6 +2588,11 @@ class PerfView(QWidget):
 
             # 弹层（指标选择 / 更多）挂在 QMenu 里，不在 #PerfControlPanel 的
             # 作用域内，必须单独上色，否则深色主题下会是深底深字看不见
+            accent = "#64b5f6" if is_dark else "#1976d2"
+            # 注意：Qt QSS 的 rgba() 第 4 个参数是 0~255，写 0.12 会被截成 0（变成实色），
+            # 这里直接用调好的浅色实色，别用 rgba。
+            accent_soft = "#223447" if is_dark else "#E9F2FC"
+            muted_section = "#9aa0a6" if is_dark else "#8a8f98"
             popup_qss = f"""
                 #PerfPopupPanel {{
                     background-color: {panel_bg};
@@ -2519,11 +2635,86 @@ class PerfView(QWidget):
                     border-radius: 4px;
                     padding: 3px 10px;
                 }}
+                /* ---------- 指标面板（2026-12-13 重设计）---------- */
+                #PerfPopupPanel QLabel#PerfMetricHint {{
+                    color: {muted_section};
+                    font-size: 12px;
+                }}
+                #PerfPopupPanel QLabel#PerfMetricSummary {{
+                    color: {muted_section};
+                    font-size: 12px;
+                }}
+                #PerfPopupPanel QFrame#PerfMetricSep {{
+                    background: {panel_border};
+                    border: none;
+                }}
+                #PerfPopupPanel QPushButton#PerfMetricSegCpu,
+                #PerfPopupPanel QPushButton#PerfMetricSegMem {{
+                    background-color: {input_bg};
+                    color: {text};
+                    border: 1px solid {panel_border};
+                    border-radius: 6px;
+                    font-size: 13px;
+                    padding: 0px;
+                }}
+                #PerfPopupPanel QPushButton#PerfMetricSegCpu:checked,
+                #PerfPopupPanel QPushButton#PerfMetricSegMem:checked {{
+                    background-color: {accent_soft};
+                    border: 1px solid {accent};
+                    color: {accent};
+                    font-weight: 500;
+                }}
+                #PerfPopupPanel QPushButton#PerfMetricSegCpu:hover:!checked,
+                #PerfPopupPanel QPushButton#PerfMetricSegMem:hover:!checked {{
+                    border-color: {accent};
+                }}
+                #PerfPopupPanel QCheckBox#PerfMetricCheck {{
+                    font-size: 13px;
+                    padding: 6px 0px;
+                    spacing: 8px;
+                }}
+                #PerfPopupPanel QPushButton#PerfMetricReset {{
+                    background-color: transparent;
+                    border: none;
+                    color: {accent};
+                    font-size: 12px;
+                    padding: 2px 0px;
+                }}
+                #PerfPopupPanel QPushButton#PerfMetricReset:hover {{
+                    color: {accent};
+                }}
             """
             for panel in (getattr(getattr(self, "control_bar", None), "panel", None),
                           getattr(self, "_metric_panel", None)):
                 if panel is not None:
                     panel.setStyleSheet(popup_qss)
+
+            # 指标面板的两个分段按钮 / 重置链接必须**直接设到控件上**：
+            # 挂 #PerfPopupPanel 作用域的规则在 QMenu 里不生效（实测按钮被
+            # QMenu 的调色板刷成主色蓝，深浅主题都一样），见 2026-12-13。
+            seg_qss = (
+                "QPushButton {"
+                f"background-color: {input_bg}; color: {text};"
+                f"border: 1px solid {panel_border};"
+                "border-radius: 6px; font-size: 13px; padding: 0px;"
+                "}"
+                "QPushButton:checked {"
+                f"background-color: {accent_soft};"
+                f"border: 1px solid {accent};"
+                f"color: {accent}; font-weight: 500;"
+                "}"
+            )
+            for key in ("cpu", "mem"):
+                seg_btn = getattr(self, "metric_radios", {}).get(key)
+                if seg_btn is not None:
+                    seg_btn.setStyleSheet(seg_qss)
+            metric_panel = getattr(self, "_metric_panel", None)
+            if metric_panel is not None:
+                reset_btn = metric_panel.findChild(QPushButton, "PerfMetricReset")
+                if reset_btn is not None:
+                    reset_btn.setStyleSheet(
+                        "QPushButton { background: transparent; border: none;"
+                        f" color: {accent}; font-size: 12px; padding: 2px 0px; }}")
             menu_qss = (f"QMenu {{ background: {panel_bg};"
                         f" border: 1px solid {panel_border}; padding: 0px;"
                         f" border-radius: 0px; }}")
@@ -2685,6 +2876,10 @@ class PerfView(QWidget):
                 btn.setStyleSheet(card_action_qss)
             elif name == "dangerBtn":
                 btn.setStyleSheet(danger_qss)
+            elif name in ("PerfMetricSegCpu", "PerfMetricSegMem", "PerfMetricReset"):
+                # 指标弹层里的分段按钮 / 重置链接自带样式（见上面 seg_qss），
+                # 不能套主按钮那套蓝底模板，否则整块刷成主色蓝（2026-12-13）
+                pass
             else:
                 btn.setStyleSheet(btn_qss)
 
