@@ -738,6 +738,10 @@ class VoiceView(QWidget):
 
         self.tree = QTreeWidget()
         self.tree.setObjectName("VoiceTree")
+        # 左栏空态：没有任何分组时给一句提示（否则只剩一块空背景）
+        from utils.empty_state import EmptyOverlay
+        self._left_empty = EmptyOverlay(
+            self.tree, "还没有语音分组\n在空白处右键 → 新建分组")
         self.tree.setHeaderHidden(True)
         self.tree.setIndentation(14)
         # 支持 Ctrl / Shift 多选：批量删除分组或用例
@@ -884,6 +888,10 @@ class VoiceView(QWidget):
         # 用 _ClickAnywhereCheckTree：整行点哪儿都能勾，不用对准小方框
         self.check_tree = _ClickAnywhereCheckTree()
         self.check_tree.setObjectName("VoiceCheckTree")
+        # 右栏空态：没有可执行的用例时给一句提示
+        from utils.empty_state import EmptyOverlay
+        self._right_empty = EmptyOverlay(
+            self.check_tree, "还没有可执行的语音用例\n先在左侧创建分组和用例")
         self.check_tree.setHeaderHidden(True)
         self.check_tree.setIndentation(14)
         self.check_tree.setSelectionMode(
@@ -942,6 +950,8 @@ class VoiceView(QWidget):
         if self._current_case_id:
             self._select_case_in_tree(self._current_case_id)
         self.tree.blockSignals(False)
+        if getattr(self, "_left_empty", None) is not None:
+            self._left_empty.setVisible(not self.model.groups)
 
     @staticmethod
     def _make_case_item(case):
@@ -1214,6 +1224,9 @@ class VoiceView(QWidget):
         # 按上次记录还原展开态；没有记录（首次运行）就保持全折叠（原来是无条件全展开）
         self._check_tree_state.restore()
         self.check_tree.blockSignals(False)
+        if getattr(self, "_right_empty", None) is not None:
+            self._right_empty.setVisible(
+                self.check_tree.topLevelItemCount() == 0)
 
         # 中栏标题旁不再显示"用例名 · N 条"（数量信息由右栏树自行体现）
         self.case_label.setText("")
@@ -2422,6 +2435,12 @@ class VoiceView(QWidget):
              "导出语音用例": 'fa6s.file-export'},
         )
 
+        # 左右两栏的空态提示颜色跟着主题走（它们不在 QSS 的作用域里）
+        for hint in (getattr(self, "_left_empty", None),
+                     getattr(self, "_right_empty", None)):
+            if hint is not None:
+                hint.set_theme(is_dark)
+
     def apply_theme(self, theme_mode: ThemeMode):
         is_dark = (theme_mode == ThemeMode.DARK)
         has_wallpaper = self._has_wallpaper()
@@ -2618,7 +2637,7 @@ class VoiceView(QWidget):
                 padding: 1px 6px;
                 font-size: 11px;
             }}
-            #VoiceView QLabel#VoiceEmpty {{ color: {muted}; padding: 16px 0; }}
+            #VoiceView QLabel#VoiceEmpty {{ color: {muted}; padding: 16px 0; font-size: 14px; }}
             /* 本页所有按钮统一为「刷新」按钮样式：
                蓝底白字、圆角 4px、浅色/深色两套主题下观感一致。
                "唤醒词"、"添加步骤"、"全选"、"执行选中"

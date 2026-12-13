@@ -92,10 +92,8 @@ class StepListView(QListWidget):
         # 见 theme.py 的 STEP_LIST_LIGHT / STEP_LIST_DARK
 
         # 占位标签
-        self.placeholder_label = QLabel("请创建用例，添加步骤", self)
-        self.placeholder_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.placeholder_label.setStyleSheet("color: #999; font-size: 16px;")
-        self.placeholder_label.hide()
+        from utils.empty_state import make_empty_hint
+        self.placeholder_label = make_empty_hint("请创建用例，添加步骤", self)
 
         self.verticalScrollBar().valueChanged.connect(self._on_scroll)
         self.currentItemChanged.connect(self._on_current_item_changed)
@@ -110,6 +108,8 @@ class StepListView(QListWidget):
 
     def apply_theme(self, theme_mode: ThemeMode):
         Theme.apply_theme_to_widget(self, theme_mode)
+        from utils.empty_state import sync_empty_hint
+        sync_empty_hint(self.placeholder_label, theme_mode == ThemeMode.DARK)
         self._current_theme = theme_mode
         self._apply_scrollbar_style(theme_mode)
         self._disable_selection_highlight()

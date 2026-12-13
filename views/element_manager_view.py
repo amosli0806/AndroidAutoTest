@@ -53,6 +53,9 @@ class ElementManagerView(QWidget):
 
         # 应用整体主题样式
         Theme.apply_theme_to_widget(self, theme_mode)
+        from utils.empty_state import sync_empty_hint
+        sync_empty_hint(self.placeholder_empty, theme_mode == ThemeMode.DARK)
+        sync_empty_hint(self.placeholder_search_empty, theme_mode == ThemeMode.DARK)
 
         # 检查是否有壁纸（亮色和暗色都需要处理半透明）
         has_wp = False
@@ -301,16 +304,11 @@ class ElementManagerView(QWidget):
         table_layout.addWidget(self.table, 0, 0)
 
         # 文案跟着工具栏按钮走：按钮叫「创建」，提示里就别再说「新增」
-        self.placeholder_empty = QLabel("暂未添加元素，点击「创建」添加一条")
-        self.placeholder_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.placeholder_empty.setStyleSheet("color: #999; font-size: 20px;")
-        self.placeholder_empty.hide()
+        from utils.empty_state import make_empty_hint
+        self.placeholder_empty = make_empty_hint("暂未添加元素，点击「创建」添加一条")
         table_layout.addWidget(self.placeholder_empty, 0, 0)
 
-        self.placeholder_search_empty = QLabel("未找到匹配的元素")
-        self.placeholder_search_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.placeholder_search_empty.setStyleSheet("color: #999; font-size: 20px;")
-        self.placeholder_search_empty.hide()
+        self.placeholder_search_empty = make_empty_hint("未找到匹配的元素")
         table_layout.addWidget(self.placeholder_search_empty, 0, 0)
 
         main_layout.addWidget(table_container)

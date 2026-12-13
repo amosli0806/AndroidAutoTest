@@ -189,6 +189,8 @@ class ExecuteView(QWidget):
         self._current_theme_mode = theme_mode
         # 先应用整体样式（通过 objectName）
         Theme.apply_theme_to_widget(self, theme_mode)
+        from utils.empty_state import sync_empty_hint
+        sync_empty_hint(self.placeholder, theme_mode == ThemeMode.DARK)
 
         # 功能按钮：日夜模式统一使用白天模式的深蓝样式
         btn_style = """
@@ -627,10 +629,8 @@ class ExecuteView(QWidget):
         # 展开状态持久化：默认全折叠，记住用户上次展开的项目/模块（存 data/config.json）
         self._tree_state = tree_state.bind_view(self.tree_view, "execute_tree")
 
-        self.placeholder = QLabel("无自动化执行", self)
-        self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.placeholder.setStyleSheet("color: #999; font-size: 16px;")
-        self.placeholder.hide()
+        from utils.empty_state import make_empty_hint
+        self.placeholder = make_empty_hint("无自动化执行", self)
 
         self._executing = False
 

@@ -324,10 +324,8 @@ class TaskView(QWidget):
         layout.addWidget(self.task_list)
 
         # ---------- 占位提示 ----------
-        self.placeholder = QLabel("请创建定时任务")
-        self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.placeholder.setStyleSheet("color: #999; font-size: 14px;")
-        self.placeholder.hide()
+        from utils.empty_state import make_empty_hint
+        self.placeholder = make_empty_hint("请创建定时任务")
         layout.addWidget(self.placeholder)
 
         # 右键菜单
@@ -658,6 +656,8 @@ class TaskEditDialog(QDialog):
             from utils.settings import Settings, THEME_MODE_DARK
             theme_mode = ThemeMode.DARK if Settings.get_theme_mode() == THEME_MODE_DARK else ThemeMode.LIGHT
         Theme.apply_theme_to_widget(self, theme_mode)
+        from utils.empty_state import sync_empty_hint
+        sync_empty_hint(self.placeholder, theme_mode == ThemeMode.DARK)
 
         # 执行频率单选框的圆环为自绘，配色不跟着 QSS 走，随主题一起刷新
         if theme_mode == ThemeMode.DARK:

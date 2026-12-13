@@ -42,11 +42,8 @@ class ProjectTreeView(QTreeView):
         self._tree_state = tree_state.bind_view(self, "project_tree")
 
 
-        self.placeholder_label = QLabel("右键创建用例", self)
-        self.placeholder_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.placeholder_label.setStyleSheet("color: #999; font-size: 16px; background-color: transparent;")
-        self.placeholder_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.placeholder_label.hide()
+        from utils.empty_state import make_empty_hint
+        self.placeholder_label = make_empty_hint("右键创建用例", self)
 
         # 从 palette 层面把 branch 区域的高亮色改成与选中背景一致
         # 否则 QTreeView 会在选中项左侧用 palette.Highlight (#1976d2) 画一条竖条
@@ -121,11 +118,9 @@ class ProjectTreeView(QTreeView):
         else:
             Theme.apply_theme_to_widget(self, theme_mode)
 
-        # 刷新占位标签的背景色（保持透明，让壁纸透出）
-        if theme_mode == ThemeMode.DARK:
-            self.placeholder_label.setStyleSheet("color: #888; font-size: 16px; background-color: transparent;")
-        else:
-            self.placeholder_label.setStyleSheet("color: #999; font-size: 16px; background-color: transparent;")
+        # 空态提示统一走 utils.empty_state，颜色随主题
+        from utils.empty_state import sync_empty_hint
+        sync_empty_hint(self.placeholder_label, theme_mode == ThemeMode.DARK)
 
     def set_model(self, model: ProjectModel):
         self.model_obj = model
