@@ -345,6 +345,13 @@ class SettingsDialog(QDialog):
         self._pkg_page_idx = idx
         idx += 1
 
+        mcp_item = QTreeWidgetItem(["MCP 能力"])
+        mcp_item.setData(0, Qt.ItemDataRole.UserRole, idx)
+        data_root.addChild(mcp_item)
+        self.content_stack.addWidget(self._build_mcp_page())
+        self._mcp_page_idx = idx
+        idx += 1
+
         # ========== 分类：变量 ==========
         var_root = QTreeWidgetItem(["变量"])
         var_root.setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -1714,6 +1721,200 @@ class SettingsDialog(QDialog):
         worker.failed.connect(_on_fail)
         worker.start()
 
+    # ------------------------------------------------------------------
+    # 数据维护：MCP 能力（选择暴露给 AI 的工具组）
+    # ------------------------------------------------------------------
+    def _build_mcp_page(self):
+        from mcp_server import tool_groups as tg
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(14)
+
+        title = QLabel("MCP 能力")
+        title.setObjectName("SettingsPageTitle")
+        layout.addWidget(title)
+
+        subtitle = QLabel(
+            "控制 AI 通过 MCP 能看到哪些工具。未勾选的能力对 AI 完全不可见 —— "
+            "不是「没有权限」，而是它根本不知道这些工具存在。勾选后立即保存。")
+        subtitle.setObjectName("SettingsPageSubtitle")
+        subtitle.setWordWrap(True)
+        layout.addWidget(subtitle)
+
+        self.mcp_summary = QLabel("")
+        self.mcp_summary.setObjectName("mcpSummary")
+        self.mcp_summary.setWordWrap(True)
+        layout.addWidget(self.mcp_summary)
+
+        box = QFrame()
+        box.setObjectName("mcpGroupBox")
+        box_layout = QVBoxLayout(box)
+        box_layout.setContentsMargins(16, 12, 16, 12)
+        box_layout.setSpacing(6)
+
+        counts = tg.group_tool_counts()
+        self.mcp_checks = {}      # 叶子组 -> 复选框
+        self.mcp_parents = {}     # 父组键 -> (父复选框, [叶子组...])
+        self._mcp_loading = True
+
+        for title_text, subgroups in tg.UI_TREE:
+            if not subgroups:
+                # 只有 2 个工具的组不再细分，直接当一个叶子项
+                group = tg.API
+                check = BorderedCheckBox(
+                    f"{title_text}（{counts.get(group, 0)} 个工具）")
+                check.setObjectName("mcpGroupCheck")
+                check.toggled.connect(self._on_mcp_sub_toggled)
+                box_layout.addWidget(check)
+                self.mcp_checks[group] = check
+                continue
+
+            parent_total = sum(counts.get(g, 0) for g in subgroups)
+            parent = BorderedCheckBox(
+                f"{title_text}（{parent_total} 个工具）")
+            parent.setObjectName("mcpGroupCheck")
+            parent.setTristate(True)
+            parent.clicked.connect(
+                lambda _c=False, subs=subgroups: self._on_mcp_parent_toggled(subs))
+            box_layout.addWidget(parent)
+            self.mcp_parents[title_text] = (parent, subgroups)
+
+            for group in subgroups:
+                check = BorderedCheckBox(
+                    f"{tg.GROUP_LABELS.get(group, group)}（{counts.get(group, 0)}）")
+                check.setObjectName("mcpSubCheck")
+                check.toggled.connect(self._on_mcp_sub_toggled)
+                box_layout.addWidget(check)
+                self.mcp_checks[group] = check
+
+        # 15 个叶子组 + 5 个父项在矮窗口里会挤成一团：列表本身放进滚动区，
+        # 标题、汇总、风险提示与结果行留在外面始终可见。
+        self.mcp_scroll = QScrollArea()
+        self.mcp_scroll.setObjectName("mcpScroll")
+        self.mcp_scroll.setWidgetResizable(True)
+        self.mcp_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.mcp_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.mcp_scroll.setWidget(box)
+        self.mcp_scroll.setMinimumHeight(180)
+        layout.addWidget(self.mcp_scroll, 1)
+
+        self.mcp_warn = QLabel(
+            "⚠ 设备运维包含卸载、清空数据、重启等高风险操作，"
+            "且这些操作单发即可，通常人工点两下更快。")
+        self.mcp_warn.setObjectName("mcpWarn")
+        self.mcp_warn.setWordWrap(True)
+        layout.addWidget(self.mcp_warn)
+
+        self.mcp_result = QLabel("")
+        self.mcp_result.setObjectName("mcpResult")
+        self.mcp_result.setWordWrap(True)
+        layout.addWidget(self.mcp_result)
+
+        hint = QLabel("改动会在下次连接时生效：MCP 客户端只在建立连接时"
+                      "读取一次工具清单，重启虫师并重连客户端后生效。")
+        hint.setObjectName("mcpHint")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+
+        self._mcp_loading = False
+        self._load_mcp_checks()
+        return page
+
+    def _load_mcp_checks(self):
+        """按当前配置点亮勾选（不触发自动保存）。"""
+        from mcp_server import tool_groups as tg
+
+        selected = set(tg.read_selected_groups())
+        self._mcp_loading = True
+        try:
+            for group, check in self.mcp_checks.items():
+                check.blockSignals(True)
+                check.setChecked(group in selected)
+                check.blockSignals(False)
+        finally:
+            self._mcp_loading = False
+        self._sync_mcp_parents()
+        self._refresh_mcp_summary()
+        self.mcp_result.setText("")
+
+    def _checked_mcp_groups(self):
+        return [g for g, c in self.mcp_checks.items() if c.isChecked()]
+
+    def _sync_mcp_parents(self):
+        """父项跟随子项：全勾 / 全不勾 / 部分。"""
+        for _title, (parent, subs) in self.mcp_parents.items():
+            checks = [self.mcp_checks[g] for g in subs]
+            checked = sum(1 for c in checks if c.isChecked())
+            parent.blockSignals(True)
+            if checked == 0:
+                parent.setCheckState(Qt.CheckState.Unchecked)
+            elif checked == len(checks):
+                parent.setCheckState(Qt.CheckState.Checked)
+            else:
+                parent.setCheckState(Qt.CheckState.PartiallyChecked)
+            parent.blockSignals(False)
+
+    def _on_mcp_parent_toggled(self, subgroups):
+        """点父项：子项一起打开/关闭。"""
+        checks = [self.mcp_checks[g] for g in subgroups]
+        target = not all(c.isChecked() for c in checks)
+        self._mcp_loading = True
+        try:
+            for check in checks:
+                check.blockSignals(True)
+                check.setChecked(target)
+                check.blockSignals(False)
+        finally:
+            self._mcp_loading = False
+        self._sync_mcp_parents()
+        self._on_mcp_changed()
+
+    def _on_mcp_sub_toggled(self, _checked=False):
+        if self._mcp_loading:
+            return
+        self._sync_mcp_parents()
+        self._on_mcp_changed()
+
+    def _on_mcp_changed(self):
+        """任何勾选变化都立即写盘，不再需要保存按钮。"""
+        from mcp_server import tool_groups as tg
+
+        groups = self._checked_mcp_groups()
+        self._refresh_mcp_summary()
+        if not groups:
+            self.mcp_result.setText("一组都没勾选：已回退为推荐配置。")
+            self.mcp_result.setStyleSheet("")
+        elif tg.save_selected_groups(groups):
+            self.mcp_result.setText("已保存，重启虫师并重连 MCP 客户端后生效。")
+            self.mcp_result.setStyleSheet("")
+        else:
+            self.mcp_result.setText(
+                "保存失败：无法写入 data/mcp_config.json，请检查目录权限。")
+            self.mcp_result.setStyleSheet("font-size: 12px; color: #C62828;")
+
+    def _refresh_mcp_summary(self):
+        from mcp_server import tool_groups as tg
+
+        groups = self._checked_mcp_groups()
+        counts = tg.group_tool_counts()
+        total = sum(counts.values())
+        picked = sum(counts.get(g, 0) for g in groups)
+        tokens = tg.estimate_tokens(groups)
+        full_tokens = tg.estimate_tokens(tg.TOOL_GROUPS)
+        saved = (100 - tokens * 100 // full_tokens) if full_tokens else 0
+        if groups:
+            self.mcp_summary.setText(
+                f"当前将暴露 {picked} / {total} 个工具 · 约 {tokens} tokens"
+                f"（全量约 {full_tokens}，省 {saved}%）")
+        else:
+            self.mcp_summary.setText(
+                f"一组都没勾：下次连接会回退为推荐配置（{picked} / {total} 个工具）")
+        need_warn = any(g.startswith("ops") for g in groups)
+        self.mcp_warn.setVisible(need_warn)
+
     def _build_data_page(self):
         page = QWidget()
         layout = QVBoxLayout(page)
@@ -2201,6 +2402,9 @@ class SettingsDialog(QDialog):
         # 切到数据包页：按当前有没有任务在跑决定按钮可用性
         if idx == getattr(self, "_pkg_page_idx", -1):
             self._refresh_pkg_buttons()
+        # 切到 MCP 能力页：重新按磁盘配置点亮，外部手改过也能看到
+        if idx == getattr(self, "_mcp_page_idx", -1):
+            self._load_mcp_checks()
 
     # ------------------------------------------------------------------
     # 数据加载 / 保存
@@ -2420,6 +2624,8 @@ class SettingsDialog(QDialog):
             danger_pressed = "#96281b"
             # 分隔线：比背景(#2b2d30)略亮一档才能看见，但又不能像系统默认描边那样发白
             bottom_border = "#45494F"
+            # MCP 能力页：风险提示用略亮的橙，深色下才看得清
+            mcp_warn_fg = "#f0a03c"
             scroll_track = "rgba(58, 58, 58, 0.5)"
             scroll_handle = "#666666"
             scroll_handle_hover = "#888888"
@@ -2455,6 +2661,7 @@ class SettingsDialog(QDialog):
             scroll_track = "#e0e0e0"
             scroll_handle = "#c0c0c0"
             scroll_handle_hover = "#a0a0a0"
+            mcp_warn_fg = "#B45309"
 
         self.setStyleSheet(f"""
             #SettingsDialog {{
@@ -2719,6 +2926,68 @@ class SettingsDialog(QDialog):
             #SettingsDialog QPushButton#cleanupDataBtn:pressed {{
                 background-color: #216692;
                 border-color: #216692;
+            }}
+
+            /* ---------- 数据维护：MCP 能力 ---------- */
+            #SettingsDialog QLabel#mcpSummary {{
+                color: {title_color};
+                font-size: 13px;
+                font-weight: 600;
+            }}
+            #SettingsDialog QLabel#mcpHint {{
+                color: {sub_color};
+                font-size: 12px;
+            }}
+            #SettingsDialog QLabel#mcpWarn {{
+                color: {mcp_warn_fg};
+                font-size: 12px;
+            }}
+            #SettingsDialog QLabel#mcpResult {{
+                color: {sub_color};
+                font-size: 12px;
+            }}
+            /* 子项缩进：父项加粗，子项往里收一格 */
+            #SettingsDialog QCheckBox#mcpSubCheck {{
+                margin-left: 20px;
+                font-size: 13px;
+                padding: 3px 0px;
+            }}
+            #SettingsDialog QCheckBox#mcpGroupCheck {{
+                font-size: 13px;
+                font-weight: 600;
+                padding: 4px 0px;
+            }}
+            /* 分组列表滚动区：透明底，细滚动条，避免套一层白框 */
+            #SettingsDialog QScrollArea#mcpScroll {{
+                background: transparent;
+                border: none;
+            }}
+            #SettingsDialog QScrollArea#mcpScroll > QWidget > QWidget {{
+                background: transparent;
+            }}
+            #SettingsDialog QScrollArea#mcpScroll QScrollBar:vertical {{
+                background: transparent;
+                width: 6px;
+                margin: 0px;
+            }}
+            #SettingsDialog QScrollArea#mcpScroll QScrollBar::handle:vertical {{
+                background: {scroll_handle};
+                border-radius: 3px;
+                min-height: 24px;
+            }}
+            #SettingsDialog QScrollArea#mcpScroll QScrollBar::handle:vertical:hover {{
+                background: {scroll_handle_hover};
+            }}
+            #SettingsDialog QScrollArea#mcpScroll QScrollBar::add-line:vertical,
+            #SettingsDialog QScrollArea#mcpScroll QScrollBar::sub-line:vertical,
+            #SettingsDialog QScrollArea#mcpScroll QScrollBar::add-page:vertical,
+            #SettingsDialog QScrollArea#mcpScroll QScrollBar::sub-page:vertical {{
+                background: none;
+                height: 0px;
+            }}
+            #SettingsDialog QFrame#mcpGroupBox {{
+                border: 1px solid {nav_border};
+                border-radius: 6px;
             }}
 
             /* ---------- 危险操作按钮（移除壁纸） ---------- */

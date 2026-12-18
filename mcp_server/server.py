@@ -4065,15 +4065,18 @@ async def voice_settings_update(engine: Optional[str] = None,
 
 
 def _apply_tool_groups() -> None:
-    """按 `--tools=` / 配置文件过滤 tools/list；默认 full，行为不变。"""
+    """按 `--tools=` / 配置文件过滤 tools/list；默认 assist（自动化+语音+知识库）。"""
     known = set(server._tool_manager._tools)
     enabled, source, warnings = tool_groups.resolve(sys.argv[1:], known)
     for name in sorted(known - enabled):
         server.remove_tool(name)
-    logging.getLogger("mcp_server").info(
-        "MCP 工具：%s，暴露 %d/%d 个", source, len(enabled), len(known))
+    logger = logging.getLogger("mcp_server")
+    logger.info("MCP 工具：%s，暴露 %d/%d 个", source, len(enabled), len(known))
+    if enabled != known:
+        logger.info("如需设备运维 / 性能 / 接口，加 --tools=full 或在 "
+                    "data/mcp_config.json 里把 profile 设为 full")
     for warning in warnings:
-        logging.getLogger("mcp_server").warning("MCP 工具分组：%s", warning)
+        logger.warning("MCP 工具分组：%s", warning)
 
 
 def main():
