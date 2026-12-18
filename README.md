@@ -813,10 +813,17 @@ for loop in 1..循环次数:
   `knowledge_delete_note`（删除需授权）
 - 语音设置：`voice_settings_get` / `voice_settings_update`，覆盖引擎、音色、输出设备、
   语速、循环次数、唤醒词与回执验证；只写传入字段，`verify` 为浅合并
-- 工具分组（opt-in）：默认仍暴露全部 73 个；需要省 token 时用 `--tools=core`（16 个）/
-  `--tools=core,gen`，或在 `data/mcp_config.json` 写
-  `{"tools": {"profile": "core", "add": [], "remove": []}}`。组分为 core / gen / ops / content，
-  优先级 `--tools=` > 配置文件 > 默认 full；未标注组的新工具自动归 core。
+- 工具分组：默认只暴露 9 个叶子组（`assist`，44 个工具、约 6900 tokens）——
+  自动化 5 个（设备与控件 / 用例执行 / 用例编辑 / 套件与元素 / 报告与分析）、
+  语音 2 个（用例与播报 / 语音设置）、知识库 2 个（浏览与读取 / 新建与删除）。
+  接口（2 个）与设备运维 5 个（设备信息与文件 / 日志与录屏 / 性能采集与基线 /
+  压测与网络 / 应用与系统）默认不给 AI —— 单发操作人工更快，且卸载 / 清数据 / 重启
+  交给 AI 的风险与收益不成正比。需要时在「设置 → 数据维护 → MCP 能力」按子项勾选
+  （父项三态全选/全不选，勾选即保存，重启并重连 MCP 客户端后生效），或在
+  `data/mcp_config.json` 写 `{"tools": {"groups": ["device", "case", "ops_perf"]}}`；
+  命令行 `--tools=full` 可临时全开。父组名 auto / voice / kb / ops 仍可用；
+  预设 assist / auto / full（core、standard、gen、content 为旧配置的兼容别名）；
+  优先级 `--tools=` > 配置文件 > 默认 assist。未标注组的新工具自动归入默认档。
 - 设备影响型操作统一生成 `run_id` 并落 `data/mcp_jobs/<run_id>.json`；执行期间其他工具返回
   `DEVICE_BUSY`（`device_list` / `adb_device_info` 与任务查询/停止工具除外），避免并发抢占设备
 - `run_case` / `run_suite` / `save_case` 默认拒绝危险步骤：`app_mgr` 的清空数据、安装、卸载、

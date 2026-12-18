@@ -579,9 +579,17 @@ class HelpView(QFrame):
                         <code>perf_stop</code> 支持 cpu / mem / fps / traffic 与
                         sys_mem / netdev / iotop 探针，默认 60 分钟；<code>tcpdump_start</code> /
                         <code>tcpdump_stop</code> 支持过滤与时长 / 大小上限，需要设备 root。</li>
-                    <li>工具分组（opt-in）：默认暴露全部 73 个；需要省 token 时用
-                        <code>--tools=core</code>（16 个）或 <code>data/mcp_config.json</code> 的
-                        <code>{{"tools": {{"profile": "core"}}}}</code>。组分为 core / gen / ops / content。</li>
+                    <li>工具分组：默认只暴露 9 个叶子组共 44 个工具 —— 自动化 5 组
+                        （设备与控件 / 用例执行 / 用例编辑 / 套件与元素 / 报告与分析）、
+                        语音 2 组（用例与播报 / 语音设置）、知识库 2 组（浏览与读取 /
+                        新建与删除）。接口与设备运维（设备信息与文件 / 日志与录屏 /
+                        性能采集与基线 / 压测与网络 / 应用与系统）默认不给 AI，需要时在
+                        「设置 → 数据维护 → MCP 能力」按子项勾选（父项三态全选，勾选即保存），
+                        或直接用 <code>--tools=full</code> / <code>data/mcp_config.json</code> 写
+                        <code>{{"tools": {{"groups": ["device", "case", "ops_perf"]}}}}</code>。
+                        改完需重启虫师并重连 MCP 客户端。</li>
+                    <li>接口自动化：<code>api_list</code> / <code>api_run</code> 默认关闭，
+                        需要时在「MCP 能力」页勾选「接口自动化」。</li>
                     <li>弱网：<code>weak_net_apply</code> / <code>weak_net_clear</code> 支持延迟、
                         丢包与带宽限制；需要 root 和 <code>allow_destructive=true</code>，
                         TTL 到期会在设备端自动清除。</li>

@@ -203,7 +203,7 @@
     <div class="links">
       <a href="#s1">一、待办与扩展方向（按改动量与依赖排序）</a>
       <a href="#s2">二、macOS 移植注意事项</a>
-      <a href="#s3">三、MCP 工具分组与 Token 预算（体验中）</a>
+      <a href="#s3">三、MCP 工具分组与 Token 预算（已落地）</a>
       <a href="#s4">四、发版剩余风险与待办</a>
       <a href="#s5">五、变量能力：自动化与语音播报对照</a>
       <a href="#s6">六、未来扩展方向（1.6.12 之后）</a>
@@ -805,36 +805,63 @@ def after(ctx):
 
   <!-- ============ 三、MCP 工具分组与 Token 预算 ============ -->
   <section class="chapter" id="s3">
-    <h2><span class="num">3</span>MCP 工具分组与 Token 预算 <span class="tag part">🧪 opt-in 体验中（默认 full）</span></h2>
+    <h2><span class="num">3</span>MCP 工具分组与 Token 预算 <span class="tag done">✅ 已落地 2026-12-14</span></h2>
     <p class="small" style="margin-top:0">
-      MCP 工具从最早的 16 个最小闭环做到 76 个之后出现一个新问题：<b>工具清单是常驻成本</b>。
+      MCP 工具从最早的 16 个做到 76 个之后出现一个新问题：<b>工具清单是常驻成本</b>。
       客户端每次连上来都会把全部工具的 schema 注入上下文，不管这一轮用不用得上。
-      本章给出按需分组、配额与可发现性的完整方案 —— 实测数据全部来自真实的 <code>tools/list</code> 响应，不是估算。
-      <b>落地采用 B</b>：默认仍暴露全部（当前 76 个），需要省 token 的用户主动用
-      <code>--tools=core</code> 或配置文件收窄；先收集真实使用数据，再决定是否把 <code>core</code> 设为默认。<b>当前仍在体验 opt-in 分组，默认 full 不变</b>；等真实使用数据足够后再评估。
-      <b>1.6.0 发布版当时实测 73 个</b>；2026-11-29 补了三个步骤工具后复测为 76 个
-      （数字同口径，见下表）。<b>发布版</b>的 <code>tools/list</code> 客户端当前指向
-      <code>D:\虫师\虫师-mcp.exe</code>（发布数据），不是开发目录副本。
+      本章给出按需分组、配额与可发现性的完整方案 —— 数据全部来自真实的 <code>tools/list</code> 响应。
     </p>
 
     <div class="card">
+      <h3>〇、体验结论（2026-12-14）：只保留「AI 真能替人干重活」的三类</h3>
+      <p>经过 1.6.x 几轮真机使用，实际高频的只有三类，其余基本用不上：</p>
+      <table>
+        <thead><tr><th style="width:22%">保留</th><th>为什么值得给 AI</th><th style="width:16%">实测频率</th></tr></thead>
+        <tbody>
+          <tr><td><b>自动化（auto）</b></td>
+              <td>写用例、改步骤、拆循环、跑套件、看报告 —— 一条用例几十步，人工点卡片的时间远超跟 AI 对话。
+                  内部再拆成设备与控件 / 用例执行 / 用例编辑 / 套件与元素 / 报告与分析 5 个子组，可单独勾选</td>
+              <td>最高</td></tr>
+          <tr><td><b>语音（voice）</b></td>
+              <td>播报文案与回执配置量大且重复，AI 一次能改一批；播报本身还可当「车载语音链路」的验证手段</td>
+              <td>中</td></tr>
+          <tr><td><b>知识库（kb）</b></td>
+              <td>把现场结论沉淀成笔记的价值高，但人工整理最费时；AI 能把日志/失败现场直接写成结构化笔记</td>
+              <td>中</td></tr>
+        </tbody>
+      </table>
+      <p><b>不保留（默认不暴露）</b>：ADB 运维（安装/卸载/清数据/重启/Monkey/录屏/抓包/弱网/hprof）、
+        性能采集与基线、logcat 流式读取。原因是<b>这些操作单发即可、人工点两下更快</b>，
+        而且风险高（重启、卸载、清数据），交给 AI 的收益与风险不成正比。</p>
+      <p class="small">结论落到分组上：<b>新增 <code>assist</code> 预设</b>（自动化 5 个子组 + 语音 2 个子组 + 知识库 2 个子组），
+        并把默认 profile 从 <code>full</code> 切到 <code>assist</code>。原来的
+        <code>core / gen / ops / content</code> 保留为兼容别名，不再是推荐入口。</p>
+      <div class="tip">⚠️ <b>切换默认值的影响</b>：不在清单里的工具对模型是<b>静默消失</b>（不能调、也不知道存在）。
+        所以切换时要给一条明确的回退路径：<code>--tools=full</code> 或
+        <code>data/mcp_config.json</code> 里写 <code>{"tools": {"profile": "full"}}</code>，
+        并在启动日志与 README 里写清「全量模式怎么开」。</div>
+    </div>
+
+    <div class="card">
       <h3>一、问题：76 个工具的固定成本</h3>
-      <p>实测（<code>mcp_server/server.py</code>，2026-11-29）：</p>
+      <p>实测（<code>mcp_server/server.py</code>，2026-12-14 重新测量，schema 体积沿用上次口径但按当前代码复测）：</p>
       <table>
         <tr><th style="width:34%">指标</th><th>数值</th></tr>
-        <tr><td>工具数</td><td>76（+3：<code>step_list</code> / <code>step_edit</code> / <code>step_loop</code>）</td></tr>
-        <tr><td>description 总长</td><td>2383 字符（占 8%）</td></tr>
-        <tr><td>inputSchema 总长</td><td>26741 字符（占 <b>92%</b>）</td></tr>
-        <tr><td>合计</td><td>29124 字符 ≈ <b>11650 tokens</b>（按 2.5 字符/token 估）</td></tr>
+        <tr><td>工具数</td><td>76（含 <code>step_list</code> / <code>step_edit</code> / <code>step_loop</code>）</td></tr>
+        <tr><td>description 总长</td><td>2383 字符（占 9%）</td></tr>
+        <tr><td>inputSchema 总长</td><td>24348 字符（占 <b>91%</b>）</td></tr>
+        <tr><td>合计</td><td>26731 字符 ≈ <b>10692 tokens</b>（按 2.5 字符/token 估）</td></tr>
       </table>
       <p><b>两个后果</b>：① 按 token 计费的客户端每轮都在为这 1 万 token 付费；
         ② 工具越多，模型选错工具的概率越高 —— 面对 <code>run_case</code> / <code>run_suite</code> /
         <code>explore_and_draft</code> / <code>save_case</code> 这几个名字相近的工具，判断成本是实打实的。</p>
-      <p><b>为什么不能靠压缩 schema 省</b>：92% 的体积来自参数结构，而参数结构由功能决定；
+      <p><b>为什么不能靠压缩 schema 省</b>：91% 的体积来自参数结构，而参数结构由功能决定；
         改 key 名或省略字段说明会破坏协议兼容性。唯一有效的杠杆是<b>少暴露工具</b>。</p>
-      <p><b>单个体积 Top 6</b>（合计 5707 字符，占全量 21%）：<code>perf_start</code> 1111 ·
-        <code>tap</code> 965 · <code>assert</code> 958 · <code>input_text</code> 917 ·
-        <code>monkey_start</code> 911 · <code>run_case</code> 845（字符）。</p>
+      <p><b>单个体积 Top 8</b>（合计 6303 字符，占全量 24%）：
+        <code>perf_start</code> 1007 · <code>tap</code> 874 · <code>assert</code> 870 ·
+        <code>input_text</code> 829 · <code>monkey_start</code> 829 ·
+        <code>run_case</code> 772 · <code>voice_settings_update</code> 745 ·
+        <code>save_case</code> 694（字符）。</p>
       <div class="tip">💡 <b>一个容易被忽略的点</b>：Anthropic 系客户端支持 prompt caching，
         工具清单这种固定前缀会被缓存（约 5 分钟 TTL），重复调用时成本会显著下降。
         所以省 token 的收益取决于客户端 —— 但<b>「工具太多导致选错」是缓存解决不了的</b>，
@@ -842,139 +869,218 @@ def after(ctx):
     </div>
 
     <div class="card">
-      <h3>二、分组方案（四组，实测配比接近 1:1:1）</h3>
+      <h3>二、新分组：assist 为默认，五个大类都可下钻到子项</h3>
+      <p>设置页按「三态父项 + 子项」展示：父项一键全选/全不选，子项可单独勾选。
+        配置里存的是<b>叶子组列表</b>，勾选即保存，没有保存按钮。</p>
       <table>
-        <tr><th style="width:12%">组</th><th style="width:8%">数量</th><th style="width:12%">字符</th>
-            <th style="width:10%">≈tokens</th><th>包含工具</th></tr>
+        <tr><th style="width:9%">父项</th><th style="width:13%">叶子组</th><th style="width:6%">数量</th>
+            <th style="width:8%">字符</th><th style="width:8%">≈tokens</th><th>包含工具</th></tr>
         <tr>
-          <td><b>core</b><br><span class="small">opt-in 常用</span></td><td>17</td><td>8430</td><td><b>3372</b></td>
+          <td rowspan="5"><b>自动化</b><br><span class="small">35 个 · 5702</span></td>
+          <td><b>device</b> 设备与控件</td><td>11</td><td>5450</td><td>2180</td>
           <td><code>device_list</code> <code>screenshot</code> <code>ui_find</code> <code>ui_dump</code>
               <code>tap</code> <code>input_text</code> <code>swipe</code> <code>press_key</code>
-              <code>launch_app</code> <code>wait_until</code> <code>assert</code>
-              <code>list_cases</code> <code>run_case</code> <code>run_case_status</code>
-              <code>run_case_stop</code> <code>run_suite</code> <code>step_list</code></td>
+              <code>launch_app</code> <code>wait_until</code> <code>assert</code></td>
         </tr>
         <tr>
-          <td><b>gen</b><br><span class="small">按需</span></td><td>3</td><td>1209</td><td>484</td>
-          <td><code>explore_and_draft</code> <code>draft_status</code> <code>save_case</code></td>
+          <td><b>case</b> 用例执行</td><td>5</td><td>1919</td><td>768</td>
+          <td><code>list_cases</code> <code>run_case</code> <code>run_case_status</code>
+              <code>run_case_stop</code> <code>run_suite</code></td>
         </tr>
         <tr>
-          <td><b>ops</b><br><span class="small">按需</span></td><td>30</td><td>9415</td><td>3766</td>
-          <td><code>adb_pull</code> <code>adb_push</code> <code>adb_device_info</code> <code>adb_logcat_snapshot</code>
-              <code>logcat_start</code> <code>logcat_read</code> <code>logcat_stop</code>
-              <code>perf_start</code> <code>perf_stop</code> <code>perf_status</code> <code>perf_sessions</code>
-              <code>perf_report</code> <code>perf_compare</code> <code>perf_baseline_save</code>
-              <code>perf_baseline_delete</code> <code>perf_baselines</code>
-              <code>monkey_start</code> <code>monkey_status</code> <code>monkey_stop</code>
-              <code>tcpdump_start</code> <code>tcpdump_stop</code>
-              <code>screenrecord_start</code> <code>screenrecord_stop</code>
-              <code>weak_net_apply</code> <code>weak_net_clear</code> <code>hprof_dump</code>
-              <code>device_reboot</code> <code>app_install</code> <code>app_uninstall</code>
-              <code>app_clear_data</code></td>
-        </tr>
-        <tr>
-          <td><b>content</b><br><span class="small">按需</span></td><td>26</td><td>10070</td><td>4028</td>
-          <td><code>case_copy</code> <code>case_rename</code> <code>case_delete</code>
+          <td><b>edit</b> 用例编辑</td><td>11</td><td>4564</td><td>1826</td>
+          <td><code>explore_and_draft</code> <code>draft_status</code> <code>save_case</code>
+              <code>step_list</code> <code>step_edit</code> <code>step_loop</code>
               <code>step_update</code> <code>step_move</code>
-              <code>step_edit</code> <code>step_loop</code>
-              <code>suite_save</code> <code>suite_delete</code> <code>suite_list</code>
-              <code>element_upsert</code> <code>element_list</code>
-              <code>api_run</code> <code>api_list</code>
-              <code>knowledge_list</code> <code>knowledge_read</code> <code>knowledge_upsert_note</code>
-              <code>knowledge_delete_note</code>
-              <code>report_list</code> <code>report_read</code>
-              <code>voice_list_cases</code> <code>voice_speak</code> <code>voice_verify</code>
-              <code>voice_settings_get</code> <code>voice_settings_update</code>
-              <code>ai_analyze_failure</code></td>
+              <code>case_copy</code> <code>case_rename</code> <code>case_delete</code></td>
         </tr>
-        <tr><td colspan="2"><b>合计</b></td><td>76</td><td>29124</td><td>11650</td></tr>
+        <tr>
+          <td><b>asset</b> 套件与元素</td><td>5</td><td>1411</td><td>564</td>
+          <td><code>suite_list</code> <code>suite_save</code> <code>suite_delete</code>
+              <code>element_list</code> <code>element_upsert</code></td>
+        </tr>
+        <tr>
+          <td><b>report</b> 报告与分析</td><td>3</td><td>912</td><td>365</td>
+          <td><code>report_list</code> <code>report_read</code> <code>ai_analyze_failure</code></td>
+        </tr>
+        <tr>
+          <td rowspan="2"><b>语音播报</b><br><span class="small">5 个 · 678</span></td>
+          <td><b>voice_use</b> 用例与播报</td><td>3</td><td>847</td><td>339</td>
+          <td><code>voice_list_cases</code> <code>voice_speak</code> <code>voice_verify</code></td>
+        </tr>
+        <tr>
+          <td><b>voice_cfg</b> 语音设置</td><td>2</td><td>847</td><td>339</td>
+          <td><code>voice_settings_get</code> <code>voice_settings_update</code></td>
+        </tr>
+        <tr>
+          <td rowspan="2"><b>知识库</b><br><span class="small">4 个 · 557</span></td>
+          <td><b>kb_read</b> 浏览与读取</td><td>2</td><td>507</td><td>203</td>
+          <td><code>knowledge_list</code> <code>knowledge_read</code></td>
+        </tr>
+        <tr>
+          <td><b>kb_write</b> 新建与删除</td><td>2</td><td>886</td><td>354</td>
+          <td><code>knowledge_upsert_note</code> <code>knowledge_delete_note</code></td>
+        </tr>
+        <tr>
+          <td><b>接口自动化</b><br><span class="small">2 个 · 283</span></td>
+          <td><b>api</b>（不细分）</td><td>2</td><td>707</td><td>283</td>
+          <td><code>api_list</code> <code>api_run</code></td>
+        </tr>
+        <tr>
+          <td rowspan="5"><b>设备运维</b><br><span class="small">30 个 · 3472</span></td>
+          <td><b>ops_info</b> 设备信息与文件</td><td>4</td><td>813</td><td>325</td>
+          <td><code>adb_device_info</code> <code>adb_logcat_snapshot</code>
+              <code>adb_pull</code> <code>adb_push</code></td>
+        </tr>
+        <tr>
+          <td><b>ops_log</b> 日志与录屏</td><td>5</td><td>1150</td><td>460</td>
+          <td><code>logcat_start</code> <code>logcat_read</code> <code>logcat_stop</code>
+              <code>screenrecord_start</code> <code>screenrecord_stop</code></td>
+        </tr>
+        <tr>
+          <td><b>ops_perf</b> 性能采集与基线</td><td>9</td><td>2643</td><td>1057</td>
+          <td><code>perf_start</code> <code>perf_status</code> <code>perf_stop</code>
+              <code>perf_sessions</code> <code>perf_report</code> <code>perf_compare</code>
+              <code>perf_baseline_save</code> <code>perf_baseline_delete</code>
+              <code>perf_baselines</code></td>
+        </tr>
+        <tr>
+          <td><b>ops_stress</b> 压测与网络</td><td>7</td><td>2616</td><td>1046</td>
+          <td><code>monkey_start</code> <code>monkey_status</code> <code>monkey_stop</code>
+              <code>tcpdump_start</code> <code>tcpdump_stop</code>
+              <code>weak_net_apply</code> <code>weak_net_clear</code></td>
+        </tr>
+        <tr>
+          <td><b>ops_app</b> 应用与系统</td><td>5</td><td>1459</td><td>584</td>
+          <td><code>app_install</code> <code>app_uninstall</code> <code>app_clear_data</code>
+              <code>hprof_dump</code> <code>device_reboot</code></td>
+        </tr>
+        <tr><td colspan="2"><b>合计</b></td><td>76</td><td>26731</td><td>10692</td></tr>
       </table>
       <p style="margin-top:12px"><b>各档位的实际预算</b></p>
       <table>
-        <tr><th style="width:30%">档位</th><th style="width:14%">工具数</th><th style="width:14%">≈tokens</th><th>相对 full</th></tr>
-        <tr><td><code>core</code>（opt-in）</td><td>17</td><td><b>3372</b></td><td><b>−71%</b></td></tr>
-        <tr><td><code>core,gen</code></td><td>20</td><td>3856</td><td>−67%</td></tr>
-        <tr><td><code>core,ops</code></td><td>47</td><td>7138</td><td>−39%</td></tr>
-        <tr><td><code>core,content</code></td><td>43</td><td>7400</td><td>−36%</td></tr>
-        <tr><td><code>full</code></td><td>76</td><td>11650</td><td>—</td></tr>
+        <tr><th style="width:36%">档位</th><th style="width:12%">工具数</th><th style="width:12%">≈tokens</th><th>相对 full</th></tr>
+        <tr><td><code>assist</code>（<b>默认</b>）</td><td>44</td><td><b>6937</b></td><td><b>−35%</b></td></tr>
+        <tr><td><code>auto</code>（5 个自动化子组）</td><td>35</td><td>5702</td><td>−47%</td></tr>
+        <tr><td><code>device</code> + <code>case</code>（只跑用例）</td><td>16</td><td>2948</td><td>−72%</td></tr>
+        <tr><td><code>ops_perf</code> 单组（只看性能）</td><td>9</td><td>1057</td><td>−90%</td></tr>
+        <tr><td><code>voice_use</code> 单组（只播报）</td><td>3</td><td>339</td><td>−97%</td></tr>
+        <tr><td><code>full</code></td><td>76</td><td>10692</td><td>—</td></tr>
       </table>
+      <p class="small">下钻的价值：一次会话通常只碰一条链路 —— 只播报（339 tokens）、
+        只看性能（1057）、只跑用例（2948）都比整包便宜一个量级。拆分的边界按「一次会话里
+        会连着用的动作」划，不按工具名前缀。</p>
     </div>
 
     <div class="card">
       <h3>三、配置方式与优先级</h3>
       <p>命令行参数写在客户端的 <code>mcpServers</code> 里，改一次要重开客户端，很别扭。
         所以主入口放在虫师自己的配置文件里，命令行只做临时覆盖。</p>
-      <pre style="margin:8px 0;padding:12px 14px;background:#f6f8fb;border:1px solid var(--border);border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.6;font-family:Consolas,'Courier New',monospace;color:#2c3e50">// &lt;安装目录&gt;\data\mcp_config.json（可选；不写 = full）
+      <pre style="margin:8px 0;padding:12px 14px;background:#f6f8fb;border:1px solid var(--border);border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.6;font-family:Consolas,'Courier New',monospace;color:#2c3e50">// &lt;安装目录&gt;\data\mcp_config.json（可选；不写 = assist）
 // 发布版为 D:\虫师\data\mcp_config.json；开发目录为 D:\AndroidAutoTest\data\mcp_config.json
 {
   "tools": {
-    "profile": "core",          // core | standard | full
-    "add": ["gen", "ops"],      // 在 profile 基础上追加的组
-    "remove": ["monkey_start"]  // 从结果里摘掉的单工具（组名也可）
+    "profile": "assist",          // assist | auto | full | core | standard
+    "add": ["api"],               // 在 profile 基础上追加的组
+    "remove": ["monkey_start"]    // 从结果里摘掉的单工具（组名也可）
   }
 }</pre>
-      <p><b>优先级</b>：命令行 <code>--tools=</code> &gt; 配置文件 &gt; 默认 <code>full</code>。
-        这样三种人都照顾到了：</p>
+      <p><b>优先级</b>：命令行 <code>--tools=</code> &gt; 配置文件 &gt; 默认 <code>assist</code>。</p>
       <ul>
-        <li><b>不配的人</b>：什么都不用管，就是 <code>full</code>（当前 76 个）</li>
-        <li><b>阶段性调整的人</b>：在 <code>data/mcp_config.json</code> 里改一行，下次连接生效，<b>不碰客户端配置</b></li>
-        <li><b>临时覆盖的人</b>：命令行 <code>--tools=core,gen,-save_case</code></li>
+        <li><b>不配的人</b>：默认 <code>assist</code>（44 个），覆盖自动化 + 语音 + 知识库</li>
+        <li><b>阶段性调整的人</b>：改 <code>data/mcp_config.json</code> 一行，下次连接生效，<b>不碰客户端配置</b></li>
+        <li><b>要全量的人</b>：<code>--tools=full</code>，或配置里 <code>"profile": "full"</code></li>
       </ul>
-      <p><b>命令行语法</b>（与配置文件等价）：
-        <code>--tools=core,gen,ops</code>（组叠加）、<code>--tools=-monkey_start</code>（从 full 排除单工具）、
-        <code>--tools=full</code>（全开）。启动日志会打印实际暴露数量，例如
-        <code>MCP 工具：命令行 --tools=core，暴露 17/76 个</code>。</p>
-      <p><b>预设定义</b>：<code>core</code> = core；<code>standard</code> = core + content；
-        <code>full</code> = 全部（默认）。<code>standard</code> 是给「既要执行、也要维护用例」的场景用的。</p>
-      <p class="small">配置文件是<b>可选</b>的：不存在时按默认 <code>full</code>；不会在启动时自动生成，
-        需要收窄时手工创建 <code>data/mcp_config.json</code> 即可。</p>
+      <p><b>命令行语法</b>：<code>--tools=assist,api</code>（组叠加）、
+        <code>--tools=-monkey_start</code>（从默认档排除单工具）、<code>--tools=full</code>（全开）。
+        启动日志会打印实际暴露数量，例如 <code>MCP 工具：配置 profile=assist，暴露 44/76 个</code>。</p>
+      <p><b>预设定义</b></p>
+      <table>
+        <tr><th style="width:16%">预设</th><th style="width:38%">包含</th><th>适用</th></tr>
+        <tr><td><code>assist</code>（默认）</td><td>5 个自动化子组 + voice_use + voice_cfg + kb_read + kb_write</td><td>日常让 AI 写用例、改语音、整理知识</td></tr>
+        <tr><td><code>auto</code></td><td>5 个自动化子组（device / case / edit / asset / report）</td><td>只要 AI 帮忙做自动化，语音/知识库自己维护</td></tr>
+        <tr><td><code>full</code></td><td>全部 15 个叶子组</td><td>需要 AI 直接操作设备、跑性能、抓包</td></tr>
+        <tr><td><code>core</code> / <code>standard</code></td><td>auto / auto + kb_read + kb_write</td><td>旧预设的兼容别名，不再推荐</td></tr>
+      </table>
+      <p class="small">配置文件是<b>可选</b>的：不存在时按默认 <code>assist</code>；不会在启动时自动生成，
+        需要调整时手工创建 <code>data/mcp_config.json</code> 即可。</p>
     </div>
 
     <div class="card">
-      <h3>四、可发现性：主动收窄后，怎么让人找得到</h3>
+      <h3>四、可发现性：默认收窄后，怎么让人找得到</h3>
       <p><b>先讲清机制</b>：MCP 客户端在连接时向 server 要一次工具清单，把清单连同参数说明注入模型上下文。
         模型能用的<b>只有清单上的东西</b>；不在清单上的，它不但调不了，而且<b>根本不知道存在</b> ——
         这不是「没权限」（会说需要授权），而是「不知道」（会让用户手动操作）。</p>
-      <p><b>B 方案下默认是 full</b>，<code>gen</code> 一直在清单里，不存在「找不到」的问题；
-        只有用户主动切到 <code>core</code> 且没有 <code>add: ["gen"]</code> 时才会遇到。
-        对这类用户，当前补偿方式是<b>文档 + 启动日志</b>：</p>
+      <p>默认切成 <code>assist</code> 后，<b>运维类工具确实会静默消失</b>，所以补偿要具体：</p>
       <ul>
-        <li>README / 帮助中心写明四个组分别包含什么，以及「需要现场生成用例时加 <code>gen</code>」；</li>
-        <li>启动日志打印 <code>MCP 工具：配置 profile=core，暴露 17/76 个</code>，
-          用户能立刻看出自己收窄了哪些能力。</li>
+        <li><b>启动日志</b>：打印 <code>MCP 工具：默认 assist，暴露 44/76 个；如需设备运维/性能，加 --tools=full</code>；</li>
+        <li><b>README / 帮助中心</b>：写清五个组各含什么，以及「哪些操作故意不给 AI」的理由；</li>
+        <li><b>设置页 MCP 区块</b>（建议）：显示当前 profile 与工具数，提供「全量模式」勾选，直接写 <code>mcp_config.json</code>，
+          用户不必手编 JSON；</li>
+        <li><b>工具内提示</b>：<code>run_case</code> 失败时若涉及设备状态，返回文案里提示
+          「深度排查可用性能/抓包（需 --tools=full）」—— 只在错误路径提示，不占常规 token。</li>
       </ul>
-      <p class="small">没有往 <code>list_cases</code> / <code>run_case</code> 的 description 里加提示：
-        那会改变已实测的 schema 预算，而且默认 full 时并不需要。如果以后把 <code>core</code> 改成默认，
-        再把「缺少用例时提示开启 gen」补进 description。</p>
-      <div class="example">💡 <b>打个比方：</b>工具清单就是工作台面上摆出来的工具。默认全摆在台面上；
-        用户自己把三件收进抽屉时，我们至少在抽屉上贴张字条（文档 + 启动日志）。</div>
+      <p class="small">不做「运行中动态加载」（<code>tools/list_changed</code>）：客户端实现参差，
+        常见「列表刷新了、模型还在用旧的」，改配置重启一次反而确定。</p>
+      <div class="example">💡 <b>打个比方：</b>工具清单就是工作台面上摆出来的工具。
+        以前全摆在台面上（76 件，每轮都要看一眼）；现在只摆常用的 44 件，
+        剩下的收进抽屉，抽屉上贴张字条（启动日志 + 设置页开关）告诉你怎么拉开。</div>
     </div>
 
     <div class="card">
       <h3>五、设计决策记录（为什么这样，为什么不那样）</h3>
-      <p><b>① 为什么 B 保留 <code>full</code> 默认</b>：不在清单里的工具对模型是<b>静默消失</b>
-        （既不能调，也不知道存在），而 1.6.0 本身已经有 MCP 接入、weditor 下线、依赖大改等变更；
-        默认切 core 会把「省 token」与「工具突然不见了」混在一起，很难归因。
-        先用 opt-in 收集真实使用数据，再决定是否改默认。
-        至于 <code>core</code> 本身为什么不含 <code>gen</code>：用例总量有上限、集中在项目初期，
-        中后期以回归和零星补充为主；1173 字符（全量 11%）换一个阶段性能力不划算 —— 这是
-        「切 core 时」的取舍，不是当前默认。</p>
-      <p><b>② 为什么不按工具名前缀自动分组</b>：现有命名是动词开头
-        （<code>list_cases</code> / <code>save_case</code> / <code>run_case</code> /
-        <code>explore_and_draft</code> / <code>press_key</code> / <code>launch_app</code>），
+      <p><b>① 为什么现在才敢改默认</b>：1.6.0 时不改默认，是因为同期还有 MCP 接入、weditor 下线、
+        依赖大改；把「省 token」和「工具突然不见了」混在一起很难归因。
+        现在用了几轮，<b>真实使用数据已经说明运维类几乎不用</b>，改默认的风险可以承受。</p>
+      <p><b>② 为什么保留旧四组而不是删掉</b>：已有用户可能在 <code>mcp_config.json</code> 里写了
+        <code>core</code> / <code>standard</code>；直接删会让配置报「未知 profile」并回退 full，
+        反而暴露更多工具。保留为兼容别名，文档里标注「不再推荐」。</p>
+      <p><b>③ 为什么 <code>api</code> 单独成组、默认不进 assist</b>：接口自动化与 UI 自动化的资产、
+        执行链路都独立；需要的人加一个 <code>add: ["api"]</code> 即可，不需要的人少 283 tokens。</p>
+      <p><b>④ 为什么把 <code>element_*</code> 放进 asset 子组</b>：改用例时经常要顺手补元素定位；
+        与套件同在「资产」这一层，勾了编辑的人一般也会勾资产。</p>
+      <p><b>⑤ 为什么自动化要拆成 5 个子组</b>：实测「只跑用例」和「改用例」是两类不同的会话 ——
+        只要执行的人不需要 11 个编辑工具（1800 tokens）。拆开之后
+        <code>device</code> + <code>case</code> 只有约 2950 tokens，比整包自动化再省 48%。
+        拆分的边界按「一次会话里会连着用的动作」划，不按工具名前缀。</p>
+      <p><b>⑥ 为什么不按工具名前缀自动分组</b>：现有命名是动词开头
+        （<code>list_cases</code> / <code>save_case</code> / <code>run_case</code>），
         按 <code>_</code> 前缀分会碎成 26 个组、其中 13 个各只有 1 个工具。
         所以必须<b>显式标注组</b>（当前维护一张 <code>mcp_server/tool_groups.py</code> 映射表）。
-        兜底防烂：未标注的工具自动进 <code>core</code>，不会变成「找不到」；
-        当前 76 个工具均已标注，启动日志会打印实际暴露数量。</p>
-      <p><b>③ 为什么不做运行时动态增删</b>（<code>notifications/tools/list_changed</code>）：
-        协议支持，但客户端实现参差，常见「列表刷新了、模型还在用旧的」；收益远小于麻烦，
-        改配置后重连一次反而确定。</p>
-      <p><b>④ 为什么不做懒加载</b>（先给 8 个，模型需要时调 <code>request_tools</code> 加载更多）：
+        兜底防烂：未标注的工具自动进默认档，不会变成「找不到」。</p>
+      <p><b>⑦ 为什么不做懒加载</b>（先给 8 个，模型需要时调 <code>request_tools</code> 加载更多）：
         多一轮往返，且多数模型不会主动去加载，「不知道自己不知道」的问题反而更严重。</p>
     </div>
 
     <div class="card">
-      <h3>六、由此发现的一个新能力：跑完回存</h3>
+      <h3>六、落地清单（改代码时照这个做）</h3>
+      <ol>
+        <li><code>mcp_server/tool_groups.py</code>：<code>TOOL_GROUPS</code> 用 15 个叶子组
+          （device / case / edit / asset / report / voice_use / voice_cfg / kb_read /
+          kb_write / api / ops_info / ops_log / ops_perf / ops_stress / ops_app）；
+          <code>UI_TREE</code> 声明「父项 → 子组」层级；
+          <code>PROFILES</code> 增加 <code>assist</code>（默认）与 <code>auto</code>，
+          <code>DEFAULT_PROFILE = "assist"</code>；<code>core</code> / <code>standard</code> /
+          <code>gen</code> / <code>content</code> 保留为兼容别名。</li>
+        <li>配置文件支持显式 <code>groups</code> 列表（优先于 <code>profile</code>），
+          供设置页精确写盘；配套 <code>read_selected_groups</code> /
+          <code>save_selected_groups</code> / <code>group_tool_counts</code> / <code>estimate_tokens</code>。</li>
+        <li>启动日志：收窄时补一句「如需设备运维 / 性能 / 接口，加 --tools=full 或把 profile 设为 full」。</li>
+        <li>设置页「数据维护 → MCP 能力」：5 个父项均为三态勾选（自动化 5 子项、语音 2 子项、
+          知识库 2 子项、接口 1 子项、运维 5 子项），
+          <b>勾选即保存</b>，无保存/重置按钮，无悬停提示；顶部实时显示 N/76 工具与 token 估算；
+          勾选「设备运维」时才出现高风险提示。<b>15 个叶子项放进独立滚动区</b>
+          （标题、汇总、结果行固定在外），窗口变矮时只滚动列表，不会把文字压扁。</li>
+        <li>回归：<code>--tools=full</code> 仍是 76 个，<code>--tools=assist</code> 恰好 44 个，
+          <code>--tools=auto</code> 35 个，<code>--tools=-monkey_start</code> 仍可用。</li>
+      </ol>
+      <p class="small">本章记录方案与实测数据；代码已按本节清单改造完成（2026-12-14），
+        待随下个版本发布。工具增删后需重跑一次 <code>tools/list</code> 重新测量，并同步
+        <code>GROUP_CHARS</code> 与本节表格。</p>
+    </div>
+
+    <div class="card">
+      <h3>七、由此发现的一个新能力：跑完回存</h3>
       <p>讨论「横展」时发现一个比 <code>explore_and_draft</code> 更贴合真实动作的工具：</p>
       <p><b><code>save_run_as_case</code></b> —— 把一次 <code>run_case</code> 实际执行过的步骤（含每次点击命中的
         控件与定位值）存成新用例。</p>
@@ -987,12 +1093,12 @@ def after(ctx):
       <div class="example">💡 <b>为什么它比「边探索边记」更实用：</b>横展到新车型时的真实动作是
         「先在这个界面上手点一遍看能不能跑通」，跑通了才想「这套步骤存下来」。
         <code>explore_and_draft</code> 适合全新流程，而这个适合<b>验证成功后回存</b>。
-        横展到别的项目时，这套已存的用例还能用 <code>case_copy</code>（content 组）直接复制。</div>      <p><b>归属</b>：<code>gen</code> 组；触发提示挂在 <code>run_case</code> 的返回里
-        （「本次执行 8 步，如需存为新用例，开启 gen 组后用 <code>save_run_as_case</code>」）。</p>
+        横展到别的项目时，这套已存的用例还能用 <code>case_copy</code> 直接复制。</div>
+      <p><b>归属</b>：<code>auto</code> 组；触发提示挂在 <code>run_case</code> 的返回里
+        （「本次执行 8 步，可用 <code>save_run_as_case</code> 存为新用例」）。</p>
       <p><b>横展的两种情况要分开</b>：<br>
-        ① <b>同构横展</b>（新车型界面一致）→ 复制已有用例改定位，<code>case_copy</code> + <code>element_upsert</code> 就够，
-        不需要 <code>gen</code>；<br>
-        ② <b>异构横展</b>（界面不同、旧用例全废）→ 才需要重新探索/回存，走 <code>gen</code>。</p>
+        ① <b>同构横展</b>（新车型界面一致）→ 复制已有用例改定位，<code>case_copy</code> + <code>element_upsert</code> 就够；<br>
+        ② <b>异构横展</b>（界面不同、旧用例全废）→ 才需要重新探索/回存，走 <code>explore_and_draft</code>。</p>
     </div>
 
   </section>
