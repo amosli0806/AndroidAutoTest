@@ -593,7 +593,6 @@ class VisualView(QWidget):
 
         self.fit_btn = QPushButton("还原")
         self.fit_btn.setObjectName("VisualFitBtn")
-        self.fit_btn.setToolTip("还原画面到适应窗口的大小")
         self.fit_btn.clicked.connect(lambda: self.canvas.fit_to_window())
         bar.addWidget(self.fit_btn)
 

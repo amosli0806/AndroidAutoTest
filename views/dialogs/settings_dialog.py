@@ -971,7 +971,7 @@ class SettingsDialog(QDialog):
         self.voice_test_btn.setIconSize(QSize(17, 17))
         self.voice_test_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.voice_test_btn.setAccessibleName("试听唤醒词")
-        self.voice_test_btn.setToolTip("用当前输出音色、设备与执行语速念一遍唤醒词")
+        # 不加 setToolTip（2026-12-19 用户要求：不要鼠标悬浮提示），可访问名称已表达用途
         self._voice_testing = False
         self._voice_spin = qta.Spin(self.voice_test_btn, interval=40, step=14)
         self.voice_test_btn.clicked.connect(self._on_test_voice)
