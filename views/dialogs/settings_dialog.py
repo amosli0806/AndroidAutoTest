@@ -317,21 +317,20 @@ class _ThemePreviewCard(QAbstractButton):
         # --- 外框 ---
         checked = self.isChecked()
         if checked:
+            # 选中态只画 2px 主色描边，不再外加光环：光环会溢出到预览圆角外面，
+            # 四角看着像「卡片超出了选中框」（2026-12-19 用户反馈）。
             pen = QPen(self._accent(), 2)
-            # 选中：外侧再罩一圈淡淡的主色光环，和未选中的细边一眼可分
-            halo = QPen(QColor(self._accent().red(), self._accent().green(),
-                               self._accent().blue(), 45), 4)
-            halo_path = QPainterPath()
-            halo_path.addRoundedRect(preview.adjusted(-2, -2, 2, 2), radius + 2, radius + 2)
-            p.strokePath(halo_path, halo)
         elif self._hover:
             pen = QPen(self._accent(), 2)
         else:
             pen = QPen(QColor("#45494F" if self._ui_dark else "#DDE1E6"), 1)
-        frame = preview.adjusted(0.5, 0.5, -0.5, -0.5)
+        # 描边统一内收半个线宽、圆角同步减半个线宽 → 外沿正好和预览裁剪的圆角重合，
+        # 任何状态下四角都不会有像素露在框外
+        pw = pen.widthF()
+        frame = preview.adjusted(pw / 2, pw / 2, -pw / 2, -pw / 2)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(frame, radius, radius)
+        p.drawRoundedRect(frame, radius - pw / 2, radius - pw / 2)
 
         # --- 名称 ---
         font = QFont(self.font())
