@@ -4540,19 +4540,19 @@ class MainWindow(QMainWindow):
 
         if is_dark:
             bg = "#3c3c3c"
-            border = "#555"
             title_color = "#ffffff"
             body_color = "#dddddd"
             dim_color = "#999999"
+            divider_color = "#45494F"
             close_bg = "#555"
             close_fg = "#eeeeee"
             close_hover = "#666666"
         else:
             bg = "#ffffff"
-            border = "#d0d0d0"
             title_color = "#1a1a1a"
             body_color = "#555555"
             dim_color = "#999999"
+            divider_color = "#E4E7EC"
             close_bg = "#f0f0f0"
             close_fg = "#333333"
             close_hover = "#e0e0e0"
@@ -4576,8 +4576,10 @@ class MainWindow(QMainWindow):
                 font-size: 12px;
             }}
             #AboutDialog QFrame#AboutDivider {{
-                background-color: {border};
+                background-color: {divider_color};
+                border: none;
                 max-height: 1px;
+                min-height: 1px;
             }}
             #AboutDialog QPushButton#AboutCopyBtn {{
                 background-color: #1976d2;
@@ -4655,7 +4657,9 @@ class MainWindow(QMainWindow):
         # ---------- 分隔线 ----------
         divider = QFrame()
         divider.setObjectName("AboutDivider")
-        divider.setFrameShape(QFrame.Shape.HLine)
+        # 不用 HLine + Sunken：那是系统按调色板绘制的描边，不跟主题走（深色下发白、
+        # 浅色下发黑，还和 QSS 背景叠成双线）。改成 NoFrame 纯 1px 色块，颜色由 QSS 给。
+        divider.setFrameShape(QFrame.Shape.NoFrame)
         divider.setFixedHeight(1)
         root.addWidget(divider)
 
