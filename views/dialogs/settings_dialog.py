@@ -913,7 +913,7 @@ class SettingsDialog(QDialog):
         self.car_profile_combo.setMinimumWidth(200)
         self.car_profile_combo.currentIndexChanged.connect(
             self._on_car_profile_selected)
-        self.car_profile_save_btn = QPushButton("另存为…")
+        self.car_profile_save_btn = QPushButton("另存为")
         self.car_profile_save_btn.setFixedHeight(30)
         self.car_profile_save_btn.clicked.connect(self._on_save_car_profile)
         self.car_profile_del_btn = QPushButton("删除")
@@ -964,12 +964,16 @@ class SettingsDialog(QDialog):
         self.wake_word_edit.setMinimumWidth(340)
         self.wake_word_edit.setPlaceholderText("例如：你好虫师（多个用逗号分隔，唤醒失败依次尝试）")
 
-        self.voice_test_btn = QPushButton("试听")
-        self.voice_test_btn.setObjectName("aiTestBtn")
-        self.voice_test_btn.setFixedHeight(30)
-        # 文案会在「试听 / 试听中…」之间切换，固定宽度免得整行跟着跳
-        self.voice_test_btn.setFixedWidth(86)
+        # 2026-12-19 用户要求：改为无边框的纯图标按钮（扬声器），高度与输入框一致
+        self.voice_test_btn = QPushButton()
+        self.voice_test_btn.setObjectName("voiceTestBtn")
+        self.voice_test_btn.setFixedSize(30, 30)
+        self.voice_test_btn.setIconSize(QSize(17, 17))
+        self.voice_test_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.voice_test_btn.setAccessibleName("试听唤醒词")
         self.voice_test_btn.setToolTip("用当前输出音色、设备与执行语速念一遍唤醒词")
+        self._voice_testing = False
+        self._voice_spin = qta.Spin(self.voice_test_btn, interval=40, step=14)
         self.voice_test_btn.clicked.connect(self._on_test_voice)
 
         wake_row = QHBoxLayout()
@@ -1398,14 +1402,31 @@ class SettingsDialog(QDialog):
         import re
         return [w.strip() for w in re.split(r"[,，]", text or "") if w.strip()]
 
+    def _refresh_voice_test_icon(self):
+        """按主题与试听状态重建试听图标（qta 是位图，QSS 改不了颜色）。"""
+        btn = getattr(self, "voice_test_btn", None)
+        if btn is None:
+            return
+        dark = Settings.get_theme_mode() == THEME_MODE_DARK
+        testing = getattr(self, "_voice_testing", False)
+        kwargs = dict(
+            color=("#AEB6C2" if dark else "#5A6472"),
+            color_active=("#64B5F6" if dark else "#1976D2"),
+            color_disabled=("#5F666F" if dark else "#B9C0CA"),
+        )
+        if testing:
+            kwargs["animation"] = self._voice_spin
+        btn.setIcon(qta.icon('fa6s.spinner' if testing else 'fa6s.volume-high', **kwargs))
+
     def _on_test_voice(self):
         if self._voice_test_worker is not None and self._voice_test_worker.isRunning():
             return
         self._apply_voice_selection()      # 先套上当前选择，否则听到的是旧的
         self.voice_test_btn.setEnabled(False)
-        # 进度只用按钮文案表达（2026-11-01 用户要求去掉下面那行「正在试听…」）：
-        # 试听只有一两秒，再单占一行反而更吵
-        self.voice_test_btn.setText("试听中…")
+        # 进度用图标表达：试听中换成旋转的转圈（2026-12-19 改图标按钮）
+        self._voice_testing = True
+        self._voice_spin.start()
+        self._refresh_voice_test_icon()
 
         # 试听念的就是**唤醒词本身**：用户要确认的是"车机听不听得见这句话"，
         # 而用例里第一句正是它。留空时按同一套规则回落到默认唤醒词。
@@ -1417,8 +1438,10 @@ class SettingsDialog(QDialog):
         self._voice_test_worker.start()
 
     def _on_test_voice_done(self, ok: bool, msg: str):
+        self._voice_testing = False
+        self._voice_spin.stop()
         self.voice_test_btn.setEnabled(True)
-        self.voice_test_btn.setText("试听")
+        self._refresh_voice_test_icon()
         if not ok:
             self._toast(f"试听失败：{msg}", duration=2600)
 
@@ -2685,6 +2708,7 @@ class SettingsDialog(QDialog):
             card.set_ui_dark(is_dark)
         for card in getattr(self, "_preset_buttons", {}).values():
             card.set_ui_dark(is_dark)
+        self._refresh_voice_test_icon()
 
         # 原生标题栏也要跟着换：main.py 里给 QDialog.showEvent 打的补丁只在
         # 对话框「显示时」生效，而这里是对话框开着的时候切主题（点「应用」）
@@ -3006,6 +3030,23 @@ class SettingsDialog(QDialog):
             }}
             #SettingsDialog QPushButton:pressed {{
                 background-color: {btn_secondary_pressed};
+            }}
+
+            /* ---------- 「试听」纯图标按钮（无边框，悬停淡主色底） ---------- */
+            #SettingsDialog QPushButton#voiceTestBtn {{
+                background: transparent;
+                border: none;
+                border-radius: 6px;
+                padding: 0px;
+            }}
+            #SettingsDialog QPushButton#voiceTestBtn:hover {{
+                background-color: {nav_sel_bg};
+            }}
+            #SettingsDialog QPushButton#voiceTestBtn:pressed {{
+                background-color: {btn_secondary_pressed};
+            }}
+            #SettingsDialog QPushButton#voiceTestBtn:disabled {{
+                background: transparent;
             }}
 
             /* ---------- 恢复输入法页的动作按钮 ---------- */
