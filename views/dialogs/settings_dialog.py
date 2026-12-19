@@ -752,8 +752,10 @@ class SettingsDialog(QDialog):
         for i, (path, img) in enumerate(thumbs):
             name = os.path.splitext(os.path.basename(path))[0]
             btn = _WallpaperCard(name, QPixmap.fromImage(img))
-            btn.setAutoExclusive(True)
             btn.set_ui_dark(Settings.get_theme_mode() == THEME_MODE_DARK)
+            # 不设 autoExclusive：要允许「再点一次已选中的卡片 = 取消选择」，
+            # 用它来当「移除壁纸」入口（2026-12-19 去掉移除按钮后用户要求）。
+            # 单选互斥在 _on_preset_clicked 里手动做。
             btn.clicked.connect(lambda checked, p=path: self._on_preset_clicked(checked, p))
             self._preset_buttons[path] = btn
             row, col = i // col_count, i % col_count
@@ -771,10 +773,13 @@ class SettingsDialog(QDialog):
 
     def _on_preset_clicked(self, checked, path):
         if checked:
-            # 选中缩略图 = 记住要用的壁纸，走既有的「应用/确定」保存链路
+            # 选中 = 设为壁纸；手动互斥：其它卡片全部取消勾选
             self._wallpaper_path = path
+            for p, b in getattr(self, "_preset_buttons", {}).items():
+                if p != path and b.isChecked():
+                    b.setChecked(False)
         else:
-            # 再点一次取消单选（autoExclusive 只在换选时取消，这里处理点自己）
+            # 再点一次已选中的壁纸 = 取消选择（等于移除壁纸），应用后恢复无壁纸
             if getattr(self, "_wallpaper_path", "") == path:
                 self._wallpaper_path = ""
 
