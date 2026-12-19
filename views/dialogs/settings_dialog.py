@@ -195,23 +195,24 @@ def _restart_app():
     QApplication.instance().quit()
 
 
-class _ThemePreviewCard(QAbstractButton):
-    """主题选择卡片：上半是界面缩略预览（自绘），下半是名称。
+class _ThumbCard(QAbstractButton):
+    """缩略图卡片基类：上半圆角预览图（自绘）+ 下半名称。
 
-    替代原来的下拉框（2026-12-19 用户要求）：三种主题一眼看得到长什么样，
-    不用先展开列表再凭名字猜「高亮 / 暗夜」的差别。
+    主题选项（_ThemePreviewCard）与预设壁纸（_WallpaperCard）共用同一套外观：
+    16:9 圆角预览、常态外侧 1px 细边、悬停/选中 2px 主色描边、名称随状态变色。
+    2026-12-19 用户要求两者展示效果一致。
     """
 
-    PREVIEW_H = 92
+    WIDTH = 164
+    PREVIEW_H = 92  # 预览区约 16:9（内宽 160 × 90）
+    RADIUS = 10.0
 
-    def __init__(self, key: str, label: str, parent=None):
+    def __init__(self, label: str, parent=None):
         super().__init__(parent)
-        self._key = key
         self.setText(label)
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedSize(164, self.PREVIEW_H + 30)
-        self.setToolTip(f"选择后点击「应用」或「确定」生效")
+        self.setFixedSize(self.WIDTH, self.PREVIEW_H + 30)
         self._hover = False
         self._ui_dark = False  # 设置对话框当前所处主题（外框 / 文字用色）
 
@@ -233,8 +234,70 @@ class _ThemePreviewCard(QAbstractButton):
     def _accent(self) -> QColor:
         return QColor("#64b5f6" if self._ui_dark else "#1976D2")
 
+    def paint_content(self, painter: QPainter, rect: QRectF, clip: QPainterPath):
+        """子类实现：在已按 rect 圆角裁剪好的 painter 上画预览内容。"""
+        raise NotImplementedError
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+        w, h = self.width(), self.height()
+        preview = QRectF(2, 2, w - 4, self.PREVIEW_H)
+        radius = self.RADIUS
+
+        # --- 预览底图（按圆角裁剪） ---
+        clip = QPainterPath()
+        clip.addRoundedRect(preview, radius, radius)
+        p.save()
+        p.setClipPath(clip)
+        self.paint_content(p, preview, clip)
+        p.restore()
+
+        # --- 外框 ---
+        checked = self.isChecked()
+        if checked or self._hover:
+            # 选中/悬停：2px 主色描边画在预览内侧，外沿与预览圆角重合
+            pen = QPen(self._accent(), 2)
+            pw = pen.widthF()
+            frame = preview.adjusted(pw / 2, pw / 2, -pw / 2, -pw / 2)
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(frame, radius - pw / 2, radius - pw / 2)
+        else:
+            # 常态细边画在预览**外侧**一圈（同心，半径 +0.5）：
+            # 画在内侧时浅色边会压在深色预览的圆角上，角上看起来像漏了个浅色小方块
+            # （2026-12-19 用户反馈「暗夜 / 跟随系统」右上角）。
+            p.setPen(QPen(QColor("#45494F" if self._ui_dark else "#DDE1E6"), 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(preview.adjusted(-0.5, -0.5, 0.5, 0.5),
+                              radius + 0.5, radius + 0.5)
+
+        # --- 名称 ---
+        font = QFont(self.font())
+        font.setPixelSize(13)
+        font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Normal)
+        p.setFont(font)
+        if checked or self._hover:
+            color = self._accent()
+        else:
+            color = QColor("#DFE3E8" if self._ui_dark else "#2B2F36")
+        p.setPen(color)
+        p.drawText(QRectF(0, self.PREVIEW_H + 2, w, h - self.PREVIEW_H - 2),
+                   int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
+                   self.text())
+        p.end()
+
+
+class _ThemePreviewCard(_ThumbCard):
+    """主题卡片：预览是一张缩小的界面示意（左栏 + 内容块 + 文字条）。"""
+
+    def __init__(self, key: str, label: str, parent=None):
+        super().__init__(label, parent)
+        self._key = key
+
     def _paint_preview(self, painter: QPainter, rect: QRectF, dark: bool):
-        """画一张缩小的界面示意：左栏 + 内容块 + 几行文字条。"""
         if dark:
             page, panel, side = QColor("#24262a"), QColor("#32353a"), QColor("#2a2d31")
             block, line, line_dim = QColor("#3d4148"), QColor("#5a6068"), QColor("#474c54")
@@ -288,71 +351,42 @@ class _ThemePreviewCard(QAbstractButton):
             p = QPainterPath(); p.addRoundedRect(r, 2, 2)
             painter.fillPath(p, line_dim)
 
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-
-        w, h = self.width(), self.height()
-        preview = QRectF(2, 2, w - 4, self.PREVIEW_H)
-        radius = 10.0
-
-        # --- 预览底图（按圆角裁剪） ---
-        clip = QPainterPath()
-        clip.addRoundedRect(preview, radius, radius)
-        p.save()
-        p.setClipPath(clip)
+    def paint_content(self, painter, rect, clip):
         if self._key == "system":
             # 左半浅色 / 右半深色，对半切开。
             # 注意必须用「圆角路径 ∩ 右半矩形」：直接 setClipRect 会把圆角裁剪顶掉，
             # 右半的深色就会以直角冲出圆角（2026-12-19 用户反馈的角上小方块）。
-            self._paint_preview(p, preview, dark=False)
+            self._paint_preview(painter, rect, dark=False)
             right = QPainterPath()
-            right.addRect(QRectF(preview.center().x(), preview.y(),
-                                 preview.width() / 2, preview.height()))
-            p.save()
-            p.setClipPath(clip.intersected(right))
-            self._paint_preview(p, preview, dark=True)
-            p.restore()
+            right.addRect(QRectF(rect.center().x(), rect.y(),
+                                 rect.width() / 2, rect.height()))
+            painter.save()
+            painter.setClipPath(clip.intersected(right))
+            self._paint_preview(painter, rect, dark=True)
+            painter.restore()
         else:
-            self._paint_preview(p, preview, dark=(self._key == "dark"))
-        p.restore()
+            self._paint_preview(painter, rect, dark=(self._key == "dark"))
 
-        # --- 外框 ---
-        checked = self.isChecked()
-        if checked or self._hover:
-            # 选中/悬停：2px 主色描边画在预览内侧，外沿与预览圆角重合
-            pen = QPen(self._accent(), 2)
-            pw = pen.widthF()
-            frame = preview.adjusted(pw / 2, pw / 2, -pw / 2, -pw / 2)
-            p.setPen(pen)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(frame, radius - pw / 2, radius - pw / 2)
-        else:
-            # 常态细边画在预览**外侧**一圈（同心，半径 +0.5）：
-            # 画在内侧时浅色边会压在深色预览的圆角上，角上看起来像漏了个浅色小方块
-            # （2026-12-19 用户反馈「暗夜 / 跟随系统」右上角）。
-            p.setPen(QPen(QColor("#45494F" if self._ui_dark else "#DDE1E6"), 1))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(preview.adjusted(-0.5, -0.5, 0.5, 0.5),
-                              radius + 0.5, radius + 0.5)
 
-        # --- 名称 ---
-        font = QFont(self.font())
-        font.setPixelSize(13)
-        font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Normal)
-        p.setFont(font)
-        if checked:
-            color = self._accent()
-        elif self._hover:
-            color = self._accent()
-        else:
-            color = QColor("#DFE3E8" if self._ui_dark else "#2B2F36")
-        p.setPen(color)
-        p.drawText(QRectF(0, self.PREVIEW_H + 2, w, h - self.PREVIEW_H - 2),
-                   int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
-                   self.text())
-        p.end()
+class _WallpaperCard(_ThumbCard):
+    """预设壁纸卡片：预览区铺满 16:9 缩略图（居中裁切），外观与主题卡片一致。"""
+
+    def __init__(self, label: str, pixmap: QPixmap, parent=None):
+        super().__init__(label, parent)
+        self._pixmap = pixmap
+
+    def paint_content(self, painter, rect, clip):
+        if self._pixmap is None or self._pixmap.isNull():
+            painter.fillRect(rect, QColor("#e9ecf1" if not self._ui_dark else "#303338"))
+            return
+        iw, ih = self._pixmap.width(), self._pixmap.height()
+        if iw <= 0 or ih <= 0:
+            return
+        # cover：等比放大到铺满预览区，多余部分居中裁掉（不变形、不露底）
+        scale = max(rect.width() / iw, rect.height() / ih)
+        sw, sh = rect.width() / scale, rect.height() / scale
+        sx, sy = (iw - sw) / 2.0, (ih - sh) / 2.0
+        painter.drawPixmap(rect, self._pixmap, QRectF(sx, sy, sw, sh))
 
 
 class SettingsDialog(QDialog):
@@ -741,8 +775,8 @@ class SettingsDialog(QDialog):
         container.setObjectName("WallpaperGridContainer")
         self._wallpaper_grid = QGridLayout(container)
         self._wallpaper_grid.setContentsMargins(0, 4, 4, 4)
-        self._wallpaper_grid.setHorizontalSpacing(10)
-        self._wallpaper_grid.setVerticalSpacing(14)
+        self._wallpaper_grid.setHorizontalSpacing(18)
+        self._wallpaper_grid.setVerticalSpacing(16)
 
         self._preset_buttons = {}  # path -> QToolButton（后台加载完成后填充）
         self._thumb_loader = None
@@ -780,20 +814,13 @@ class SettingsDialog(QDialog):
         """后台缩略图就绪：填充网格按钮并恢复当前壁纸的选中态"""
         self._thumb_loader = None
         self._thumbs_loaded = True
-        tw, th = self.PRESET_THUMB_W, self.PRESET_THUMB_H
         col_count = 3
+        # 与主题卡片同一套缩略图样式（2026-12-19 用户要求），不再用 QToolButton + QSS
         for i, (path, img) in enumerate(thumbs):
-            btn = QToolButton()
-            btn.setObjectName("wallpaperThumbBtn")
-            btn.setCheckable(True)
-            btn.setAutoExclusive(True)
-            btn.setFixedSize(tw + 16, th + 44)
-            btn.setIconSize(QSize(tw, th))
-            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             name = os.path.splitext(os.path.basename(path))[0]
-            btn.setText(name)
-            btn.setIcon(QIcon(QPixmap.fromImage(img)))
-            btn.setToolTip("选择后点击「应用」或「确定」生效")
+            btn = _WallpaperCard(name, QPixmap.fromImage(img))
+            btn.setAutoExclusive(True)
+            btn.set_ui_dark(Settings.get_theme_mode() == THEME_MODE_DARK)
             btn.clicked.connect(lambda checked, p=path: self._on_preset_clicked(checked, p))
             self._preset_buttons[path] = btn
             row, col = i // col_count, i % col_count
@@ -2741,8 +2768,10 @@ class SettingsDialog(QDialog):
         theme_mode = Settings.get_theme_mode()
         is_dark = (theme_mode == THEME_MODE_DARK)
 
-        # 主题卡片的外框 / 名称按对话框当前主题重绘（卡片里的预览图始终画各自主题）
+        # 主题卡片 / 壁纸卡片的外框、名称按对话框当前主题重绘
         for card in getattr(self, "theme_cards", {}).values():
+            card.set_ui_dark(is_dark)
+        for card in getattr(self, "_preset_buttons", {}).values():
             card.set_ui_dark(is_dark)
 
         # 原生标题栏也要跟着换：main.py 里给 QDialog.showEvent 打的补丁只在
@@ -3176,23 +3205,6 @@ class SettingsDialog(QDialog):
             #SettingsDialog QPushButton#dangerBtn:pressed {{
                 background-color: {danger_pressed};
                 border-color: {danger_pressed};
-            }}
-
-            /* ---------- 壁纸预设缩略图 ---------- */
-            #SettingsDialog QToolButton#wallpaperThumbBtn {{
-                background-color: {input_bg};
-                color: {input_text};
-                border: 2px solid {input_border};
-                border-radius: 8px;
-                padding: 6px 4px;
-                font-size: 12px;
-            }}
-            #SettingsDialog QToolButton#wallpaperThumbBtn:hover {{
-                border-color: {btn_primary_hover};
-            }}
-            #SettingsDialog QToolButton#wallpaperThumbBtn:checked {{
-                border-color: {btn_primary_bg};
-                background-color: {nav_sel_bg};
             }}
 
             /* ---------- 壁纸预设区：背景与页面一致 ---------- */
