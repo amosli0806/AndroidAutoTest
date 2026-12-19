@@ -634,19 +634,22 @@ class SettingsDialog(QDialog):
 
         # 主题卡片（2026-12-19 用户要求：去掉下拉框，改成缩略图卡片直选）
         # 名称仍沿用「高亮 / 暗夜」（2026-11-01 用户要求），不随这次改回「浅色 / 深色」
-        cards_row = QHBoxLayout()
-        cards_row.setSpacing(18)
-        cards_row.setContentsMargins(0, 6, 0, 0)
+        # 排布参照下方预设壁纸网格：三列等分（stretch=1）+ 列距 18 + 卡片居中，
+        # 右侧多留 10px 抵掉壁纸滚动区占用的滚动条 + 容器右距，两行卡片列对齐、间距一致。
+        cards_grid = QGridLayout()
+        cards_grid.setContentsMargins(0, 6, 10, 0)
+        cards_grid.setHorizontalSpacing(18)
         self.theme_cards = {}
         self._theme_group = QButtonGroup(self)
         self._theme_group.setExclusive(True)
-        for key, label in (("light", "高亮"), ("dark", "暗夜"), ("system", "跟随系统")):
+        for i, (key, label) in enumerate((("light", "高亮"), ("dark", "暗夜"), ("system", "跟随系统"))):
             card = _ThemePreviewCard(key, label)
             self._theme_group.addButton(card)
             self.theme_cards[key] = card
-            cards_row.addWidget(card)
-        cards_row.addStretch()
-        layout.addLayout(cards_row)
+            cards_grid.addWidget(card, 0, i, Qt.AlignmentFlag.AlignHCenter)
+        for c in range(3):
+            cards_grid.setColumnStretch(c, 1)
+        layout.addLayout(cards_grid)
 
         # ---- 预设壁纸（2026-12-19 与主题合并为一页：主题在上、预设壁纸在下）----
         # 原来的自定义壁纸路径 / 透明度滑条 / 移除按钮已去掉：
