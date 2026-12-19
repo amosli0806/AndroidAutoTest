@@ -337,11 +337,11 @@ class HelpView(QFrame):
                 </p>
 
                 {self._get_steps_html([
-                    {'image': 'adb_setup_1_download.png', 'desc': '① 下载 adb：https://pan.quark.cn/s/ed0a63561417'},
-                    {'image': 'adb_setup_2_extract.png', 'desc': '② 解压到任意目录，例如 D:\\platform-tools'},
-                    {'image': '', 'desc': '③ 把该目录加入系统 PATH：此电脑右键 → 属性 → 高级系统设置 → 环境变量 → 编辑 Path → 新建'},
-                    {'image': 'adb_setup_4_verify.png', 'desc': '④ 打开新的命令行窗口，输入 adb version，显示版本号即成功'},
-                    {'image': 'adb_setup_5_restart.png', 'desc': '⑤ 重启虫师，顶部应能看到已连接的设备'},
+                    {'image': 'adb_setup_1_download.png', 'desc': '下载 adb：https://pan.quark.cn/s/ed0a63561417'},
+                    {'image': 'adb_setup_2_extract.png', 'desc': '解压到任意目录，例如 D:\\platform-tools'},
+                    {'image': '', 'desc': '把该目录加入系统 PATH：此电脑右键 → 属性 → 高级系统设置 → 环境变量 → 编辑 Path → 新建'},
+                    {'image': 'adb_setup_4_verify.png', 'desc': '打开新的命令行窗口，输入 adb version，显示版本号即成功'},
+                    {'image': 'adb_setup_5_restart.png', 'desc': '重启虫师，顶部应能看到已连接的设备'},
                 ])}
 
                 <div style="border-left: 4px solid; padding: 12px 16px; margin: 12px 0; border-radius: 4px;">
