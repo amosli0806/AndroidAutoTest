@@ -7,11 +7,13 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGridLayout,
     QLineEdit, QPushButton, QFileDialog, QSlider, QLabel,
     QComboBox, QWidget, QStackedWidget, QTreeWidget, QTreeWidgetItem,
-    QFrame, QScrollArea, QKeySequenceEdit, QToolButton,
+    QFrame, QScrollArea, QKeySequenceEdit, QToolButton, QAbstractButton,
+    QButtonGroup,
     QTableWidget, QTableWidgetItem, QHeaderView, QSpinBox, QDoubleSpinBox
 )
-from PyQt6.QtCore import Qt, QObject, QThread, pyqtSignal, QSize
-from PyQt6.QtGui import QKeySequence, QIcon, QPixmap, QImageReader
+from PyQt6.QtCore import Qt, QObject, QThread, pyqtSignal, QSize, QRectF
+from PyQt6.QtGui import (QKeySequence, QIcon, QPixmap, QImageReader,
+                         QPainter, QPainterPath, QColor, QPen, QFont)
 
 from models.var_model import VarModel, name_error
 from utils import tree_state
@@ -191,6 +193,162 @@ def _restart_app():
         WarningDialog.show_warning(None, "重启失败", "请手动关闭虫师后重新打开。")
         return
     QApplication.instance().quit()
+
+
+class _ThemePreviewCard(QAbstractButton):
+    """主题选择卡片：上半是界面缩略预览（自绘），下半是名称。
+
+    替代原来的下拉框（2026-12-19 用户要求）：三种主题一眼看得到长什么样，
+    不用先展开列表再凭名字猜「高亮 / 暗夜」的差别。
+    """
+
+    PREVIEW_H = 92
+
+    def __init__(self, key: str, label: str, parent=None):
+        super().__init__(parent)
+        self._key = key
+        self.setText(label)
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(164, self.PREVIEW_H + 30)
+        self.setToolTip(f"选择后点击「应用」或「确定」生效")
+        self._hover = False
+        self._ui_dark = False  # 设置对话框当前所处主题（外框 / 文字用色）
+
+    def set_ui_dark(self, is_dark: bool):
+        self._ui_dark = is_dark
+        self.update()
+
+    def enterEvent(self, event):
+        self._hover = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hover = False
+        self.update()
+        super().leaveEvent(event)
+
+    # ------------------------------------------------------------------
+    def _accent(self) -> QColor:
+        return QColor("#64b5f6" if self._ui_dark else "#1976D2")
+
+    def _paint_preview(self, painter: QPainter, rect: QRectF, dark: bool):
+        """画一张缩小的界面示意：左栏 + 内容块 + 几行文字条。"""
+        if dark:
+            page, panel, side = QColor("#24262a"), QColor("#32353a"), QColor("#2a2d31")
+            block, line, line_dim = QColor("#3d4148"), QColor("#5a6068"), QColor("#474c54")
+        else:
+            page, panel, side = QColor("#eef1f5"), QColor("#ffffff"), QColor("#f4f6f9")
+            block, line, line_dim = QColor("#e4e8ee"), QColor("#c9d0d9"), QColor("#dfe4ea")
+
+        # 页面底
+        painter.fillRect(rect, page)
+
+        # 窗口面板
+        win = rect.adjusted(14, 12, -14, -12)
+        path = QPainterPath()
+        path.addRoundedRect(win, 6, 6)
+        painter.fillPath(path, panel)
+
+        # 左侧栏
+        sw = win.width() * 0.30
+        painter.save()
+        painter.setClipPath(path)
+        painter.fillRect(QRectF(win.x(), win.y(), sw, win.height()), side)
+        # 分隔线
+        painter.setPen(QPen(line_dim, 1))
+        painter.drawLine(int(win.x() + sw), int(win.y()), int(win.x() + sw), int(win.bottom()))
+        painter.restore()
+
+        # 侧栏里的导航条
+        x0 = win.x() + 7
+        w_bar = sw - 14
+        for i, frac in enumerate((0.30, 0.55, 0.40)):
+            y = win.y() + 12 + i * 11
+            r = QRectF(x0, y, w_bar * (0.75 if frac < 0.5 else 1.0), 4)
+            p = QPainterPath(); p.addRoundedRect(r, 2, 2)
+            painter.fillPath(p, line if i == 0 else line_dim)
+
+        # 主内容区：标题条 + 卡片块 + 两行文字条
+        cx = win.x() + sw + 10
+        cw = win.right() - cx - 10
+        # 标题条
+        r = QRectF(cx, win.y() + 12, cw * 0.45, 5)
+        p = QPainterPath(); p.addRoundedRect(r, 2.5, 2.5)
+        painter.fillPath(p, line)
+        # 主卡片块
+        r = QRectF(cx, win.y() + 24, cw, win.height() * 0.34)
+        p = QPainterPath(); p.addRoundedRect(r, 4, 4)
+        painter.fillPath(p, block)
+        # 两行文字条
+        base_y = r.bottom() + 9
+        for i, frac in enumerate((0.85, 0.55)):
+            r = QRectF(cx, base_y + i * 9, cw * frac, 4)
+            p = QPainterPath(); p.addRoundedRect(r, 2, 2)
+            painter.fillPath(p, line_dim)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+        w, h = self.width(), self.height()
+        preview = QRectF(2, 2, w - 4, self.PREVIEW_H)
+        radius = 10.0
+
+        # --- 预览底图（按圆角裁剪） ---
+        clip = QPainterPath()
+        clip.addRoundedRect(preview, radius, radius)
+        p.save()
+        p.setClipPath(clip)
+        if self._key == "system":
+            # 左半浅色 / 右半深色，对半切开
+            self._paint_preview(p, preview, dark=False)
+            p.save()
+            p.setClipRect(QRectF(preview.center().x(), preview.y(),
+                                 preview.width() / 2, preview.height()))
+            self._paint_preview(p, preview, dark=True)
+            p.restore()
+        else:
+            self._paint_preview(p, preview, dark=(self._key == "dark"))
+        p.restore()
+
+        # --- 外框 ---
+        checked = self.isChecked()
+        if checked:
+            pen = QPen(self._accent(), 2)
+            # 选中：外侧再罩一圈淡淡的主色光环，和未选中的细边一眼可分
+            halo = QPen(QColor(self._accent().red(), self._accent().green(),
+                               self._accent().blue(), 45), 4)
+            halo_path = QPainterPath()
+            halo_path.addRoundedRect(preview.adjusted(-2, -2, 2, 2), radius + 2, radius + 2)
+            p.strokePath(halo_path, halo)
+        elif self._hover:
+            pen = QPen(self._accent(), 2)
+        else:
+            pen = QPen(QColor("#45494F" if self._ui_dark else "#DDE1E6"), 1)
+        frame = preview.adjusted(0.5, 0.5, -0.5, -0.5)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(frame, radius, radius)
+
+        # --- 名称 ---
+        font = QFont(self.font())
+        font.setPixelSize(13)
+        font.setWeight(QFont.Weight.DemiBold if checked else QFont.Weight.Normal)
+        p.setFont(font)
+        if checked:
+            color = self._accent()
+        elif self._hover:
+            color = self._accent()
+        else:
+            color = QColor("#DFE3E8" if self._ui_dark else "#2B2F36")
+        p.setPen(color)
+        p.drawText(QRectF(0, self.PREVIEW_H + 2, w, h - self.PREVIEW_H - 2),
+                   int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
+                   self.text())
+        p.end()
 
 
 class SettingsDialog(QDialog):
@@ -440,20 +598,38 @@ class SettingsDialog(QDialog):
         subtitle.setObjectName("SettingsPageSubtitle")
         layout.addWidget(subtitle)
 
-        form = QFormLayout()
-        form.setSpacing(12)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        # 主题卡片（2026-12-19 用户要求：去掉下拉框，改成缩略图卡片直选）
+        # 名称仍沿用「高亮 / 暗夜」（2026-11-01 用户要求），不随这次改回「浅色 / 深色」
+        cards_row = QHBoxLayout()
+        cards_row.setSpacing(18)
+        cards_row.setContentsMargins(0, 6, 0, 0)
+        self.theme_cards = {}
+        self._theme_group = QButtonGroup(self)
+        self._theme_group.setExclusive(True)
+        for key, label in (("light", "高亮"), ("dark", "暗夜"), ("system", "跟随系统")):
+            card = _ThemePreviewCard(key, label)
+            self._theme_group.addButton(card)
+            self.theme_cards[key] = card
+            cards_row.addWidget(card)
+        cards_row.addStretch()
+        layout.addLayout(cards_row)
 
-        self.theme_combo = QComboBox()
-        # 名称用「高亮 / 暗夜」而不是「亮色 / 暗色」（2026-11-01 用户要求）：
-        # 与「跟随系统」并列时更像一套主题名，也不再和「颜色深浅」混淆
-        self.theme_combo.addItems(["跟随系统", "高亮", "暗夜"])
-        self.theme_combo.setFixedWidth(220)
-        form.addRow("主题:", self.theme_combo)
-
-        layout.addLayout(form)
         layout.addStretch()
         return page
+
+    def _get_theme_choice(self) -> str:
+        """当前选中的主题值（与 Settings 里的 system / light / dark 一致）"""
+        for key, card in getattr(self, "theme_cards", {}).items():
+            if card.isChecked():
+                return key
+        return THEME_MODE_SYSTEM
+
+    def _set_theme_choice(self, value: str):
+        card = getattr(self, "theme_cards", {}).get(value)
+        if card is None:
+            card = self.theme_cards.get(THEME_MODE_SYSTEM)
+        if card is not None:
+            card.setChecked(True)
 
     # ------------------------------------------------------------------
     # 壁纸页
@@ -2421,12 +2597,7 @@ class SettingsDialog(QDialog):
         self.opacity_label.setText(f"{opacity}%")
 
         theme_mode = Settings.get_raw_theme_mode()
-        if theme_mode == THEME_MODE_SYSTEM:
-            self.theme_combo.setCurrentIndex(0)
-        elif theme_mode == THEME_MODE_LIGHT:
-            self.theme_combo.setCurrentIndex(1)
-        elif theme_mode == THEME_MODE_DARK:
-            self.theme_combo.setCurrentIndex(2)
+        self._set_theme_choice(theme_mode)
 
         # AI 配置
         if hasattr(self, "ai_enable_check"):
@@ -2451,13 +2622,7 @@ class SettingsDialog(QDialog):
         Settings.set_wallpaper_path(self.wallpaper_edit.text().strip())
         Settings.set_wallpaper_opacity(self.wallpaper_opacity_slider.value())
 
-        theme_index = self.theme_combo.currentIndex()
-        if theme_index == 0:
-            Settings.set_theme_mode(THEME_MODE_SYSTEM)
-        elif theme_index == 1:
-            Settings.set_theme_mode(THEME_MODE_LIGHT)
-        else:
-            Settings.set_theme_mode(THEME_MODE_DARK)
+        Settings.set_theme_mode(self._get_theme_choice())
 
         # 保存快捷键（如果已构建）
         if hasattr(self, '_shortcut_edits'):
@@ -2571,6 +2736,10 @@ class SettingsDialog(QDialog):
     def apply_theme(self):
         theme_mode = Settings.get_theme_mode()
         is_dark = (theme_mode == THEME_MODE_DARK)
+
+        # 主题卡片的外框 / 名称按对话框当前主题重绘（卡片里的预览图始终画各自主题）
+        for card in getattr(self, "theme_cards", {}).values():
+            card.set_ui_dark(is_dark)
 
         # 原生标题栏也要跟着换：main.py 里给 QDialog.showEvent 打的补丁只在
         # 对话框「显示时」生效，而这里是对话框开着的时候切主题（点「应用」）
