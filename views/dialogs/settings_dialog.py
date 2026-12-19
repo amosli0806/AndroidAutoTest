@@ -303,11 +303,15 @@ class _ThemePreviewCard(QAbstractButton):
         p.save()
         p.setClipPath(clip)
         if self._key == "system":
-            # 左半浅色 / 右半深色，对半切开
+            # 左半浅色 / 右半深色，对半切开。
+            # 注意必须用「圆角路径 ∩ 右半矩形」：直接 setClipRect 会把圆角裁剪顶掉，
+            # 右半的深色就会以直角冲出圆角（2026-12-19 用户反馈的角上小方块）。
             self._paint_preview(p, preview, dark=False)
-            p.save()
-            p.setClipRect(QRectF(preview.center().x(), preview.y(),
+            right = QPainterPath()
+            right.addRect(QRectF(preview.center().x(), preview.y(),
                                  preview.width() / 2, preview.height()))
+            p.save()
+            p.setClipPath(clip.intersected(right))
             self._paint_preview(p, preview, dark=True)
             p.restore()
         else:
@@ -316,21 +320,22 @@ class _ThemePreviewCard(QAbstractButton):
 
         # --- 外框 ---
         checked = self.isChecked()
-        if checked:
-            # 选中态只画 2px 主色描边，不再外加光环：光环会溢出到预览圆角外面，
-            # 四角看着像「卡片超出了选中框」（2026-12-19 用户反馈）。
+        if checked or self._hover:
+            # 选中/悬停：2px 主色描边画在预览内侧，外沿与预览圆角重合
             pen = QPen(self._accent(), 2)
-        elif self._hover:
-            pen = QPen(self._accent(), 2)
+            pw = pen.widthF()
+            frame = preview.adjusted(pw / 2, pw / 2, -pw / 2, -pw / 2)
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(frame, radius - pw / 2, radius - pw / 2)
         else:
-            pen = QPen(QColor("#45494F" if self._ui_dark else "#DDE1E6"), 1)
-        # 描边统一内收半个线宽、圆角同步减半个线宽 → 外沿正好和预览裁剪的圆角重合，
-        # 任何状态下四角都不会有像素露在框外
-        pw = pen.widthF()
-        frame = preview.adjusted(pw / 2, pw / 2, -pw / 2, -pw / 2)
-        p.setPen(pen)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(frame, radius - pw / 2, radius - pw / 2)
+            # 常态细边画在预览**外侧**一圈（同心，半径 +0.5）：
+            # 画在内侧时浅色边会压在深色预览的圆角上，角上看起来像漏了个浅色小方块
+            # （2026-12-19 用户反馈「暗夜 / 跟随系统」右上角）。
+            p.setPen(QPen(QColor("#45494F" if self._ui_dark else "#DDE1E6"), 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(preview.adjusted(-0.5, -0.5, 0.5, 0.5),
+                              radius + 0.5, radius + 0.5)
 
         # --- 名称 ---
         font = QFont(self.font())
