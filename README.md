@@ -755,7 +755,7 @@ for loop in 1..循环次数:
   未读角标；打开面板即全标已读；ADB 断链有 10 秒防抖（USB 抖动自愈不刷屏）
 - **系统托盘**：关闭窗口最小化到托盘（可关）、设备断连/任务完成提醒；托盘菜单含显示主窗口 /
   打开输出目录 / 迷你模式 / 检查更新 / 退出
-- **主题与壁纸**：跟随系统 / 高亮 / 暗夜三态；壁纸支持透明度 0~100% 与预设缩略图
+- **主题与壁纸**：跟随系统 / 高亮 / 暗夜三态；预设壁纸缩略图与主题同页，透明度固定 100%
 - **快捷键**：7 组共 41 个，全部可在设置里改，留空即禁用（默认表见 `utils/settings.py:DEFAULT_SHORTCUTS`）
 - **检查更新**：启动 4 秒后后台检查（失败静默），有新版在菜单亮红点；见 5.8
 
@@ -969,7 +969,7 @@ data/                运行期数据（不进仓库）
 | `output_dir` | str | `~/Desktop` | 报告 / 截图输出根目录（不存在会自动回退并回写） |
 | `step_interval` | float | `2.0` | 步骤固定间隔（秒），钳制 0~5 |
 | `theme_mode` | str | `system` | `system` / `light` / `dark` |
-| `wallpaper_path` / `wallpaper_opacity` | str / int | `""` / `100` | 壁纸与透明度 |
+| `wallpaper_path` / `wallpaper_opacity` | str / int | `""` / `100` | 预设壁纸路径（透明度固定 100） |
 | `shortcuts` | dict | 41 条默认表 | 快捷键（与默认表合并） |
 | `custom_commands` | list | `[]` | 自定义 ADB 指令 |
 | `ai_enabled` / `ai_api_key` / `ai_model` / `ai_base_url` / `ai_timeout` | — | `False` / `""` / `gpt-4o-mini` / `https://api.openai.com/v1` / `30` | AI 失败分析 |

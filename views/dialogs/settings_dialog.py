@@ -446,14 +446,9 @@ class SettingsDialog(QDialog):
         theme_item = QTreeWidgetItem(["主题"])
         theme_item.setData(0, Qt.ItemDataRole.UserRole, idx)
         appearance_root.addChild(theme_item)
+        # 2026-12-19：主题与壁纸合并为一页（主题在上、预设壁纸在下），不再单列「壁纸」项
+        self._theme_page_idx = idx
         self.content_stack.addWidget(self._build_theme_page())
-        idx += 1
-
-        wallpaper_item = QTreeWidgetItem(["壁纸"])
-        wallpaper_item.setData(0, Qt.ItemDataRole.UserRole, idx)
-        self._wallpaper_page_idx = idx
-        appearance_root.addChild(wallpaper_item)
-        self.content_stack.addWidget(self._build_wallpaper_page())
         idx += 1
 
         # ========== 分类 2：路径设置 ==========
@@ -487,6 +482,14 @@ class SettingsDialog(QDialog):
         ai_item.setData(0, Qt.ItemDataRole.UserRole, idx)
         ai_root.addChild(ai_item)
         self.content_stack.addWidget(self._build_ai_page())
+        idx += 1
+
+        # MCP 能力归属智能体协作，归到「AI 辅助」分类下（2026-12-19 用户要求）
+        mcp_item = QTreeWidgetItem(["MCP 能力"])
+        mcp_item.setData(0, Qt.ItemDataRole.UserRole, idx)
+        ai_root.addChild(mcp_item)
+        self.content_stack.addWidget(self._build_mcp_page())
+        self._mcp_page_idx = idx
         idx += 1
 
         # ========== 分类：语音播报 ==========
@@ -539,13 +542,6 @@ class SettingsDialog(QDialog):
         data_root.addChild(pkg_item)
         self.content_stack.addWidget(self._build_package_page())
         self._pkg_page_idx = idx
-        idx += 1
-
-        mcp_item = QTreeWidgetItem(["MCP 能力"])
-        mcp_item.setData(0, Qt.ItemDataRole.UserRole, idx)
-        data_root.addChild(mcp_item)
-        self.content_stack.addWidget(self._build_mcp_page())
-        self._mcp_page_idx = idx
         idx += 1
 
         # ========== 分类：变量 ==========
@@ -652,7 +648,14 @@ class SettingsDialog(QDialog):
         cards_row.addStretch()
         layout.addLayout(cards_row)
 
-        layout.addStretch()
+        # ---- 预设壁纸（2026-12-19 与主题合并为一页：主题在上、预设壁纸在下）----
+        # 原来的自定义壁纸路径 / 透明度滑条 / 移除按钮已去掉：
+        # 只能用内置预设壁纸，透明度固定 100%。
+        preset_label = QLabel("预设壁纸")
+        preset_label.setObjectName("SettingsPageSubtitle")
+        layout.addSpacing(4)
+        layout.addWidget(preset_label)
+        layout.addWidget(self._build_preset_wallpaper_grid(), 1)
         return page
 
     def _get_theme_choice(self) -> str:
@@ -668,79 +671,6 @@ class SettingsDialog(QDialog):
             card = self.theme_cards.get(THEME_MODE_SYSTEM)
         if card is not None:
             card.setChecked(True)
-
-    # ------------------------------------------------------------------
-    # 壁纸页
-    # ------------------------------------------------------------------
-    def _build_wallpaper_page(self):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
-
-        title = QLabel("壁纸")
-        title.setObjectName("SettingsPageTitle")
-        layout.addWidget(title)
-
-        subtitle = QLabel("选择图片作为应用背景，支持自定义透明度")
-        subtitle.setObjectName("SettingsPageSubtitle")
-        layout.addWidget(subtitle)
-
-        form = QFormLayout()
-        form.setSpacing(12)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-
-        # 壁纸图片路径
-        self.wallpaper_edit = QLineEdit()
-        self.wallpaper_edit.setReadOnly(True)
-        self.wallpaper_edit.setPlaceholderText("选择图片作为壁纸")
-
-        browse_wallpaper_btn = QPushButton("浏览")
-        browse_wallpaper_btn.setObjectName("browseBtn")
-        browse_wallpaper_btn.setFixedSize(80, 30)
-        browse_wallpaper_btn.clicked.connect(self.browse_wallpaper)
-
-        wallpaper_layout = QHBoxLayout()
-        wallpaper_layout.setSpacing(8)
-        wallpaper_layout.addWidget(self.wallpaper_edit)
-        wallpaper_layout.addWidget(browse_wallpaper_btn)
-        form.addRow("壁纸图片:", wallpaper_layout)
-
-        # 透明度 + 移除按钮（移除放在滑动条右侧）
-        self.wallpaper_opacity_slider = QSlider(Qt.Orientation.Horizontal)
-        self.wallpaper_opacity_slider.setRange(0, 100)
-        self.wallpaper_opacity_slider.setValue(100)
-        self.wallpaper_opacity_slider.setTickInterval(10)
-        self.wallpaper_opacity_slider.setTickPosition(QSlider.TickPosition.TicksBelow)
-
-        self.opacity_label = QLabel("100%")
-        self.opacity_label.setFixedWidth(50)
-
-        remove_btn = QPushButton("移除")
-        remove_btn.setObjectName("dangerBtn")
-        remove_btn.setFixedSize(80, 30)  # 与「浏览」按钮同宽同高
-        remove_btn.clicked.connect(self.remove_wallpaper)
-
-        opacity_layout = QHBoxLayout()
-        opacity_layout.setSpacing(8)
-        opacity_layout.addWidget(self.wallpaper_opacity_slider, 1)
-        opacity_layout.addWidget(self.opacity_label)
-        opacity_layout.addWidget(remove_btn)
-        form.addRow("透明度:", opacity_layout)
-
-        layout.addLayout(form)
-
-        # 预设壁纸缩略图（三列网格，单选）
-        preset_label = QLabel("预设壁纸")
-        preset_label.setObjectName("SettingsPageSubtitle")
-        layout.addWidget(preset_label)
-
-        layout.addWidget(self._build_preset_wallpaper_grid(), 1)
-
-        self.wallpaper_opacity_slider.valueChanged.connect(
-            lambda v: self.opacity_label.setText(f"{v}%")
-        )
-        return page
 
     # 预设壁纸目录：图片放这里就会被自动扫出来（按文件名排序）
     # 开发环境在项目根 resources/ 下；打包后在 _internal/resources/ 下（整包随 spec datas 带上）
@@ -838,12 +768,12 @@ class SettingsDialog(QDialog):
 
     def _on_preset_clicked(self, checked, path):
         if checked:
-            # 选中缩略图 = 预填路径，走既有的「应用/确定」保存链路
-            self.wallpaper_edit.setText(path)
+            # 选中缩略图 = 记住要用的壁纸，走既有的「应用/确定」保存链路
+            self._wallpaper_path = path
         else:
             # 再点一次取消单选（autoExclusive 只在换选时取消，这里处理点自己）
-            if self.wallpaper_edit.text().strip() == path:
-                self.wallpaper_edit.clear()
+            if getattr(self, "_wallpaper_path", "") == path:
+                self._wallpaper_path = ""
 
     # ------------------------------------------------------------------
     # 输出目录页
@@ -2603,8 +2533,8 @@ class SettingsDialog(QDialog):
         idx = current.data(0, Qt.ItemDataRole.UserRole)
         if idx is not None and 0 <= idx < self.content_stack.count():
             self.content_stack.setCurrentIndex(idx)
-        # 切到「壁纸」页时才后台加载缩略图，设置对话框打开本身不卡
-        if idx == getattr(self, "_wallpaper_page_idx", -1):
+        # 主题 / 预设壁纸同页：进入该页才后台加载壁纸缩略图，设置对话框打开本身不卡
+        if idx == getattr(self, "_theme_page_idx", -1):
             self._ensure_wallpaper_thumbs()
         # 切到数据包页：按当前有没有任务在跑决定按钮可用性
         if idx == getattr(self, "_pkg_page_idx", -1):
@@ -2619,13 +2549,10 @@ class SettingsDialog(QDialog):
     def load_settings(self):
         self.dir_edit.setText(Settings.get_output_dir())
         wallpaper_path = Settings.get_wallpaper_path()
-        self.wallpaper_edit.setText(wallpaper_path)
+        self._wallpaper_path = wallpaper_path
         # 已保存的是预设壁纸时，点亮对应缩略图
         if hasattr(self, "_preset_buttons") and wallpaper_path:
             self._select_preset_by_path(wallpaper_path)
-        opacity = Settings.get_wallpaper_opacity()
-        self.wallpaper_opacity_slider.setValue(opacity)
-        self.opacity_label.setText(f"{opacity}%")
 
         theme_mode = Settings.get_raw_theme_mode()
         self._set_theme_choice(theme_mode)
@@ -2650,8 +2577,9 @@ class SettingsDialog(QDialog):
 
     def _save_settings(self):
         Settings.set_output_dir(self.dir_edit.text())
-        Settings.set_wallpaper_path(self.wallpaper_edit.text().strip())
-        Settings.set_wallpaper_opacity(self.wallpaper_opacity_slider.value())
+        Settings.set_wallpaper_path(getattr(self, "_wallpaper_path", ""))
+        # 透明度固定 100%，顺手把旧配置里残留的 <100 值也改回 100
+        Settings.set_wallpaper_opacity(100)
 
         Settings.set_theme_mode(self._get_theme_choice())
 
@@ -2731,30 +2659,6 @@ class SettingsDialog(QDialog):
         )
         if dir_path:
             self.dir_edit.setText(dir_path)
-
-    def browse_wallpaper(self):
-        file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择壁纸图片", "",
-            "图片文件 (*.png *.jpg *.jpeg *.bmp *.gif);;所有文件 (*.*)"
-        )
-        if file_path:
-            self.wallpaper_edit.setText(file_path)
-            # 走自定义路径时取消预设缩略图的单选
-            self._clear_preset_selection()
-
-    def remove_wallpaper(self):
-        self.wallpaper_edit.clear()
-        self.wallpaper_opacity_slider.setValue(100)
-        # 移除同时取消预设缩略图的单选
-        self._clear_preset_selection()
-
-    def _clear_preset_selection(self):
-        # autoExclusive 的按钮直接 setChecked(False) 可能不生效（Qt 互斥组会保留一个选中），
-        # 必须先临时关掉互斥、取消勾选、再恢复
-        for b in getattr(self, "_preset_buttons", {}).values():
-            b.setAutoExclusive(False)
-            b.setChecked(False)
-            b.setAutoExclusive(True)
 
     def _select_preset_by_path(self, path):
         """按路径点亮对应缩略图；找不到就不点亮（如自定义路径）"""

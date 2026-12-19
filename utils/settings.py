@@ -256,8 +256,9 @@ class Settings:
 
     @classmethod
     def get_wallpaper_opacity(cls):
-        settings = cls.load()
-        return settings.get('wallpaper_opacity', 100)  # 0-100
+        # 2026-12-19 起壁纸透明度固定 100%（设置页不再提供滑条，只能选预设壁纸）；
+        # 旧配置里残留的 <100 值也不再生效。
+        return 100  # 0-100
 
     @classmethod
     def set_wallpaper_opacity(cls, opacity):
