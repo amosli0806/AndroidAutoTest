@@ -114,9 +114,10 @@ class ExecuteView(QWidget):
             border: 1px solid #B93A3A;
             padding: 2px 10px;
             border-radius: 6px;
-            /* 内容盒 24 + padding 2x2 = 总高 28，与套件下拉框一致（无边框） */
-            min-height: 24px;
-            max-height: 24px;
+            /* 与「执行」主按钮同一套盒模型：内容 22 + padding 2x2 + 上下边框 1x2 = 28，
+               否则停止态会比执行态高 2px（2026-12-20 用户反馈） */
+            min-height: 22px;
+            max-height: 22px;
             font-size: 12px;
             color: #ffffff;
         }
