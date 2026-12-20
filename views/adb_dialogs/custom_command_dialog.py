@@ -157,21 +157,18 @@ class CustomCommandDialog(QDialog):
 
         # ---- 按钮区 ----
         btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(12)
         btn_layout.addStretch()
 
         self.ok_btn = QPushButton("确定")
         self.ok_btn.setObjectName("okBtn")
-        self.ok_btn.setFixedHeight(32)
-        self.ok_btn.setMinimumWidth(140)
+        self.ok_btn.setFixedSize(100, 34)
         self.ok_btn.clicked.connect(self._on_ok_clicked)
         btn_layout.addWidget(self.ok_btn)
 
-        btn_layout.addSpacing(10)
-
         self.cancel_btn = QPushButton("取消")
         self.cancel_btn.setObjectName("cancelBtn")
-        self.cancel_btn.setFixedHeight(32)
-        self.cancel_btn.setMinimumWidth(140)
+        self.cancel_btn.setFixedSize(100, 34)
         self.cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(self.cancel_btn)
 

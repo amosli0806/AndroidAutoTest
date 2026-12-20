@@ -8,19 +8,25 @@ from utils.theme import Theme, ThemeMode
 from utils.settings import Settings, THEME_MODE_DARK
 
 
-# 对话框按钮的统一尺寸。
-# 为什么从 100×34 放大到 120×42：实测（2026-10-16）用户点「确定」的落点常偏下 1~2px
-# —— 鼠标箭头的热点在左上角、视觉箭身偏右下，而按钮只有 34 高、下方就是空白，
-# 结果点在按钮外的空白区、什么都没发生，看着像"点了没反应、要点好几下"。
-# 放大后同样的落点会落在按钮内，容错余量从 ~0 提到 8px 以上。
-DIALOG_BTN_W = 120
-DIALOG_BTN_H = 42
-# 只有单个「确定」的提示弹窗（Warning / Error）：底栏只有一个按钮靠右，
-# 120x42 在宽弹窗里像一条横条（用户两次反馈「高度窄」）。宽度收到 100、
-# 高度提到 50，比例 2:1 —— 视觉上才像个按钮而不是色块。
-# 单按钮提示弹窗与其它弹窗同尺寸（见上方说明）
+# 对话框按钮的统一尺寸：与项目里其它弹窗（元素编辑、任务编辑等）一致，
+# 100×34 足够点中，又不会在 420 宽的弹窗里显得像两块大色块。
+# （2026-12-20 用户反馈 120×42 过大，且底栏要居中、确定在左取消在右）
+DIALOG_BTN_W = 100
+DIALOG_BTN_H = 34
 DIALOG_BTN_W_SINGLE = DIALOG_BTN_W
 DIALOG_BTN_H_SINGLE = DIALOG_BTN_H
+
+
+def add_centered_actions(layout, primary_btn, secondary_btn):
+    """底栏按钮统一排法：整组水平居中，主操作（确定）在左、取消在右。
+
+    以前是右对齐且「取消」在前，用户反馈看着别扭（2026-12-20）。
+    左右各放一个 stretch，整组才会真正居中。
+    """
+    layout.addStretch(1)
+    layout.addWidget(primary_btn)
+    layout.addWidget(secondary_btn)
+    layout.addStretch(1)
 
 
 class _ButtonHotZone(QObject):
@@ -141,19 +147,17 @@ class ConfirmDeleteDialog(AutoFreeDialog):
 
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setObjectName("cancelBtn")
-        cancel_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
-        cancel_btn.clicked.connect(self.reject)
-
         confirm_btn = QPushButton("确定删除")
         confirm_btn.setObjectName("confirmBtn")
         confirm_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
         confirm_btn.clicked.connect(self.accept)
 
-        btn_layout.addStretch()
-        btn_layout.addWidget(cancel_btn)
-        btn_layout.addWidget(confirm_btn)
+        cancel_btn = QPushButton("取消")
+        cancel_btn.setObjectName("cancelBtn")
+        cancel_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
+        cancel_btn.clicked.connect(self.reject)
+
+        add_centered_actions(btn_layout, confirm_btn, cancel_btn)
         container_layout.addLayout(btn_layout)
 
         main_layout.addWidget(container)
@@ -217,19 +221,17 @@ class InputDialog(AutoFreeDialog):
 
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setObjectName("cancelBtn")
-        cancel_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
-        cancel_btn.clicked.connect(self.reject)
-
         confirm_btn = QPushButton("确定")
         confirm_btn.setObjectName("confirmBtn")
         confirm_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
         confirm_btn.clicked.connect(self.accept)
 
-        btn_layout.addStretch()
-        btn_layout.addWidget(cancel_btn)
-        btn_layout.addWidget(confirm_btn)
+        cancel_btn = QPushButton("取消")
+        cancel_btn.setObjectName("cancelBtn")
+        cancel_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
+        cancel_btn.clicked.connect(self.reject)
+
+        add_centered_actions(btn_layout, confirm_btn, cancel_btn)
         container_layout.addLayout(btn_layout)
 
         main_layout.addWidget(container)
@@ -590,19 +592,17 @@ class QuestionDialog(AutoFreeDialog):
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
 
-        no_btn = QPushButton(no_text)
-        no_btn.setObjectName("cancelBtn")
-        no_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
-        no_btn.clicked.connect(self._on_no)
-
         yes_btn = QPushButton(yes_text)
         yes_btn.setObjectName("confirmBtn")
         yes_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
         yes_btn.clicked.connect(self._on_yes)
 
-        btn_layout.addStretch()
-        btn_layout.addWidget(no_btn)
-        btn_layout.addWidget(yes_btn)
+        no_btn = QPushButton(no_text)
+        no_btn.setObjectName("cancelBtn")
+        no_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
+        no_btn.clicked.connect(self._on_no)
+
+        add_centered_actions(btn_layout, yes_btn, no_btn)
         container_layout.addLayout(btn_layout)
 
         main_layout.addWidget(container)

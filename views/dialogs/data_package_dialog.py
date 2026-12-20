@@ -186,16 +186,18 @@ class ImportPreviewDialog(AutoFreeDialog):
 
         # 按钮
         btns = QHBoxLayout()
+        btns.setSpacing(12)
         btns.addStretch()
-        cancel = QPushButton("取消")
-        cancel.setFixedSize(80, 34)
-        cancel.clicked.connect(self.reject)
         ok = QPushButton("开始导入")
-        ok.setFixedSize(96, 34)
+        ok.setFixedSize(100, 34)
         ok.setObjectName("pkgOkBtn")
         ok.clicked.connect(self.accept)
-        btns.addWidget(cancel)
+        cancel = QPushButton("取消")
+        cancel.setFixedSize(100, 34)
+        cancel.clicked.connect(self.reject)
         btns.addWidget(ok)
+        btns.addWidget(cancel)
+        btns.addStretch()
         v.addLayout(btns)
 
         outer.addWidget(container)

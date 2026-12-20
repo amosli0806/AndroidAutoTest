@@ -260,7 +260,6 @@ class TemplatePickerDialog(AutoFreeDialog):
             f"color:{'#DDE3EC' if pal['btn_fg'].lower() == '#d0d0d0' else '#2B313B'};}}"
             f"QPushButton:hover{{background:{pal['hover_bg']};}}")
         cancel.clicked.connect(self.reject)
-        foot.addWidget(cancel)
 
         self._ok = QPushButton("插入")
         self._ok.setFixedWidth(96)
@@ -274,6 +273,8 @@ class TemplatePickerDialog(AutoFreeDialog):
             "QPushButton:disabled{background:#EEF1F5;color:#9AA4B2;border-color:#E3E7EE;}")
         self._ok.clicked.connect(self._accept_insert)
         foot.addWidget(self._ok)
+        foot.addWidget(cancel)
+        foot.addStretch(1)
         box.addLayout(foot)
 
         self._reload_groups()
@@ -532,7 +533,6 @@ class SaveTemplateDialog(AutoFreeDialog):
             f"color:{'#DDE3EC' if pal['btn_fg'].lower() == '#d0d0d0' else '#2B313B'};}}"
             f"QPushButton:hover{{background:{pal['hover_bg']};}}")
         cancel.clicked.connect(self.reject)
-        foot.addWidget(cancel)
 
         ok = QPushButton("保存")
         ok.setFixedWidth(96)
@@ -545,6 +545,8 @@ class SaveTemplateDialog(AutoFreeDialog):
             "QPushButton:pressed{background:#1D4FD7;}")
         ok.clicked.connect(self._on_save)
         foot.addWidget(ok)
+        foot.addWidget(cancel)
+        foot.addStretch(1)
         box.addLayout(foot)
 
         self._name.setFocus()

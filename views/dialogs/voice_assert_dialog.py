@@ -183,7 +183,6 @@ class VoiceAssertDialog(AutoFreeDialog):
             "border-radius:6px;padding:6px 0;font-size:12px;font-weight:500;"
             f"color:{'#DDE3EC' if pal.get('btn_fg') == '#d0d0d0' else '#2B313B'};}}")
         cancel.clicked.connect(self.reject)
-        foot.addWidget(cancel)
         ok = QPushButton("确定")
         ok.setFixedWidth(96)
         ok.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -195,6 +194,8 @@ class VoiceAssertDialog(AutoFreeDialog):
             "QPushButton:disabled{background:#22262C;color:#5C6572;border-color:#30363F;}")
         ok.clicked.connect(self._on_ok)
         foot.addWidget(ok)
+        foot.addWidget(cancel)
+        foot.addStretch(1)
         box.addLayout(foot)
 
         self.type_combo.currentTextChanged.connect(self._sync_expected_enabled)

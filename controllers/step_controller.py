@@ -9,7 +9,7 @@ import sys
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QMessageBox, QDialog, QVBoxLayout, QFormLayout, QLineEdit, QComboBox, \
     QSpinBox, QDoubleSpinBox, QScrollArea, QWidget, QHBoxLayout, QToolButton, QLabel, QFrame, \
-    QPushButton, QGraphicsDropShadowEffect, QListView, QCheckBox
+    QPushButton, QGraphicsDropShadowEffect, QListView, QCheckBox, QGridLayout
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from models.step_model import StepModel, Step
 from models.template_model import TemplateModel
@@ -696,8 +696,9 @@ class StepController(QObject):
             ok_btn.clicked.connect(dialog.accept)
 
             btn_layout.addStretch()
-            btn_layout.addWidget(cancel_btn)
             btn_layout.addWidget(ok_btn)
+            btn_layout.addWidget(cancel_btn)
+            btn_layout.addStretch()
             container_layout.addLayout(btn_layout)
 
             main_layout.addWidget(container)
@@ -2014,8 +2015,8 @@ class StepController(QObject):
             c.toggled.connect(_update_count)
         _update_count()
 
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
+        btn_row = QGridLayout()
+        btn_row.setHorizontalSpacing(8)
 
         ghost_style = f"""
             QPushButton {{
@@ -2044,20 +2045,29 @@ class StepController(QObject):
         none_btn.setStyleSheet(ghost_style)
         all_btn.clicked.connect(lambda: [c.setChecked(True) for c in checks])
         none_btn.clicked.connect(lambda: [c.setChecked(False) for c in checks])
-        btn_row.addWidget(all_btn)
-        btn_row.addWidget(none_btn)
-        btn_row.addStretch()
+        left_row = QHBoxLayout()
+        left_row.setSpacing(8)
+        left_row.addWidget(all_btn)
+        left_row.addWidget(none_btn)
+        btn_row.addLayout(left_row, 0, 0)
+        btn_row.setColumnStretch(0, 1)
+        btn_row.setColumnStretch(2, 1)
 
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setStyleSheet(ghost_style)
         ok_btn = QPushButton("确认添加")
         ok_btn.setStyleSheet(primary_style)
         ok_btn.setFixedSize(100, 32)
         ok_btn.setDefault(True)
-        cancel_btn.clicked.connect(dlg.reject)
+        cancel_btn = QPushButton("取消")
+        cancel_btn.setStyleSheet(ghost_style)
+        cancel_btn.setFixedSize(100, 32)
         ok_btn.clicked.connect(dlg.accept)
-        btn_row.addWidget(cancel_btn)
-        btn_row.addWidget(ok_btn)
+        cancel_btn.clicked.connect(dlg.reject)
+        # 中间列放「确认添加 / 取消」，整组左右居中
+        pair = QHBoxLayout()
+        pair.setSpacing(8)
+        pair.addWidget(ok_btn)
+        pair.addWidget(cancel_btn)
+        btn_row.addLayout(pair, 0, 1)
         root.addLayout(btn_row)
 
         if dlg.exec() != QDialog.DialogCode.Accepted:

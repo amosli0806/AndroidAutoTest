@@ -780,6 +780,9 @@ class AdbToolboxView(QWidget):
             #AdbToolboxView QPushButton#ExecuteSelBtn:disabled {{
                 background-color: #f39c12;
                 color: white;
+                /* 运行中的橙色禁用态要配同色系深橙描边：
+                   不覆盖会沿用上面主按钮的蓝色 #1D4FD7，橙底蓝边很跳（2026-12-20 用户反馈）。 */
+                border: 1px solid #D98A0B;
             }}
             /* 滚动区视口默认会用调色板底色（不透明白底）把壁纸挡掉，这里放开：
                壁纸由各面板自己的 0.85 半透明底做柔和过渡 */

@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QCheckBox, QComboBox, QFrame, QTableWidget, QTableWidgetItem,
     QHeaderView, QAbstractItemView, QMessageBox,
     QDialogButtonBox, QGraphicsDropShadowEffect, QListWidget,
-    QListWidgetItem
+    QListWidgetItem, QGridLayout
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont
@@ -147,28 +147,33 @@ class PerfThresholdDialog(QDialog):
 
         root.addStretch()
 
-        # 按钮：恢复默认靠左（低频），取消/确定靠右（动作）
-        btn_row = QHBoxLayout()
+        # 按钮：恢复默认靠左（低频）；确定 / 取消 整组居中，确定在左、取消在右
+        btn_row = QGridLayout()
+        btn_row.setHorizontalSpacing(8)
 
         reset_btn = QPushButton("恢复默认")
         reset_btn.setObjectName("resetBtn")
         reset_btn.setFixedSize(100, 34)
         reset_btn.clicked.connect(self._on_reset)
 
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setObjectName("cancelBtn")
-        cancel_btn.setFixedSize(100, 34)
-        cancel_btn.clicked.connect(self.reject)
-
         ok_btn = QPushButton("确定")
         ok_btn.setObjectName("okBtn")
         ok_btn.setFixedSize(100, 34)
         ok_btn.clicked.connect(self._on_ok)
 
-        btn_row.addWidget(reset_btn)
-        btn_row.addStretch()
-        btn_row.addWidget(cancel_btn)
-        btn_row.addWidget(ok_btn)
+        cancel_btn = QPushButton("取消")
+        cancel_btn.setObjectName("cancelBtn")
+        cancel_btn.setFixedSize(100, 34)
+        cancel_btn.clicked.connect(self.reject)
+
+        pair = QHBoxLayout()
+        pair.setSpacing(12)
+        pair.addWidget(ok_btn)
+        pair.addWidget(cancel_btn)
+        btn_row.addWidget(reset_btn, 0, 0, Qt.AlignmentFlag.AlignLeft)
+        btn_row.addLayout(pair, 0, 1)
+        btn_row.setColumnStretch(0, 1)
+        btn_row.setColumnStretch(2, 1)
         root.addLayout(btn_row)
 
     def load_data(self):
@@ -378,27 +383,32 @@ class CaptureSettingsDialog(QDialog):
         root.addLayout(form)
         root.addStretch()
 
-        btn_row = QHBoxLayout()
-        btn_row.addStretch()
+        btn_row = QGridLayout()
+        btn_row.setHorizontalSpacing(8)
 
         reset_btn = QPushButton("恢复默认")
         reset_btn.setObjectName("resetBtn")
         reset_btn.setFixedSize(100, 34)
         reset_btn.clicked.connect(self._on_reset)
 
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setObjectName("cancelBtn")
-        cancel_btn.setFixedSize(100, 34)
-        cancel_btn.clicked.connect(self.reject)
-
         ok_btn = QPushButton("确定")
         ok_btn.setObjectName("okBtn")
         ok_btn.setFixedSize(100, 34)
         ok_btn.clicked.connect(self.accept)
 
-        btn_row.addWidget(reset_btn)
-        btn_row.addWidget(cancel_btn)
-        btn_row.addWidget(ok_btn)
+        cancel_btn = QPushButton("取消")
+        cancel_btn.setObjectName("cancelBtn")
+        cancel_btn.setFixedSize(100, 34)
+        cancel_btn.clicked.connect(self.reject)
+
+        pair = QHBoxLayout()
+        pair.setSpacing(12)
+        pair.addWidget(ok_btn)
+        pair.addWidget(cancel_btn)
+        btn_row.addWidget(reset_btn, 0, 0, Qt.AlignmentFlag.AlignLeft)
+        btn_row.addLayout(pair, 0, 1)
+        btn_row.setColumnStretch(0, 1)
+        btn_row.setColumnStretch(2, 1)
         root.addLayout(btn_row)
 
     def load_data(self):

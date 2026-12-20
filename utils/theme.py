@@ -1448,12 +1448,12 @@ class Theme:
             font-weight: 600;
             /* 尺寸必须写死。弹窗的 parent 是某个页面，页面的通用
                「#XxxView QPushButton { min-height: 24px }」会顺着父链漏进来
-               （弹窗也是它的子控件），把 42px 的按钮压成 24px —— 两个按钮还会
+               （弹窗也是它的子控件），把 34px 的按钮压成 24px —— 两个按钮还会
                因为各自的 border/padding 不同而高度不一致（2026-11-01 用户反馈）。 */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn {
@@ -1495,12 +1495,12 @@ class Theme:
             font-weight: 600;
             /* 尺寸必须写死。弹窗的 parent 是某个页面，页面的通用
                「#XxxView QPushButton { min-height: 24px }」会顺着父链漏进来
-               （弹窗也是它的子控件），把 42px 的按钮压成 24px —— 两个按钮还会
+               （弹窗也是它的子控件），把 34px 的按钮压成 24px —— 两个按钮还会
                因为各自的 border/padding 不同而高度不一致（2026-11-01 用户反馈）。 */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn {
@@ -1555,10 +1555,10 @@ class Theme:
             font-size: 14px;
             font-weight: 600;
             /* 同 ConfirmDeleteDialog：挡住父页面通用按钮样式漏进来的 min-height */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
         }
         #InputDialog QPushButton#cancelBtn {
@@ -1610,10 +1610,10 @@ class Theme:
             font-size: 14px;
             font-weight: 600;
             /* 同 ConfirmDeleteDialog：挡住父页面通用按钮样式漏进来的 min-height */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
         }
         #InputDialog QPushButton#cancelBtn {
@@ -1659,12 +1659,11 @@ class Theme:
             background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
-               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
-               100x54 只生效宽度、高度被压回默认）。ConfirmDeleteDialog 同样处理过。 */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测尺寸被压回默认）。ConfirmDeleteDialog 同样处理过。 */
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
             font-size: 14px;
             font-weight: 600;
@@ -1696,12 +1695,11 @@ class Theme:
             background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
-               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
-               100x54 只生效宽度、高度被压回默认）。ConfirmDeleteDialog 同样处理过。 */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测尺寸被压回默认）。ConfirmDeleteDialog 同样处理过。 */
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
             font-size: 14px;
             font-weight: 600;
@@ -1735,12 +1733,11 @@ class Theme:
             background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
-               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
-               100x54 只生效宽度、高度被压回默认）。ConfirmDeleteDialog 同样处理过。 */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测尺寸被压回默认）。ConfirmDeleteDialog 同样处理过。 */
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
             font-size: 14px;
             font-weight: 600;
@@ -1772,12 +1769,11 @@ class Theme:
             background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
-               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
-               100x54 只生效宽度、高度被压回默认）。ConfirmDeleteDialog 同样处理过。 */
-            min-height: 42px;
-            max-height: 42px;
-            min-width: 120px;
-            max-width: 120px;
+               会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测尺寸被压回默认）。ConfirmDeleteDialog 同样处理过。 */
+            min-height: 34px;
+            max-height: 34px;
+            min-width: 100px;
+            max-width: 100px;
             padding: 0px;
             font-size: 14px;
             font-weight: 600;

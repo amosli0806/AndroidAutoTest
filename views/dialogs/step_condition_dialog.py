@@ -8,7 +8,7 @@
 """
 import qtawesome as qta
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
+from PyQt6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QPushButton, QSpinBox, QToolButton,
                              QVBoxLayout, QWidget)
 
@@ -118,22 +118,29 @@ class StepConditionDialog(QDialog):
         self.hint.setWordWrap(True)
         root.addWidget(self.hint)
 
-        buttons = QHBoxLayout()
-        buttons.setSpacing(8)
+        # 底栏三列等宽：左列放「清除条件」贴左，中列放「确定 / 取消」整组居中，
+        # 右列留空配平，主操作在左、取消在右（2026-12-20 统一弹窗按钮排法）。
+        buttons = QGridLayout()
+        buttons.setHorizontalSpacing(8)
         self.clear_btn = QPushButton("清除条件")
         self.clear_btn.setObjectName("clearBtn")
         self.clear_btn.clicked.connect(self._on_clear)
-        buttons.addWidget(self.clear_btn)
-        buttons.addStretch()
-        self.cancel_btn = QPushButton("取消")
-        self.cancel_btn.setObjectName("cancelBtn")
-        self.cancel_btn.clicked.connect(self.reject)
-        buttons.addWidget(self.cancel_btn)
+        buttons.addWidget(self.clear_btn, 0, 0, Qt.AlignmentFlag.AlignLeft)
         self.ok_btn = QPushButton("确定")
         self.ok_btn.setObjectName("okBtn")
         self.ok_btn.setDefault(True)
         self.ok_btn.clicked.connect(self._on_accept)
-        buttons.addWidget(self.ok_btn)
+        self.cancel_btn = QPushButton("取消")
+        self.cancel_btn.setObjectName("cancelBtn")
+        self.cancel_btn.clicked.connect(self.reject)
+        pair = QHBoxLayout()
+        pair.setSpacing(8)
+        pair.addWidget(self.ok_btn)
+        pair.addWidget(self.cancel_btn)
+        buttons.addLayout(pair, 0, 1)
+        buttons.setColumnStretch(0, 1)
+        buttons.setColumnStretch(1, 0)
+        buttons.setColumnStretch(2, 1)
         root.addLayout(buttons)
 
         self._apply_style()

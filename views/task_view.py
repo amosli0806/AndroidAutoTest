@@ -983,8 +983,9 @@ class TaskEditDialog(QDialog):
         ok_btn.clicked.connect(self._on_ok_clicked)
 
         btn_layout.addStretch()
-        btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(ok_btn)
+        btn_layout.addWidget(cancel_btn)
+        btn_layout.addStretch()
         container_layout.addLayout(btn_layout)
 
         main_layout.addWidget(container)

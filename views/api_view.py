@@ -160,6 +160,7 @@ class ApiEnvDialog(QDialog):
         cancel_btn = QPushButton("取消")
         cancel_btn.clicked.connect(self.reject)
         buttons.addWidget(cancel_btn)
+        buttons.addStretch()
         root.addLayout(buttons)
 
     def apply_theme(self, theme_mode: ThemeMode = None):

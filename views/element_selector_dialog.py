@@ -88,6 +88,7 @@ class ElementSelectorDialog(QDialog):
 
         # 按钮
         btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(12)
         self.select_btn = QPushButton("确定")
         self.select_btn.setObjectName("selectBtn")
         self.select_btn.setFixedSize(100, 34)
@@ -99,6 +100,7 @@ class ElementSelectorDialog(QDialog):
         btn_layout.addStretch()
         btn_layout.addWidget(self.select_btn)
         btn_layout.addWidget(self.cancel_btn)
+        btn_layout.addStretch()
         layout.addLayout(btn_layout)
 
         # 更新应用下拉框
