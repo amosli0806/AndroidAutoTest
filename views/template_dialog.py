@@ -398,7 +398,7 @@ class TemplatePickerDialog(AutoFreeDialog):
                     self._reload()
         elif chosen is act_delete:
             dlg = QuestionDialog(self, "删除模板",
-                                 "确定删除该模板吗？")
+                                 "确定删除该模板吗？", danger=True)
             if dlg.exec() == QuestionDialog.DialogCode.Accepted:
                 ok, msg = self._model.delete(tid)
                 show_toast(message=msg)

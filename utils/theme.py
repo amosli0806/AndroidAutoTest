@@ -1468,15 +1468,15 @@ class Theme:
             background-color: #E9EFF8;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn {
-            background: #D14343;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #EB6C6C, stop:1 #CC3E3E);
             color: white;
-            border: 1px solid #B93A3A;
+            border: 1px solid #AC3030;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:hover {
-            background: #B93A3A;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #F07A7A, stop:1 #D64A4A);
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:pressed {
-            background: #9E2F2F;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #C43A3A, stop:1 #A93030);
         }
     """
     CONFIRM_DELETE_DARK = """
@@ -1515,15 +1515,15 @@ class Theme:
             background-color: #232930;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn {
-            background: #C94747;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #E66F6F, stop:1 #C54444);
             color: white;
-            border: 1px solid #AD3A3A;
+            border: 1px solid #9F3333;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:hover {
-            background: #AD3A3A;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #EF7E7E, stop:1 #D15454);
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:pressed {
-            background: #933030;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #BA3D3D, stop:1 #9F3131);
         }
     """
 
@@ -1825,6 +1825,17 @@ class Theme:
         #QuestionDialog QPushButton#confirmBtn:pressed {
             background: #1D4FD7;
         }
+        #QuestionDialog QPushButton#dangerBtn {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #EB6C6C, stop:1 #CC3E3E);
+            color: white;
+            border: 1px solid #AC3030;
+        }
+        #QuestionDialog QPushButton#dangerBtn:hover {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #F07A7A, stop:1 #D64A4A);
+        }
+        #QuestionDialog QPushButton#dangerBtn:pressed {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #C43A3A, stop:1 #A93030);
+        }
     """
     QUESTION_DIALOG_DARK = """
         #QuestionDialog QFrame#container {
@@ -1861,6 +1872,17 @@ class Theme:
         }
         #QuestionDialog QPushButton#confirmBtn:pressed {
             background: #2F6BE0;
+        }
+        #QuestionDialog QPushButton#dangerBtn {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #E66F6F, stop:1 #C54444);
+            color: white;
+            border: 1px solid #9F3333;
+        }
+        #QuestionDialog QPushButton#dangerBtn:hover {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #EF7E7E, stop:1 #D15454);
+        }
+        #QuestionDialog QPushButton#dangerBtn:pressed {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #BA3D3D, stop:1 #9F3131);
         }
     """
     # ---------- 设置对话框 (SettingsDialog) ----------

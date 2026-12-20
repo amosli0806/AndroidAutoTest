@@ -533,7 +533,7 @@ class QuestionDialog(AutoFreeDialog):
     """通用的是/否询问对话框，风格与项目其它对话框一致，跟随主题。"""
 
     def __init__(self, parent, title="请选择", message="", detail=None,
-                 yes_text="是", no_text="否", default_yes=True):
+                 yes_text="是", no_text="否", default_yes=True, danger=False):
         super().__init__(parent)
         self.setObjectName("QuestionDialog")
         self.setWindowTitle(title)
@@ -593,7 +593,8 @@ class QuestionDialog(AutoFreeDialog):
         btn_layout.setSpacing(12)
 
         yes_btn = QPushButton(yes_text)
-        yes_btn.setObjectName("confirmBtn")
+        # danger=True 时确认按钮用红色渐变（删除类询问），普通询问仍用蓝色主按钮
+        yes_btn.setObjectName("dangerBtn" if danger else "confirmBtn")
         yes_btn.setFixedSize(DIALOG_BTN_W, DIALOG_BTN_H)
         yes_btn.clicked.connect(self._on_yes)
 
@@ -624,8 +625,8 @@ class QuestionDialog(AutoFreeDialog):
 
     @staticmethod
     def ask(parent, title="请选择", message="", detail=None,
-            yes_text="是", no_text="否", default_yes=True):
+            yes_text="是", no_text="否", default_yes=True, danger=False):
         dlg = QuestionDialog(parent, title, message, detail,
-                             yes_text, no_text, default_yes)
+                             yes_text, no_text, default_yes, danger)
         dlg.exec()
         return dlg._result_yes
