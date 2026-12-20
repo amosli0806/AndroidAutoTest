@@ -461,8 +461,7 @@ class SaveTemplateDialog(AutoFreeDialog):
         self._name.setPlaceholderText("例如：启动应用并进入首页")
         self._name.setStyleSheet(
             f"QLineEdit{{background:{pal['input_bg']};border:1px solid {pal['input_border']};"
-            f"border-radius:6px;padding:6px 10px;font-size:12px;color:{pal['text']};}}"
-            f"QLineEdit:focus{{border-color:#1976d2;}}")
+            f"border-radius:6px;padding:6px 10px;font-size:12px;color:{pal['text']};}}")
         box.addWidget(self._name)
 
         group_label = QLabel("分组（可留空）")

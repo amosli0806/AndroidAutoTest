@@ -268,7 +268,6 @@ class MultiProcessDialog(QDialog):
                 border: 1px solid {search_bd}; border-radius: 6px;
                 padding: 6px 10px; font-size: 13px;
             }}
-            QLineEdit#procSearch:focus {{ border-color: {accent}; }}
             QPushButton#primaryBtn {{
                 background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {'#4C8DFF' if dark else '#4989F8'}, stop:1 {'#3B78F5' if dark else '#2563EB'});
                 color: #ffffff; border: 1px solid {'#2F6BE0' if dark else '#1D4FD7'};

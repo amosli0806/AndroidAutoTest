@@ -215,7 +215,6 @@ class ProcessSelectorDialog(QDialog):
             list_sel = "#1e3a5f"
             search_bg = "#3c3c3c"
             search_border = "#555"
-            focus_color = "#90caf9"
             title_color = "#ffffff"
             count_color = "#aaaaaa"
             clear_bg = "#555"
@@ -232,7 +231,6 @@ class ProcessSelectorDialog(QDialog):
             list_sel = "#e3f2fd"
             search_bg = "#ffffff"
             search_border = "#d0d0d0"
-            focus_color = "#1976d2"
             title_color = "#1a1a1a"
             count_color = "#888888"
             clear_bg = "#f0f0f0"
@@ -269,9 +267,6 @@ class ProcessSelectorDialog(QDialog):
                 border-radius: 4px;
                 padding: 6px 10px;
                 font-size: 13px;
-            }}
-            QDialog QLineEdit:focus {{
-                border-color: {focus_color};
             }}
             QDialog QListWidget#appList {{
                 background-color: {list_bg};

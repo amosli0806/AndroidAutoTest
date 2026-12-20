@@ -680,7 +680,6 @@ class ActionCard(QGroupBox):
             QGroupBox#ActionCard QDoubleSpinBox:focus {{
                 border-color: {focus_color};
             }}
-            QGroupBox#ActionCard QLineEdit:focus,
             QGroupBox#ActionCard QSpinBox:focus,
             QGroupBox#ActionCard QDoubleSpinBox:focus,
             QGroupBox#ActionCard QComboBox:focus {{

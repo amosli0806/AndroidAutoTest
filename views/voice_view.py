@@ -2100,7 +2100,7 @@ class VoiceView(QWidget):
             act.setEnabled(False)
 
         menu.addSeparator()
-        menu.addAction("保存套件…", self._on_save_suite)
+        menu.addAction("保存套件", self._on_save_suite)
 
         remove = menu.addMenu("删除套件")
         if names:

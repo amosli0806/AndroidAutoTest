@@ -94,8 +94,7 @@ class ConvertTargetDialog(AutoFreeDialog):
         self.name_edit.setPlaceholderText("新用例的名称")
         self.name_edit.setStyleSheet(
             f"QLineEdit{{background:{pal['input_bg']};border:1px solid {pal['input_border']};"
-            f"border-radius:6px;padding:6px 10px;font-size:12px;color:{pal['text']};}}"
-            f"QLineEdit:focus{{border-color:#1976d2;}}")
+            f"border-radius:6px;padding:6px 10px;font-size:12px;color:{pal['text']};}}")
         box.addWidget(self.name_edit)
 
         box.addWidget(label("放到哪里（只能选功能模块）"))

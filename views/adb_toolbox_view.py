@@ -732,7 +732,6 @@ class AdbToolboxView(QWidget):
             item_hover = "rgba(255, 255, 255, 0.06)"
             input_bg = "#3c3c3c"
             input_border = "#555"
-            focus_color = "#90caf9"
             search_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
             search_hover = "#5C99FF"
             menu_btn_color = "#ffffff"
@@ -751,7 +750,6 @@ class AdbToolboxView(QWidget):
             item_hover = "rgba(0, 0, 0, 0.04)"
             input_bg = "#ffffff"
             input_border = "#d0d0d0"
-            focus_color = "#1976d2"
             search_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
             search_hover = "#2F6EEF"
             menu_btn_color = "#333333"
@@ -834,9 +832,6 @@ class AdbToolboxView(QWidget):
                 border-radius: 6px;
                 padding: 6px 12px;
                 font-size: 13px;
-            }}
-            #AdbToolboxView QLineEdit:focus {{
-                border-color: {focus_color};
             }}
             #AdbToolboxView QListWidget#CommandList {{
                 background-color: {list_bg};

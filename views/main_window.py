@@ -2080,9 +2080,6 @@ class MainWindow(QMainWindow):
                         padding: 2px 8px;
                         color: #eee;
                     }
-                    QLineEdit:focus {
-                        border-color: #90caf9;
-                    }
                 """)
 
             # 主菜单主题
@@ -2376,9 +2373,6 @@ class MainWindow(QMainWindow):
                     border-radius: 4px;
                     padding: 2px 8px;
                     color: #333;
-                }
-                QLineEdit:focus {
-                    border-color: #1976d2;
                 }
             """)
 

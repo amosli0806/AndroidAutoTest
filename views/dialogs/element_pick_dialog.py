@@ -505,7 +505,6 @@ class ElementPickDialog(QDialog):
                 padding: 4px 8px;
                 font-size: 12px;
             }}
-            QDialog#ElementPickDialog QLineEdit:focus {{ border-color: {primary}; }}
             QDialog#ElementPickDialog QFrame#PickPreview {{
                 background-color: {card_bg};
                 border: 1px solid {card_border};

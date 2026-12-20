@@ -248,7 +248,6 @@ class WirelessDialog(QDialog):
             border = "#555"
             input_bg = "#3c3c3c"
             input_border = "#555"
-            focus_color = "#90caf9"
             title_color = "#ffffff"
             warn_bg = "#3a2a1a"
             warn_border = "#ff9800"
@@ -269,7 +268,6 @@ class WirelessDialog(QDialog):
             border = "#d0d0d0"
             input_bg = "#ffffff"
             input_border = "#d0d0d0"
-            focus_color = "#1976d2"
             title_color = "#1a1a1a"
             warn_bg = "#fff3e0"
             warn_border = "#ff9800"
@@ -320,9 +318,6 @@ class WirelessDialog(QDialog):
                 border-radius: 4px;
                 padding: 6px 10px;
                 font-size: 13px;
-            }}
-            QDialog QLineEdit:focus {{
-                border-color: {focus_color};
             }}
             QDialog QPushButton#getImeBtn {{
                 background-color: {get_bg};

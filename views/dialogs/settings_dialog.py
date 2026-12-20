@@ -2930,9 +2930,6 @@ class SettingsDialog(QDialog):
                 font-size: 13px;
                 min-height: 20px;
             }}
-            #SettingsDialog QLineEdit:focus {{
-                border-color: {input_focus};
-            }}
             /* 数字输入框：不写这段时会退回原生 palette 的深色底，
                和旁边的下拉框/文本框明显不是一个颜色，文字也发灰。
                QDoubleSpinBox 必须一起写：漏掉时小数框会按原生样式绘制，

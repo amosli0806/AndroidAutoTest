@@ -178,7 +178,6 @@ class PushSetupDialog(QDialog):
                 padding: 6px 8px;
                 font-size: 13px;
             }}
-            QDialog QLineEdit:focus {{ border-color: {primary_bg}; }}
             QDialog QPushButton#secondaryBtn {{
                 background-color: {secondary_bg};
                 color: {text};
