@@ -12,6 +12,7 @@ from PyQt6.QtCore import Qt, pyqtSignal, QSize, QTimer, QEvent, QRectF
 from PyQt6.QtGui import QFont, QAction, QIcon, QPainter, QPen, QColor, QPainterPath
 
 from utils.theme import ThemeMode
+from utils.btn_gradients import danger_btn, warning_btn
 from utils.settings import Settings, THEME_MODE_DARK
 from utils.dialogs import WarningDialog
 from utils.toast import show_toast
@@ -149,31 +150,54 @@ class AdbCommandItemWidget(QWidget):
             pass
 
     def _apply_style(self):
-        """按钮样式 + 图标（每次状态变化重新应用）"""
+        """按钮样式 + 图标（每次状态变化重新应用）。
+
+        行内三态按钮统一走方案 A 渐变立体令牌：
+        执行 = 钴蓝主渐变，停止 = 红渐变（危险），启动中/停止中 = 橙渐变（警示）。
+        以前用 `background-color: qlineargradient(...)`，Qt 的 background-color
+        不接收渐变，实际渲染成了平涂色，和页面其它主按钮对不上（2026-12-20 反馈）。
+        """
+        is_dark = (getattr(self, "_theme_mode", ThemeMode.LIGHT) == ThemeMode.DARK)
+        if is_dark:
+            pri_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            pri_border, pri_hover, pri_pressed = "#2F6BE0", "#5C99FF", "#2F6BE0"
+            dis_bg, dis_fg, dis_border = "#22262C", "#5C6572", "#30363F"
+        else:
+            pri_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            pri_border, pri_hover, pri_pressed = "#1D4FD7", "#2F6EEF", "#1D4FD7"
+            dis_bg, dis_fg, dis_border = "#EEF1F5", "#9AA4B2", "#E3E7EE"
+
         if self.state == 'idle':
-            bg, hover, pressed = ("qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)",
-                                  "#2F6EEF", "#1D4FD7")
+            bg, border = pri_bg, pri_border
+            hover, pressed = pri_hover, pri_pressed
             self.exec_btn.setIcon(qta.icon('fa6s.play', color='white'))
         elif self.state == 'running':
-            bg, hover, pressed = "#D14343", "#B93A3A", "#9E2F2F"
+            db = danger_btn(is_dark)
+            bg, border, hover, pressed = db['bg'], db['border'], db['hover'], db['pressed']
             self.exec_btn.setIcon(qta.icon('fa6s.stop', color='white'))
         else:
-            # starting / stopping：橙色 + 无图标
-            bg, hover, pressed = "#f39c12", "#f5b041", "#d68910"
+            # starting / stopping：橙色渐变（禁用态保持橙色，表示过渡中）+ 无图标
+            wb = warning_btn(is_dark)
+            bg, border, hover, pressed = wb['bg'], wb['border'], wb['hover'], wb['pressed']
+            dis_bg, dis_fg, dis_border = wb['bg'], "#ffffff", wb['border']
             self.exec_btn.setIcon(QIcon())
 
         self.exec_btn.setStyleSheet(f"""
             QPushButton#ItemExecBtn {{
-                background-color: {bg};
+                background: {bg};
                 color: white;
-                border: none;
-                border-radius: 5px;
+                border: 1px solid {border};
+                border-radius: 6px;
                 font-size: 12px;
                 font-weight: 500;
             }}
-            QPushButton#ItemExecBtn:hover {{ background-color: {hover}; }}
-            QPushButton#ItemExecBtn:pressed {{ background-color: {pressed}; }}
-            QPushButton#ItemExecBtn:disabled {{ background-color: #999; color: #ddd; }}
+            QPushButton#ItemExecBtn:hover {{ background: {hover}; }}
+            QPushButton#ItemExecBtn:pressed {{ background: {pressed}; }}
+            QPushButton#ItemExecBtn:disabled {{
+                background: {dis_bg};
+                color: {dis_fg};
+                border: 1px solid {dis_border};
+            }}
         """)
 
     def _apply_checked_style(self):
@@ -689,6 +713,13 @@ class AdbToolboxView(QWidget):
         self._theme_mode = theme_mode
         self._has_wallpaper = has_wallpaper
         is_dark = (theme_mode == ThemeMode.DARK)
+        wb = warning_btn(is_dark)
+        if is_dark:
+            exec_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            exec_border, exec_hover, exec_pressed = "#2F6BE0", "#5C99FF", "#2F6BE0"
+        else:
+            exec_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            exec_border, exec_hover, exec_pressed = "#1D4FD7", "#2F6EEF", "#1D4FD7"
 
         if is_dark:
             # 有壁纸时与「项目管理」一致：分组框、列表底全透，只留中央区域那一层罩；
@@ -754,26 +785,26 @@ class AdbToolboxView(QWidget):
                 height: 0px;
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn {{
-                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
+                background: {exec_bg};
                 color: white;
-                border: 1px solid #1D4FD7;
+                border: 1px solid {exec_border};
                 border-radius: 6px;
                 padding: 0 12px;
                 font-weight: 500;
                 font-size: 12px;
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn:hover {{
-                background: #2F6EEF;
+                background: {exec_hover};
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn:pressed {{
-                background: #1D4FD7;
+                background: {exec_pressed};
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn:disabled {{
-                background-color: #f39c12;
+                background: {wb['bg']};
                 color: white;
-                /* 运行中的橙色禁用态要配同色系深橙描边：
+                /* 运行中的橙色禁用态用同系列的橙渐变 + 深橙描边；
                    不覆盖会沿用上面主按钮的蓝色 #1D4FD7，橙底蓝边很跳（2026-12-20 用户反馈）。 */
-                border: 1px solid #D98A0B;
+                border: 1px solid {wb['border']};
             }}
             /* 滚动区视口默认会用调色板底色（不透明白底）把壁纸挡掉，这里放开：
                壁纸由各面板自己的 0.85 半透明底做柔和过渡 */
