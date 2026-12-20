@@ -87,6 +87,11 @@ class HistoryPanel(QWidget):
 
         self._list = QListWidget()
         self._list.setFixedWidth(196)
+        # 窄栏时间线不需要横向滚动：长标签在右侧省略，避免底部冒出横向滚动条
+        # （2026-12-20 用户反馈列表出现左右滚动条）
+        self._list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._list.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._list.setStyleSheet(
             f"QListWidget{{background:{pal['side']};border:1px solid {pal['line']};"
             f"border-radius:5px;outline:none;font-size:11.5px;color:{pal['text']};}}"
@@ -171,7 +176,7 @@ class HistoryPanel(QWidget):
                 text = f"{time_text}　{len(g['items'])} 份"
             else:
                 text = f"{time_text}　—"
-            item = QListWidgetItem(text)
+            item = QListWidgetItem(self._fit_list_text(text))
             item.setData(Qt.ItemDataRole.UserRole, g)
             self._list.addItem(item)
         self._list.blockSignals(False)
@@ -196,6 +201,19 @@ class HistoryPanel(QWidget):
                 "还没有历史记录。修改任意用例后会自动保存，你随时能回到之前的状态。</p>")
             self._restore_btn.setEnabled(False)
             self._mark_btn.setEnabled(False)
+
+    def _fit_list_text(self, text: str) -> str:
+        """把时间线文本收敛到列表可用宽度内（超长标签右侧省略）。
+
+        仅关闭横向滚动条策略还不够：QListWidget 的 item 尺寸仍按整段文本算，
+        文字会被硬裁掉而不是显示省略号，所以这里主动按栏宽 elide。
+        """
+        self._list.ensurePolished()
+        fm = self._list.fontMetrics()
+        avail = max(80, self._list.width() - 30)
+        if fm.horizontalAdvance(text) > avail:
+            return fm.elidedText(text, Qt.TextElideMode.ElideRight, avail)
+        return text
 
     def _on_snapshot_ready(self, _snap_id):
         """后台写了新快照：面板可见时立刻刷新，不可见就等下次打开（那时会 refresh）"""
@@ -269,7 +287,7 @@ class HistoryPanel(QWidget):
             n = sum(len(x["items"]) for x in diff)
             label = newest.get("label") or ""
             if label:
-                item.setText(f"{time_text}　★ {label}")
+                item.setText(self._fit_list_text(f"{time_text}　★ {label}"))
             else:
                 item.setText(f"{time_text}　改 {n} 处")
 
