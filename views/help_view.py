@@ -1013,7 +1013,7 @@ class HelpView(QFrame):
             tip_border = "#90caf9"
             warning_bg = "rgba(58, 42, 26, 0.7)" if has_wp else "#3a2a1a"
             warning_border = "#ffb74d"
-            hr_color = "#555"
+            hr_color = "#45494F"
         else:
             bg_color = "transparent" if has_wp else "#ffffff"
             text_color = "#333"
@@ -1024,7 +1024,7 @@ class HelpView(QFrame):
             tip_border = "#1976d2"
             warning_bg = "rgba(255, 243, 224, 0.7)" if has_wp else "#fff3e0"
             warning_border = "#ff9800"
-            hr_color = "#e0e0e0"
+            hr_color = "#E4E7EC"
 
         full_html = f"""
         <html>
@@ -1088,7 +1088,11 @@ class HelpView(QFrame):
                     border-radius: 4px;
                 }}
                 hr {{
-                    border: 0.5px solid {hr_color};
+                    /* Qt 富文本不支持 hr 的 border 颜色（会画成默认黑线），
+                       必须用 height + background-color 才能画出主题浅灰细线 */
+                    height: 1px;
+                    border: none;
+                    background-color: {hr_color};
                     margin: 20px 0;
                 }}
                 a {{ color: {link_color}; }}
