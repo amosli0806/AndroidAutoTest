@@ -1423,7 +1423,7 @@ class Theme:
             border: 1px solid #d0d0d0;
         }
         #ConfirmDeleteDialog QLabel {
-            color: #333;
+            color: #2B313B;
         }
         #ConfirmDeleteDialog QPushButton {
             border: none;
@@ -1441,24 +1441,26 @@ class Theme:
             padding: 0px;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn {
-            background-color: #f0f0f0;
-            color: #333;
+            background-color: #FFFFFF;
+            border: 1px solid #D8DEE8;
+            color: #2B313B;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn:hover {
-            background-color: #e0e0e0;
+            background-color: #F4F7FB;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn:pressed {
-            background-color: #d0d0d0;
+            background-color: #E9EFF8;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn {
-            background-color: #e74c3c;
+            background: #D14343;
             color: white;
+            border: 1px solid #B93A3A;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:hover {
-            background-color: #c0392b;
+            background: #B93A3A;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:pressed {
-            background-color: #96281b;
+            background: #9E2F2F;
         }
     """
     CONFIRM_DELETE_DARK = """
@@ -1486,24 +1488,26 @@ class Theme:
             padding: 0px;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn {
-            background-color: #555;
-            color: #eee;
+            background-color: #2A3038;
+            color: #DDE3EC;
+            border: 1px solid #3C4552;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn:hover {
-            background-color: #666;
+            background-color: #343C46;
         }
         #ConfirmDeleteDialog QPushButton#cancelBtn:pressed {
-            background-color: #555;
+            background-color: #232930;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn {
-            background-color: #e74c3c;
+            background: #C94747;
             color: white;
+            border: 1px solid #AD3A3A;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:hover {
-            background-color: #c0392b;
+            background: #AD3A3A;
         }
         #ConfirmDeleteDialog QPushButton#confirmBtn:pressed {
-            background-color: #96281b;
+            background: #933030;
         }
     """
 
@@ -1515,7 +1519,7 @@ class Theme:
             border: 1px solid #d0d0d0;
         }
         #InputDialog QLabel {
-            color: #333;
+            color: #2B313B;
         }
         #InputDialog QLineEdit {
             border: 1px solid #d0d0d0;
@@ -1523,10 +1527,10 @@ class Theme:
             padding: 8px 12px;
             font-size: 14px;
             background-color: #f8f9fa;
-            color: #333;
+            color: #2B313B;
         }
         #InputDialog QLineEdit:focus {
-            border-color: #1976d2;
+            border-color: #2563EB;
             background-color: white;
         }
         #InputDialog QPushButton {
@@ -1542,24 +1546,25 @@ class Theme:
             padding: 0px;
         }
         #InputDialog QPushButton#cancelBtn {
-            background-color: #f0f0f0;
-            color: #333;
+            background-color: #FFFFFF;
+            border: 1px solid #D8DEE8;
+            color: #2B313B;
         }
         #InputDialog QPushButton#cancelBtn:hover {
-            background-color: #e0e0e0;
+            background-color: #F4F7FB;
         }
         #InputDialog QPushButton#cancelBtn:pressed {
-            background-color: #d0d0d0;
+            background-color: #E9EFF8;
         }
         #InputDialog QPushButton#confirmBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
         }
         #InputDialog QPushButton#confirmBtn:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #InputDialog QPushButton#confirmBtn:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
     """
     INPUT_DIALOG_DARK = """
@@ -1580,7 +1585,7 @@ class Theme:
             color: #eee;
         }
         #InputDialog QLineEdit:focus {
-            border-color: #90caf9;
+            border-color: #6EA8FF;
             background-color: #3c3c3c;
         }
         #InputDialog QPushButton {
@@ -1596,24 +1601,25 @@ class Theme:
             padding: 0px;
         }
         #InputDialog QPushButton#cancelBtn {
-            background-color: #555;
-            color: #eee;
+            background-color: #2A3038;
+            color: #DDE3EC;
+            border: 1px solid #3C4552;
         }
         #InputDialog QPushButton#cancelBtn:hover {
-            background-color: #666;
+            background-color: #343C46;
         }
         #InputDialog QPushButton#cancelBtn:pressed {
-            background-color: #555;
+            background-color: #232930;
         }
         #InputDialog QPushButton#confirmBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
         }
         #InputDialog QPushButton#confirmBtn:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #InputDialog QPushButton#confirmBtn:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
     """
 
@@ -1625,7 +1631,7 @@ class Theme:
             border: 1px solid #d0d0d0;
         }
         #WarningDialog QLabel {
-            color: #333;
+            color: #2B313B;
         }
         #WarningDialog QPushButton {
             border: none;
@@ -1634,7 +1640,7 @@ class Theme:
             font-weight: 600;
         }
         #WarningDialog QPushButton#okBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
                会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
@@ -1649,10 +1655,10 @@ class Theme:
             border-radius: 6px;
         }
         #WarningDialog QPushButton#okBtn:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #WarningDialog QPushButton#okBtn:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
     """
     WARNING_DIALOG_DARK = """
@@ -1671,7 +1677,7 @@ class Theme:
             font-weight: 600;
         }
         #WarningDialog QPushButton#okBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
                会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
@@ -1686,10 +1692,10 @@ class Theme:
             border-radius: 6px;
         }
         #WarningDialog QPushButton#okBtn:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #WarningDialog QPushButton#okBtn:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
     """
 
@@ -1701,7 +1707,7 @@ class Theme:
             border: 1px solid #d0d0d0;
         }
         #ErrorDialog QLabel {
-            color: #333;
+            color: #2B313B;
         }
         #ErrorDialog QPushButton {
             border: none;
@@ -1710,7 +1716,7 @@ class Theme:
             font-weight: 600;
         }
         #ErrorDialog QPushButton#okBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
                会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
@@ -1725,10 +1731,10 @@ class Theme:
             border-radius: 6px;
         }
         #ErrorDialog QPushButton#okBtn:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #ErrorDialog QPushButton#okBtn:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
     """
     ERROR_DIALOG_DARK = """
@@ -1747,7 +1753,7 @@ class Theme:
             font-weight: 600;
         }
         #ErrorDialog QPushButton#okBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
             /* 尺寸写死：弹窗 parent 是页面，页面 QSS 的通用 min/max-height
                会顺着父链漏进弹窗，把按钮压成 20 来像素（2026-11-21 用户实测
@@ -1762,10 +1768,10 @@ class Theme:
             border-radius: 6px;
         }
         #ErrorDialog QPushButton#okBtn:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #ErrorDialog QPushButton#okBtn:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
     """
 
@@ -1778,7 +1784,7 @@ class Theme:
             border: 1px solid #d0d0d0;
         }
         #QuestionDialog QLabel {
-            color: #333;
+            color: #2B313B;
         }
         #QuestionDialog QPushButton {
             border: none;
@@ -1787,24 +1793,25 @@ class Theme:
             font-weight: 600;
         }
         #QuestionDialog QPushButton#cancelBtn {
-            background-color: #f0f0f0;
-            color: #333;
+            background-color: #FFFFFF;
+            border: 1px solid #D8DEE8;
+            color: #2B313B;
         }
         #QuestionDialog QPushButton#cancelBtn:hover {
-            background-color: #e0e0e0;
+            background-color: #F4F7FB;
         }
         #QuestionDialog QPushButton#cancelBtn:pressed {
-            background-color: #d0d0d0;
+            background-color: #E9EFF8;
         }
         #QuestionDialog QPushButton#confirmBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
         }
         #QuestionDialog QPushButton#confirmBtn:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #QuestionDialog QPushButton#confirmBtn:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
     """
     QUESTION_DIALOG_DARK = """
@@ -1823,24 +1830,25 @@ class Theme:
             font-weight: 600;
         }
         #QuestionDialog QPushButton#cancelBtn {
-            background-color: #555;
-            color: #eee;
+            background-color: #2A3038;
+            color: #DDE3EC;
+            border: 1px solid #3C4552;
         }
         #QuestionDialog QPushButton#cancelBtn:hover {
-            background-color: #666;
+            background-color: #343C46;
         }
         #QuestionDialog QPushButton#cancelBtn:pressed {
-            background-color: #555;
+            background-color: #232930;
         }
         #QuestionDialog QPushButton#confirmBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
         }
         #QuestionDialog QPushButton#confirmBtn:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #QuestionDialog QPushButton#confirmBtn:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
     """
     # ---------- 设置对话框 (SettingsDialog) ----------

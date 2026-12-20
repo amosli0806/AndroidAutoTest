@@ -1651,27 +1651,7 @@ class SettingsDialog(QDialog):
         row.addStretch()
         layout.addLayout(row)
 
-        # 主操作给实心蓝、次操作给描边 —— 与其它页沿用同一套按钮层级
-        page.setStyleSheet("""
-            QPushButton#pkgPrimaryBtn {
-                background: #1976D2; color: #FFFFFF; border: 1px solid #1976D2;
-                border-radius: 4px; padding: 5px 14px; font-size: 13px; font-weight: 600;
-            }
-            QPushButton#pkgPrimaryBtn:hover { background: #1565C0; border-color: #1565C0; }
-            QPushButton#pkgSecondaryBtn {
-                background: #FFFFFF; color: #185FA5; border: 1px solid #B5D4F4;
-                border-radius: 4px; padding: 5px 14px; font-size: 13px;
-            }
-            QPushButton#pkgSecondaryBtn:hover { background: #E8F1FD; }
-            /* 禁用态统一成同一种灰：都点不了的时候主次没有意义，
-               保留深一档的底色反而让人以为「导出还能点」 */
-            QPushButton#pkgPrimaryBtn:disabled {
-                background: #F2F3F5; color: #B0B7C3; border-color: #E3E1EA;
-            }
-            QPushButton#pkgSecondaryBtn:disabled {
-                background: #F4F5F7; color: #B0B7C3; border-color: #E3E1EA;
-            }
-        """)
+        # 按钮样式统一由 apply_theme 的 #pkgPrimaryBtn / #pkgSecondaryBtn 规则给（跟随明暗主题）
 
         self.pkg_status = QLabel("")
         self.pkg_status.setStyleSheet("font-size: 12px; color: #5F5E5A;")
@@ -2739,27 +2719,34 @@ class SettingsDialog(QDialog):
             # 必须是不透明色：半透明色会被 QTreeView 的「缩进列 / 内容列」两个单元格
             # 以不同次数叠加，导致同一行出现明显色差
             nav_hover_bg = "#2b2c2f"
-            nav_sel_bg = "#1e3a5f"
-            nav_sel_text = "#ffffff"
+            nav_sel_bg = "#1E3557"
+            nav_sel_text = "#8BB8FF"
             title_color = "#ffffff"
             sub_color = "#999999"
             input_bg = "#3c3c3c"
             input_border = "#555555"
             input_text = "#eeeeee"
-            input_focus = "#90caf9"
-            btn_primary_bg = "#1976d2"
+            input_focus = "#6EA8FF"
+            # 方案 A「钴蓝中性」按钮令牌（2026-12-20 用户选定）
+            accent = "#6EA8FF"
+            accent_fg = "#0E1A2B"
+            btn_primary_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
             btn_primary_fg = "#ffffff"
-            btn_primary_hover = "#1565c0"
-            btn_primary_pressed = "#0d47a1"
-            btn_secondary_bg = "#3c3c3c"
-            btn_secondary_fg = "#eeeeee"
-            btn_secondary_hover = "#4a4a4a"
-            btn_secondary_pressed = "#3a3a3a"
-            btn_secondary_border = "#555555"
-            danger_bg = "#c0392b"
-            danger_fg = "#ffffff"
-            danger_hover = "#e74c3c"
-            danger_pressed = "#96281b"
+            btn_primary_hover = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #5C99FF, stop:1 #4A86FA)"
+            btn_primary_pressed = "#2F6BE0"
+            btn_primary_border = "#2F6BE0"
+            btn_primary_border_hover = "#4C8DFF"
+            btn_secondary_bg = "#2A3038"
+            btn_secondary_fg = "#DDE3EC"
+            btn_secondary_hover = "#343C46"
+            btn_secondary_pressed = "#232930"
+            btn_secondary_border = "#3C4552"
+            danger_fg = "#F08A8A"
+            danger_hover_bg = "#3A2426"
+            danger_pressed_bg = "#4A2A2D"
+            disabled_bg = "#22262C"
+            disabled_fg = "#5C6572"
+            disabled_border = "#30363F"
             # 分隔线：比背景(#2b2d30)略亮一档才能看见，但又不能像系统默认描边那样发白
             bottom_border = "#45494F"
             # MCP 能力页：风险提示用略亮的橙，深色下才看得清
@@ -2774,27 +2761,34 @@ class SettingsDialog(QDialog):
             nav_text = "#333333"
             # 同上，必须不透明（等价于 4% 黑叠在 nav_bg #f7f8fa 上）
             nav_hover_bg = "#edeef0"
-            nav_sel_bg = "#e8f0fe"
-            nav_sel_text = "#1976d2"
+            nav_sel_bg = "#EAF1FF"
+            nav_sel_text = "#2563EB"
             title_color = "#1a1a1a"
             sub_color = "#999999"
             input_bg = "#ffffff"
             input_border = "#d0d0d0"
             input_text = "#333333"
-            input_focus = "#1976d2"
-            btn_primary_bg = "#1976d2"
+            input_focus = "#2563EB"
+            # 方案 A「钴蓝中性」按钮令牌（2026-12-20 用户选定）
+            accent = "#2563EB"
+            accent_fg = "#ffffff"
+            btn_primary_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
             btn_primary_fg = "#ffffff"
-            btn_primary_hover = "#1565c0"
-            btn_primary_pressed = "#0d47a1"
-            btn_secondary_bg = "#f0f0f0"
-            btn_secondary_fg = "#333333"
-            btn_secondary_hover = "#e0e0e0"
-            btn_secondary_pressed = "#d0d0d0"
-            btn_secondary_border = "#d0d0d0"
-            danger_bg = "#e74c3c"
-            danger_fg = "#ffffff"
-            danger_hover = "#c0392b"
-            danger_pressed = "#96281b"
+            btn_primary_hover = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #5B96FA, stop:1 #2F6EEF)"
+            btn_primary_pressed = "#1D4FD7"
+            btn_primary_border = "#1D4FD7"
+            btn_primary_border_hover = "#2563EB"
+            btn_secondary_bg = "#FFFFFF"
+            btn_secondary_fg = "#2B313B"
+            btn_secondary_hover = "#F4F7FB"
+            btn_secondary_pressed = "#E9EFF8"
+            btn_secondary_border = "#D8DEE8"
+            danger_fg = "#D14343"
+            danger_hover_bg = "#FDECEC"
+            danger_pressed_bg = "#F8DCDC"
+            disabled_bg = "#EEF1F5"
+            disabled_fg = "#9AA4B2"
+            disabled_border = "#E3E7EE"
             bottom_border = "#e0e0e0"
             scroll_track = "#e0e0e0"
             scroll_handle = "#c0c0c0"
@@ -2977,8 +2971,8 @@ class SettingsDialog(QDialog):
                 color: {input_text};
                 border: 1px solid {input_border};
                 border-radius: 6px;
-                selection-background-color: {btn_primary_bg};
-                selection-color: {btn_primary_fg};
+                selection-background-color: {accent};
+                selection-color: {accent_fg};
                 outline: none;
                 padding: 4px;
             }}
@@ -2995,8 +2989,8 @@ class SettingsDialog(QDialog):
                 color: {nav_sel_text};
             }}
             #SettingsDialog QComboBox QAbstractItemView::item:selected {{
-                background-color: {btn_primary_bg};
-                color: {btn_primary_fg};
+                background-color: {accent};
+                color: {accent_fg};
             }}
 
             /* ---------- 滑条 ---------- */
@@ -3006,30 +3000,36 @@ class SettingsDialog(QDialog):
                 border-radius: 3px;
             }}
             #SettingsDialog QSlider::handle:horizontal {{
-                background: {btn_primary_bg};
+                background: {accent};
                 width: 14px;
                 margin: -5px 0;
                 border-radius: 7px;
             }}
             #SettingsDialog QSlider::sub-page:horizontal {{
-                background: {btn_primary_bg};
+                background: {accent};
                 border-radius: 3px;
             }}
 
-            /* ---------- 次要按钮（浏览、移除壁纸等） ---------- */
+            /* ---------- 次要按钮（方案 A：白底/深灰底 + 细描边） ---------- */
             #SettingsDialog QPushButton {{
                 background-color: {btn_secondary_bg};
                 color: {btn_secondary_fg};
                 border: 1px solid {btn_secondary_border};
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 5px 12px;
                 font-size: 13px;
+                font-weight: 500;
             }}
             #SettingsDialog QPushButton:hover {{
                 background-color: {btn_secondary_hover};
             }}
             #SettingsDialog QPushButton:pressed {{
                 background-color: {btn_secondary_pressed};
+            }}
+            #SettingsDialog QPushButton:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {disabled_border};
             }}
 
             /* ---------- 「试听」纯图标按钮（无边框，悬停淡主色底） ---------- */
@@ -3051,36 +3051,38 @@ class SettingsDialog(QDialog):
 
             /* ---------- 恢复输入法页的动作按钮 ---------- */
             #SettingsDialog QPushButton#restoreImeBtn {{
-                background-color: #3498db;
-                color: white;
-                border: 1px solid #3498db;
+                background: {btn_primary_bg};
+                color: {btn_primary_fg};
+                border: 1px solid {btn_primary_border};
+                border-radius: 6px;
                 font-weight: 500;
             }}
             #SettingsDialog QPushButton#restoreImeBtn:hover {{
-                background-color: #5dade2;
-                border-color: #5dade2;
+                background: {btn_primary_hover};
+                border-color: {btn_primary_border_hover};
             }}
             #SettingsDialog QPushButton#restoreImeBtn:pressed {{
-                background-color: #216692;
-                border-color: #216692;
+                background: {btn_primary_pressed};
+                border-color: {btn_primary_pressed};
             }}
 
             /* ---------- 数据维护：清理缓存 ----------
                取值与上面「恢复输入法」#restoreImeBtn 完全一致，
                改一处记得同步另一处，保证两个页面的动作按钮观感相同 */
             #SettingsDialog QPushButton#cleanupDataBtn {{
-                background-color: #3498db;
-                color: white;
-                border: 1px solid #3498db;
+                background: {btn_primary_bg};
+                color: {btn_primary_fg};
+                border: 1px solid {btn_primary_border};
+                border-radius: 6px;
                 font-weight: 500;
             }}
             #SettingsDialog QPushButton#cleanupDataBtn:hover {{
-                background-color: #5dade2;
-                border-color: #5dade2;
+                background: {btn_primary_hover};
+                border-color: {btn_primary_border_hover};
             }}
             #SettingsDialog QPushButton#cleanupDataBtn:pressed {{
-                background-color: #216692;
-                border-color: #216692;
+                background: {btn_primary_pressed};
+                border-color: {btn_primary_pressed};
             }}
 
             /* ---------- 数据维护：MCP 能力 ---------- */
@@ -3145,19 +3147,24 @@ class SettingsDialog(QDialog):
                 border-radius: 6px;
             }}
 
-            /* ---------- 危险操作按钮（移除壁纸） ---------- */
+            /* ---------- 危险操作按钮（方案 A：默认红字透明，悬停浅红底） ---------- */
             #SettingsDialog QPushButton#dangerBtn {{
-                background-color: {danger_bg};
+                background: transparent;
                 color: {danger_fg};
-                border: 1px solid {danger_bg};
+                border: 1px solid transparent;
+                border-radius: 6px;
+                font-weight: 500;
             }}
             #SettingsDialog QPushButton#dangerBtn:hover {{
-                background-color: {danger_hover};
-                border-color: {danger_hover};
+                background-color: {danger_hover_bg};
             }}
             #SettingsDialog QPushButton#dangerBtn:pressed {{
-                background-color: {danger_pressed};
-                border-color: {danger_pressed};
+                background-color: {danger_pressed_bg};
+            }}
+            #SettingsDialog QPushButton#dangerBtn:disabled {{
+                background: transparent;
+                color: {disabled_fg};
+                border-color: transparent;
             }}
 
             /* ---------- 壁纸预设区：背景与页面一致 ---------- */
@@ -3258,23 +3265,64 @@ class SettingsDialog(QDialog):
                 border: none;
             }}
 
-            /* ---------- 主按钮（确定、应用） ---------- */
-            #SettingsDialog QPushButton#okBtn,
-            #SettingsDialog QPushButton#applyBtn {{
-                background-color: {btn_primary_bg};
+            /* ---------- 主按钮（仅「确定」）：方案 A 钴蓝微渐变 ----------
+               「应用」降为普通次按钮（落在通用 QPushButton 规则），一屏只留一个主操作 */
+            #SettingsDialog QPushButton#okBtn {{
+                background: {btn_primary_bg};
                 color: {btn_primary_fg};
-                border: 1px solid {btn_primary_bg};
+                border: 1px solid {btn_primary_border};
+                border-radius: 6px;
                 font-weight: 500;
             }}
-            #SettingsDialog QPushButton#okBtn:hover,
-            #SettingsDialog QPushButton#applyBtn:hover {{
-                background-color: {btn_primary_hover};
-                border-color: {btn_primary_hover};
+            #SettingsDialog QPushButton#okBtn:hover {{
+                background: {btn_primary_hover};
+                border-color: {btn_primary_border_hover};
             }}
-            #SettingsDialog QPushButton#okBtn:pressed,
-            #SettingsDialog QPushButton#applyBtn:pressed {{
-                background-color: {btn_primary_pressed};
+            #SettingsDialog QPushButton#okBtn:pressed {{
+                background: {btn_primary_pressed};
                 border-color: {btn_primary_pressed};
+            }}
+            #SettingsDialog QPushButton#okBtn:disabled {{
+                background: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {disabled_border};
+            }}
+
+            /* ---------- 数据维护：数据包主/次按钮（从页面内联 QSS 收进主题） ---------- */
+            #SettingsDialog QPushButton#pkgPrimaryBtn {{
+                background: {btn_primary_bg};
+                color: {btn_primary_fg};
+                border: 1px solid {btn_primary_border};
+                border-radius: 6px;
+                padding: 5px 14px;
+                font-size: 13px;
+                font-weight: 500;
+            }}
+            #SettingsDialog QPushButton#pkgPrimaryBtn:hover {{
+                background: {btn_primary_hover};
+                border-color: {btn_primary_border_hover};
+            }}
+            #SettingsDialog QPushButton#pkgPrimaryBtn:pressed {{
+                background: {btn_primary_pressed};
+                border-color: {btn_primary_pressed};
+            }}
+            #SettingsDialog QPushButton#pkgSecondaryBtn {{
+                background-color: {btn_secondary_bg};
+                color: {btn_secondary_fg};
+                border: 1px solid {btn_secondary_border};
+                border-radius: 6px;
+                padding: 5px 14px;
+                font-size: 13px;
+                font-weight: 500;
+            }}
+            #SettingsDialog QPushButton#pkgSecondaryBtn:hover {{
+                background-color: {btn_secondary_hover};
+            }}
+            #SettingsDialog QPushButton#pkgPrimaryBtn:disabled,
+            #SettingsDialog QPushButton#pkgSecondaryBtn:disabled {{
+                background-color: {disabled_bg};
+                color: {disabled_fg};
+                border-color: {disabled_border};
             }}
 
             /* ---------- 底部分隔线 ---------- */
