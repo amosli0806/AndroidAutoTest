@@ -185,7 +185,7 @@ class CheckListDialog(QDialog):
             hover = "#2c2f33"
             box_bd, bar_c, bar_h = "#5a6068", "#4b5057", "#5f656d"
             btn_bd, cancel_fg = "#43474d", "#d6d9dd"
-            accent = "#4c8dff"
+            accent = "#6EA8FF"
             search_bg, search_bd = "#26282b", "#3a3e44"
         else:
             bg, tip_c = "#f6f7f9", "#6b7280"
@@ -193,7 +193,7 @@ class CheckListDialog(QDialog):
             hover = "#f0f3f7"
             box_bd, bar_c, bar_h = "#c3c9d0", "#c9ced6", "#b3b9c2"
             btn_bd, cancel_fg = "#d5dae0", "#3a3f45"
-            accent = "#2d6cdf"
+            accent = "#2563EB"
             search_bg, search_bd = "#ffffff", "#d5dae0"
 
         self.setStyleSheet(f"""
@@ -206,17 +206,18 @@ class CheckListDialog(QDialog):
             }}
             QLineEdit#searchEdit:focus {{ border-color: {accent}; }}
             QPushButton#primaryBtn {{
-                background: #2d6cdf; color: #ffffff; border: none;
-                border-radius: 5px; font-size: 13px; padding: 0 16px;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {'#4C8DFF' if dark else '#4989F8'}, stop:1 {'#3B78F5' if dark else '#2563EB'});
+                color: #ffffff; border: 1px solid {'#2F6BE0' if dark else '#1D4FD7'};
+                border-radius: 6px; font-size: 13px; font-weight: 500; padding: 0 16px;
             }}
-            QPushButton#primaryBtn:hover {{ background: #3a7aeb; }}
-            QPushButton#primaryBtn:pressed {{ background: #2560c8; }}
+            QPushButton#primaryBtn:hover {{ background: {'#5C99FF' if dark else '#2F6EEF'}; }}
+            QPushButton#primaryBtn:pressed {{ background: {'#2F6BE0' if dark else '#1D4FD7'}; }}
             QPushButton {{
                 background: transparent; color: {cancel_fg};
-                border: 1px solid {btn_bd}; border-radius: 5px;
+                border: 1px solid {btn_bd}; border-radius: 6px;
                 font-size: 13px; padding: 0 16px;
             }}
-            QPushButton:hover {{ border-color: #2d6cdf; color: #2d6cdf; }}
+            QPushButton:hover {{ border-color: {accent}; color: {accent}; }}
         """)
 
         # 行内容由 delegate 自绘，QSS 只管容器；滚动条单独设（同一份 QSS 混写

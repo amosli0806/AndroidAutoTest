@@ -233,7 +233,7 @@ class ElementRefCheckDialog(QDialog):
             table_border = "#8e8e8e"
             grid = "#d0d0d0"
             table_bg = "#fbfbfc"
-        primary, primary_hover = "#1976d2", "#1565c0"
+        primary, primary_hover = ("#6EA8FF", "#8BB8FF") if theme_mode == ThemeMode.DARK else ("#2563EB", "#2F6EEF")
 
         self.setStyleSheet(f"""
             QDialog#ElementRefCheckDialog {{ background-color: {bg}; }}
@@ -286,12 +286,13 @@ class ElementRefCheckDialog(QDialog):
             }}
             /* 批量解除引用会改数据，用红色，和单行「重新拾取」区分开 */
             QDialog#ElementRefCheckDialog QPushButton#detachAllBtn {{
-                background-color: #e74c3c;
+                background: {"#C94747" if theme_mode == ThemeMode.DARK else "#D14343"};
                 color: #ffffff;
-                border-color: #e74c3c;
+                border: 1px solid {"#AD3A3A" if theme_mode == ThemeMode.DARK else "#B93A3A"};
+                border-radius: 6px;
             }}
             QDialog#ElementRefCheckDialog QPushButton#detachAllBtn:hover {{
-                background-color: #c0392b;
+                background: {"#AD3A3A" if theme_mode == ThemeMode.DARK else "#B93A3A"};
             }}
             QDialog#ElementRefCheckDialog QPushButton:disabled {{
                 background-color: {card_bg};

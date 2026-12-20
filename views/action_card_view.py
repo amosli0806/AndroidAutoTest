@@ -583,11 +583,13 @@ class ActionCard(QGroupBox):
             input_bg = "rgba(45, 45, 45, 0.9)"
             input_border = "#bbb"
             input_color = "#eee"
-            focus_color = "#90caf9"
-            btn_bg = "#90caf9"
-            btn_bg_hover = "#64b5f6"
-            btn_bg_pressed = "#42a5f5"
-            btn_text = "#1e1e1e"
+            focus_color = "#6EA8FF"
+            btn_bg = "#3B78F5"
+            btn_bg_hover = "#5C99FF"
+            btn_bg_pressed = "#2F6BE0"
+            btn_text = "white"
+            btn_grad = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            btn_border = "#2F6BE0"
             arrow_color = "#dcdcdc"
         else:
             if has_wp:
@@ -599,11 +601,13 @@ class ActionCard(QGroupBox):
             input_bg = "#ffffff"
             input_border = "#b0b0b0"
             input_color = "#333"
-            focus_color = "#1976d2"
-            btn_bg = "#1976d2"
-            btn_bg_hover = "#1565c0"
-            btn_bg_pressed = "#0d47a1"
+            focus_color = "#2563EB"
+            btn_bg = "#2563EB"
+            btn_bg_hover = "#2F6EEF"
+            btn_bg_pressed = "#1D4FD7"
             btn_text = "white"
+            btn_grad = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            btn_border = "#1D4FD7"
             arrow_color = "#555555"
 
         self.setStyleSheet(f"""
@@ -682,18 +686,18 @@ class ActionCard(QGroupBox):
             QGroupBox#ActionCard QComboBox:focus {{
                 border-color: {focus_color};
             }}
-            /* 添加按钮：固定保持白天模式的深蓝样式，不受主题影响 */
+            /* 添加按钮：方案 A 钴蓝微渐变（浅/深主题各自一套） */
             QGroupBox#ActionCard QPushButton#ActionCardAddBtn {{
-                background-color: #1976d2;
-                border: none;
-                border-radius: 4px;
+                background: {btn_grad};
+                border: 1px solid {btn_border};
+                border-radius: 6px;
                 padding: 2px;
             }}
             QGroupBox#ActionCard QPushButton#ActionCardAddBtn:hover {{
-                background-color: #1565c0;
+                background: {btn_bg_hover};
             }}
             QGroupBox#ActionCard QPushButton#ActionCardAddBtn:pressed {{
-                background-color: #0d47a1;
+                background: {btn_bg_pressed};
             }}
         """)
         # 强制 SpinBox 使用上下箭头

@@ -330,7 +330,7 @@ class CustomCommandDialog(QDialog):
                 font-size: 13px;
             }}
             QDialog QPushButton#okBtn {{
-                background-color: #27ae60;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: white;
                 border: none;
                 border-radius: 6px;
@@ -338,10 +338,10 @@ class CustomCommandDialog(QDialog):
                 font-size: 14px;
             }}
             QDialog QPushButton#okBtn:hover {{
-                background-color: #2ecc71;
+                background: #2F6EEF;
             }}
             QDialog QPushButton#okBtn:pressed {{
-                background-color: #1e8449;
+                background: #1D4FD7;
             }}
             QDialog QPushButton#cancelBtn {{
                 background-color: {btn_cancel_bg};

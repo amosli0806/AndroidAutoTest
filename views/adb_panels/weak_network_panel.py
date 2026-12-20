@@ -959,10 +959,10 @@ class WeakNetworkPanel(QWidget):
             focus_color = "#90caf9"
             title_color = "#ffffff"
             hint_color = "#9aa0a6"
-            help_bg = "#3498db"
-            help_hover = "#5dade2"
-            apply_bg = "#27ae60"
-            apply_hover = "#2ecc71"
+            help_bg = "#2A3038"
+            help_hover = "#343C46"
+            apply_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            apply_hover = "#5C99FF"
             clear_bg = "#d68910"
             clear_hover = "#f39c12"
             disabled_bg = "#444"
@@ -979,10 +979,10 @@ class WeakNetworkPanel(QWidget):
             focus_color = "#1976d2"
             title_color = "#1a1a1a"
             hint_color = "#8a8f98"
-            help_bg = "#3498db"
-            help_hover = "#5dade2"
-            apply_bg = "#27ae60"
-            apply_hover = "#2ecc71"
+            help_bg = "#FFFFFF"
+            help_hover = "#F4F7FB"
+            apply_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            apply_hover = "#2F6EEF"
             clear_bg = "#f39c12"
             clear_hover = "#f5b041"
             disabled_bg = "#e0e0e0"
@@ -1032,8 +1032,8 @@ class WeakNetworkPanel(QWidget):
             }}
             #WeakNetworkPanel QPushButton#helpBtn {{
                 background-color: {help_bg};
-                color: white;
-                border: none;
+                color: {text};
+                border: 1px solid {border};
                 border-radius: 6px;
                 font-weight: 500;
             }}
@@ -1041,7 +1041,7 @@ class WeakNetworkPanel(QWidget):
                 background-color: {help_hover};
             }}
             #WeakNetworkPanel QPushButton#helpBtn:pressed {{
-                background-color: #216692;
+                background-color: {'#232930' if is_dark else '#E9EFF8'};
             }}
             /* 探测期间「详情」会被置灰（不隐藏，免得整行重排闪烁）——
                必须给禁用态一个明显不同的底色，否则看着还是可点的蓝按钮，
@@ -1062,7 +1062,7 @@ class WeakNetworkPanel(QWidget):
                 background-color: {apply_hover};
             }}
             #WeakNetworkPanel QPushButton#applyBtn:pressed {{
-                background-color: #1f8b4c;
+                background: {'#2F6BE0' if is_dark else '#1D4FD7'};
             }}
             #WeakNetworkPanel QPushButton#applyBtn:disabled {{
                 background-color: {disabled_bg};

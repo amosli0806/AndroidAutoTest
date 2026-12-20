@@ -154,6 +154,7 @@ class ApiEnvDialog(QDialog):
         buttons = QHBoxLayout()
         buttons.addStretch()
         self.ok_btn = QPushButton("确定")
+        self.ok_btn.setObjectName("ApiDialogOkBtn")
         self.ok_btn.clicked.connect(self._on_ok)
         buttons.addWidget(self.ok_btn)
         cancel_btn = QPushButton("取消")
@@ -180,10 +181,21 @@ class ApiEnvDialog(QDialog):
                 border: 1px solid {border}; border-radius: 6px; padding: 5px 8px;
             }}
             QPushButton {{
-                background: #1976d2; color: #fff; border: none;
-                border-radius: 6px; padding: 6px 16px;
+                background-color: {('#2A3038' if is_dark else '#FFFFFF')};
+                color: {('#DDE3EC' if is_dark else '#2B313B')};
+                border: 1px solid {('#3C4552' if is_dark else '#D8DEE8')};
+                border-radius: 6px; padding: 6px 16px; font-weight: 500;
             }}
-            QPushButton:hover {{ background: #1565c0; }}
+            QPushButton:hover {{ background-color: {('#343C46' if is_dark else '#F4F7FB')}; }}
+            QPushButton:pressed {{ background-color: {('#232930' if is_dark else '#E9EFF8')}; }}
+            QPushButton#ApiDialogOkBtn {{
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
+                color: #fff;
+                border: 1px solid {('#2F6BE0' if is_dark else '#1D4FD7')};
+            }}
+            QPushButton#ApiDialogOkBtn:hover {{
+                background: {('#5C99FF' if is_dark else '#2F6EEF')};
+            }}
         """)
 
     # ---------- 数据 ----------
@@ -348,49 +360,64 @@ class ApiView(QWidget):
                 padding: 5px 6px; font-weight: 600;
             }}
             QPushButton {{
-                background: #1976d2; color: #fff; border: none;
-                border-radius: 6px; padding: 5px 12px;
+                background-color: {('#2A3038' if is_dark else '#FFFFFF')};
+                color: {('#DDE3EC' if is_dark else '#2B313B')};
+                border: 1px solid {('#3C4552' if is_dark else '#D8DEE8')};
+                border-radius: 6px; padding: 5px 12px; font-weight: 500;
             }}
-            QPushButton:hover {{ background: #1565c0; }}
-            QPushButton:disabled {{ background: #9e9e9e; }}
+            QPushButton:hover {{ background-color: {('#343C46' if is_dark else '#F4F7FB')}; }}
+            QPushButton:pressed {{ background-color: {('#232930' if is_dark else '#E9EFF8')}; }}
+            QPushButton:disabled {{
+                background-color: {('#22262C' if is_dark else '#EEF1F5')};
+                color: {('#5C6572' if is_dark else '#9AA4B2')};
+                border-color: {('#30363F' if is_dark else '#E3E7EE')};
+            }}
             QPushButton#ApiGhostBtn {{
-                background: transparent; color: {fg}; border: 1px solid {border};
+                background: transparent; color: {fg}; border: 1px solid transparent;
+                border-radius: 6px;
             }}
             QPushButton#ApiGhostBtn:hover {{ background: {hover}; }}
-            QPushButton#ApiGhostBtn:disabled {{ background: transparent; color: #9a9a9a; }}
+            QPushButton#ApiGhostBtn:disabled {{
+                background: transparent; color: {('#5C6572' if is_dark else '#9AA4B2')};
+                border-color: transparent;
+            }}
             /* 页面上的动作按钮（新建接口 / 新建分组 / 导入 / 导出 / 设置 / 生成报告）：
                对齐主工具栏「刷新」与知识库顶部按钮那套（蓝底白字、4px 圆角、26 高）。
                以前走 ApiGhostBtn 的透明描边，深色主题下是一排深灰框，和虫师其它页面两套观感。 */
             QPushButton#ApiToolBtn {{
-                background-color: #1976d2;
-                color: #ffffff;
-                border: 1px solid #1976d2;
-                border-radius: 4px;
+                background-color: {('#2A3038' if is_dark else '#FFFFFF')};
+                color: {('#DDE3EC' if is_dark else '#2B313B')};
+                border: 1px solid {('#3C4552' if is_dark else '#D8DEE8')};
+                border-radius: 6px;
                 padding: 0px 12px;
                 font-weight: 500;
                 min-height: 26px;
                 max-height: 26px;
             }}
             QPushButton#ApiToolBtn:hover {{
-                background-color: #1565c0;
-                border-color: #1565c0;
+                background-color: {('#343C46' if is_dark else '#F4F7FB')};
             }}
             QPushButton#ApiToolBtn:pressed {{
-                background-color: #0d47a1;
-                border-color: #0d47a1;
+                background-color: {('#232930' if is_dark else '#E9EFF8')};
             }}
             QPushButton#ApiToolBtn:disabled {{
-                background-color: #9fb6cc;
-                border-color: #9fb6cc;
-                color: #f2f2f2;
+                background-color: {('#22262C' if is_dark else '#EEF1F5')};
+                border-color: {('#30363F' if is_dark else '#E3E7EE')};
+                color: {('#5C6572' if is_dark else '#9AA4B2')};
             }}
             QPushButton#ApiPrimaryBtn {{
-                background: #1976d2; color: #fff; border: none;
-                border-radius: 6px; padding: 5px 14px; font-weight: 600;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
+                color: #fff;
+                border: 1px solid {('#2F6BE0' if is_dark else '#1D4FD7')};
+                border-radius: 6px; padding: 5px 14px; font-weight: 500;
             }}
-            QPushButton#ApiPrimaryBtn:hover {{ background: #1565c0; }}
-            QPushButton#ApiPrimaryBtn:pressed {{ background: #0d47a1; }}
-            QPushButton#ApiPrimaryBtn:disabled {{ background: #9e9e9e; }}
+            QPushButton#ApiPrimaryBtn:hover {{ background: {('#5C99FF' if is_dark else '#2F6EEF')}; }}
+            QPushButton#ApiPrimaryBtn:pressed {{ background: {('#2F6BE0' if is_dark else '#1D4FD7')}; }}
+            QPushButton#ApiPrimaryBtn:disabled {{
+                background: {('#22262C' if is_dark else '#EEF1F5')};
+                color: {('#5C6572' if is_dark else '#9AA4B2')};
+                border-color: {('#30363F' if is_dark else '#E3E7EE')};
+            }}
             QPlainTextEdit {{ padding: 6px; }}
         """)
         # 响应体只读但要能选中复制

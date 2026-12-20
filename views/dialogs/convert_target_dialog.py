@@ -153,8 +153,11 @@ class ConvertTargetDialog(AutoFreeDialog):
         cancel.setFixedWidth(84)
         cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         cancel.setStyleSheet(
-            f"QPushButton{{background:{pal['btn_bg']};border:none;border-radius:5px;"
-            f"padding:6px 0;font-size:12px;color:{pal['btn_fg']};}}")
+            "QPushButton{"
+            f"background:{'#2A3038' if pal.get('btn_fg') == '#d0d0d0' else '#FFFFFF'};"
+            f"border:1px solid {'#3C4552' if pal.get('btn_fg') == '#d0d0d0' else '#D8DEE8'};"
+            "border-radius:6px;padding:6px 0;font-size:12px;font-weight:500;"
+            f"color:{'#DDE3EC' if pal.get('btn_fg') == '#d0d0d0' else '#2B313B'};}}")
         cancel.clicked.connect(self.reject)
         foot.addWidget(cancel)
         ok = QPushButton("转换")
@@ -162,8 +165,11 @@ class ConvertTargetDialog(AutoFreeDialog):
         ok.setFixedWidth(96)
         ok.setCursor(Qt.CursorShape.PointingHandCursor)
         ok.setStyleSheet(
-            "QPushButton{background:#1976d2;border:none;border-radius:5px;"
-            "padding:6px 0;font-size:12px;color:#fff;}")
+            "QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);"
+            "border:1px solid #2F6BE0;border-radius:6px;padding:6px 0;font-size:12px;color:#fff;"
+            "font-weight:500;}"
+            "QPushButton:hover{background:#5C99FF;}"
+            "QPushButton:disabled{background:#22262C;color:#5C6572;border-color:#30363F;}")
         ok.clicked.connect(self._on_ok)
         foot.addWidget(ok)
         box.addLayout(foot)

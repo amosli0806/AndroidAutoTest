@@ -138,25 +138,24 @@ class ImageCropDialog(QDialog):
 
         self.setStyleSheet("""
             QPushButton#okBtn {
-                background-color: #1976d2;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: #ffffff;
-                border: 1px solid #1976d2;
+                border: 1px solid #1D4FD7;
                 border-radius: 6px;
                 padding: 6px 14px;
                 font-size: 13px;
+                font-weight: 500;
             }
             QPushButton#okBtn:hover {
-                background-color: #1565c0;
-                border-color: #1565c0;
+                background: #2F6EEF;
             }
             QPushButton#okBtn:pressed {
-                background-color: #0d47a1;
-                border-color: #0d47a1;
+                background: #1D4FD7;
             }
             QPushButton#okBtn:disabled {
-                background-color: #d0d0d0;
-                border-color: #d0d0d0;
-                color: #9a9a9a;
+                background: #EEF1F5;
+                border-color: #E3E7EE;
+                color: #9AA4B2;
             }
         """)
         # 宽度适中：按 QSS 生效后的实际字宽算，不写死像素（高 DPI 下会裁字）

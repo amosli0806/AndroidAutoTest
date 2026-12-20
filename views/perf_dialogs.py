@@ -213,10 +213,10 @@ class PerfThresholdDialog(QDialog):
             input_bg = "#3c3c3c"
             input_text = "#eeeeee"
             input_border = "#555"
-            cancel_bg = "#555"
-            cancel_fg = "#eeeeee"
-            reset_bg = "#555"
-            reset_fg = "#eeeeee"
+            cancel_bg = "#2A3038"
+            cancel_fg = "#DDE3EC"
+            reset_bg = "#2A3038"
+            reset_fg = "#DDE3EC"
         else:
             bg = "#ffffff"
             text = "#333333"
@@ -224,10 +224,10 @@ class PerfThresholdDialog(QDialog):
             input_bg = "#ffffff"
             input_text = "#333333"
             input_border = "#d0d0d0"
-            cancel_bg = "#f0f0f0"
-            cancel_fg = "#333333"
-            reset_bg = "#f0f0f0"
-            reset_fg = "#333333"
+            cancel_bg = "#FFFFFF"
+            cancel_fg = "#2B313B"
+            reset_bg = "#FFFFFF"
+            reset_fg = "#2B313B"
 
         self.setStyleSheet(f"""
             #PerfThresholdDialog {{
@@ -270,26 +270,26 @@ class PerfThresholdDialog(QDialog):
                 min-height: 22px;
             }}
             #PerfThresholdDialog QPushButton#okBtn {{
-                background-color: #1976d2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if theme_mode == ThemeMode.DARK else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: white;
-                border: none;
+                border: 1px solid {'#2F6BE0' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
                 border-radius: 6px;
-                font-weight: 600;
+                font-weight: 500;
             }}
             #PerfThresholdDialog QPushButton#okBtn:hover {{
-                background-color: #1565c0;
+                background: {'#5C99FF' if theme_mode == ThemeMode.DARK else '#2F6EEF'};
             }}
             #PerfThresholdDialog QPushButton#cancelBtn {{
                 background-color: {cancel_bg};
                 color: {cancel_fg};
-                border: none;
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
                 border-radius: 6px;
                 font-weight: 500;
             }}
             #PerfThresholdDialog QPushButton#resetBtn {{
                 background-color: {reset_bg};
                 color: {reset_fg};
-                border: none;
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
                 border-radius: 6px;
                 font-weight: 500;
             }}
@@ -433,20 +433,20 @@ class CaptureSettingsDialog(QDialog):
             input_bg = "#3c3c3c"
             input_text = "#eeeeee"
             input_border = "#555"
-            cancel_bg = "#555"
-            cancel_fg = "#eeeeee"
-            reset_bg = "#555"
-            reset_fg = "#eeeeee"
+            cancel_bg = "#2A3038"
+            cancel_fg = "#DDE3EC"
+            reset_bg = "#2A3038"
+            reset_fg = "#DDE3EC"
         else:
             bg = "#ffffff"
             text = "#333333"
             input_bg = "#ffffff"
             input_text = "#333333"
             input_border = "#d0d0d0"
-            cancel_bg = "#f0f0f0"
-            cancel_fg = "#333333"
-            reset_bg = "#f0f0f0"
-            reset_fg = "#333333"
+            cancel_bg = "#FFFFFF"
+            cancel_fg = "#2B313B"
+            reset_bg = "#FFFFFF"
+            reset_fg = "#2B313B"
 
         self.setStyleSheet(f"""
             #CaptureSettingsDialog {{
@@ -467,26 +467,26 @@ class CaptureSettingsDialog(QDialog):
                 min-height: 22px;
             }}
             #CaptureSettingsDialog QPushButton#okBtn {{
-                background-color: #1976d2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if theme_mode == ThemeMode.DARK else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: white;
-                border: none;
+                border: 1px solid {'#2F6BE0' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
                 border-radius: 6px;
-                font-weight: 600;
+                font-weight: 500;
             }}
             #CaptureSettingsDialog QPushButton#okBtn:hover {{
-                background-color: #1565c0;
+                background: {'#5C99FF' if theme_mode == ThemeMode.DARK else '#2F6EEF'};
             }}
             #CaptureSettingsDialog QPushButton#cancelBtn {{
                 background-color: {cancel_bg};
                 color: {cancel_fg};
-                border: none;
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
                 border-radius: 6px;
                 font-weight: 500;
             }}
             #CaptureSettingsDialog QPushButton#resetBtn {{
                 background-color: {reset_bg};
                 color: {reset_fg};
-                border: none;
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
                 border-radius: 6px;
                 font-weight: 500;
             }}
@@ -767,25 +767,28 @@ class PerfBaselineDialog(QDialog):
                 font-weight: bold;
             }}
             #PerfBaselineDialog QPushButton {{
-                background-color: #1976d2;
-                color: white;
-                border: none;
-                border-radius: 4px;
+                background-color: {'#2A3038' if theme_mode == ThemeMode.DARK else '#FFFFFF'};
+                color: {'#DDE3EC' if theme_mode == ThemeMode.DARK else '#2B313B'};
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
+                border-radius: 6px;
                 padding: 6px 14px;
                 font-weight: 500;
             }}
             #PerfBaselineDialog QPushButton:hover {{
-                background-color: #1565c0;
+                background-color: {'#343C46' if theme_mode == ThemeMode.DARK else '#F4F7FB'};
             }}
             #PerfBaselineDialog QPushButton#dangerBtn {{
-                background-color: #e74c3c;
+                background: transparent;
+                color: {'#F08A8A' if theme_mode == ThemeMode.DARK else '#D14343'};
+                border: 1px solid transparent;
             }}
             #PerfBaselineDialog QPushButton#dangerBtn:hover {{
-                background-color: #c0392b;
+                background-color: {'#3A2426' if theme_mode == ThemeMode.DARK else '#FDECEC'};
             }}
             #PerfBaselineDialog QPushButton:disabled {{
-                background-color: #b0b0b0;
-                color: #e0e0e0;
+                background-color: {'#22262C' if theme_mode == ThemeMode.DARK else '#EEF1F5'};
+                color: {'#5C6572' if theme_mode == ThemeMode.DARK else '#9AA4B2'};
+                border-color: {'#30363F' if theme_mode == ThemeMode.DARK else '#E3E7EE'};
             }}
         """)
 
@@ -976,11 +979,14 @@ class PerfCompareDialog(QDialog):
                 font-weight: bold;
             }}
             #PerfCompareDialog QPushButton {{
-                background-color: #1976d2;
-                color: white;
-                border: none;
-                border-radius: 4px;
+                background-color: {'#2A3038' if theme_mode == ThemeMode.DARK else '#FFFFFF'};
+                color: {'#DDE3EC' if theme_mode == ThemeMode.DARK else '#2B313B'};
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
+                border-radius: 6px;
                 padding: 6px 14px;
+            }}
+            #PerfCompareDialog QPushButton:hover {{
+                background-color: {'#343C46' if theme_mode == ThemeMode.DARK else '#F4F7FB'};
             }}
         """)
 

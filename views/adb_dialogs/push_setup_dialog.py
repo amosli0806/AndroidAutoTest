@@ -146,13 +146,17 @@ class PushSetupDialog(QDialog):
         if theme_mode == ThemeMode.DARK:
             bg, text, muted = "#2d2d2d", "#eeeeee", "#aaaaaa"
             border, field_bg = "#555", "#1e1e1e"
-            primary_bg, primary_hover = "#3498db", "#2f81b8"
-            secondary_bg, secondary_hover = "#3a3a3a", "#454545"
+            primary_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            primary_hover = "#5C99FF"
+            secondary_bg, secondary_hover = "#2A3038", "#343C46"
+            secondary_border = "#3C4552"
         else:
             bg, text, muted = "#ffffff", "#333333", "#7f8c8d"
             border, field_bg = "#d0d0d0", "#f7f7f7"
-            primary_bg, primary_hover = "#1976d2", "#1565c0"
-            secondary_bg, secondary_hover = "#f0f0f0", "#e0e0e0"
+            primary_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            primary_hover = "#2F6EEF"
+            secondary_bg, secondary_hover = "#FFFFFF", "#F4F7FB"
+            secondary_border = "#D8DEE8"
 
         self.setStyleSheet(f"""
             QDialog {{ background-color: {bg}; }}
@@ -178,27 +182,29 @@ class PushSetupDialog(QDialog):
             QDialog QPushButton#secondaryBtn {{
                 background-color: {secondary_bg};
                 color: {text};
-                border: 1px solid {border};
+                border: 1px solid {secondary_border};
                 border-radius: 6px;
                 padding: 6px 12px;
                 font-size: 13px;
+                font-weight: 500;
             }}
             QDialog QPushButton#secondaryBtn:hover {{
                 background-color: {secondary_hover};
             }}
             QDialog QPushButton#primaryBtn {{
-                background-color: {primary_bg};
+                background: {primary_bg};
                 color: white;
-                border: none;
+                border: 1px solid {primary_hover};
                 border-radius: 6px;
                 font-weight: 500;
                 font-size: 14px;
             }}
             QDialog QPushButton#primaryBtn:hover {{
-                background-color: {primary_hover};
+                background: {primary_hover};
             }}
             QDialog QPushButton#primaryBtn:disabled {{
-                background-color: {secondary_bg};
+                background: {secondary_bg};
                 color: {muted};
+                border-color: {secondary_border};
             }}
         """)

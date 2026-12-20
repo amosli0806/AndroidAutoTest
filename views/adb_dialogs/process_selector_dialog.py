@@ -309,14 +309,14 @@ class ProcessSelectorDialog(QDialog):
                 background-color: {clear_hover};
             }}
             QDialog QPushButton#okBtn {{
-                background-color: #27ae60;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: white;
                 border: none;
                 border-radius: 6px;
                 font-weight: 500;
             }}
             QDialog QPushButton#okBtn:hover {{
-                background-color: #2ecc71;
+                background: #2F6EEF;
             }}
             QDialog QPushButton#okBtn:disabled {{
                 background-color: {clear_bg};

@@ -160,10 +160,11 @@ class AdbCommandItemWidget(QWidget):
     def _apply_style(self):
         """按钮样式 + 图标（每次状态变化重新应用）"""
         if self.state == 'idle':
-            bg, hover, pressed = "#27ae60", "#2ecc71", "#1e8449"
+            bg, hover, pressed = ("qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)",
+                                  "#2F6EEF", "#1D4FD7")
             self.exec_btn.setIcon(qta.icon('fa6s.play', color='white'))
         elif self.state == 'running':
-            bg, hover, pressed = "#e74c3c", "#f05a4a", "#c0392b"
+            bg, hover, pressed = "#D14343", "#B93A3A", "#9E2F2F"
             self.exec_btn.setIcon(qta.icon('fa6s.stop', color='white'))
         else:
             # starting / stopping：橙色 + 无图标
@@ -710,8 +711,8 @@ class AdbToolboxView(QWidget):
             input_bg = "#3c3c3c"
             input_border = "#555"
             focus_color = "#90caf9"
-            search_bg = "#3498db"
-            search_hover = "#5dade2"
+            search_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            search_hover = "#5C99FF"
             menu_btn_color = "#ffffff"
             sb_bg = "#3a3a3a"
             sb_handle = "#666666"
@@ -729,8 +730,8 @@ class AdbToolboxView(QWidget):
             input_bg = "#ffffff"
             input_border = "#d0d0d0"
             focus_color = "#1976d2"
-            search_bg = "#3498db"
-            search_hover = "#5dade2"
+            search_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            search_hover = "#2F6EEF"
             menu_btn_color = "#333333"
             sb_bg = "#e0e0e0"
             sb_handle = "#c0c0c0"
@@ -762,19 +763,19 @@ class AdbToolboxView(QWidget):
                 height: 0px;
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn {{
-                background-color: #27ae60;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: white;
-                border: none;
-                border-radius: 4px;
+                border: 1px solid #1D4FD7;
+                border-radius: 6px;
                 padding: 0 12px;
                 font-weight: 500;
                 font-size: 12px;
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn:hover {{
-                background-color: #2ecc71;
+                background: #2F6EEF;
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn:pressed {{
-                background-color: #1f8b4c;
+                background: #1D4FD7;
             }}
             #AdbToolboxView QPushButton#ExecuteSelBtn:disabled {{
                 background-color: #f39c12;
@@ -788,18 +789,18 @@ class AdbToolboxView(QWidget):
                 background-color: {self_bg};
             }}
             #AdbToolboxView QPushButton#SearchBtn {{
-                background-color: {search_bg};
+                background: {search_bg};
                 color: white;
-                border: none;
-                border-radius: 4px;
+                border: 1px solid #1D4FD7;
+                border-radius: 6px;
                 font-weight: 500;
                 font-size: 12px;
             }}
             #AdbToolboxView QPushButton#SearchBtn:hover {{
-                background-color: {search_hover};
+                background: {search_hover};
             }}
             #AdbToolboxView QPushButton#SearchBtn:pressed {{
-                background-color: #216692;
+                background: #1D4FD7;
             }}
             #AdbToolboxView QLineEdit {{
                 background-color: {input_bg};

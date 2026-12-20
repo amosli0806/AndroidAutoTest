@@ -246,12 +246,12 @@ class WirelessDialog(QDialog):
             warn_border = "#ff9800"
             warn_text = "#ffb74d"
             status_color = "#aaaaaa"
-            get_bg = "#3498db"
-            get_hover = "#5dade2"
-            connect_bg = "#27ae60"
-            connect_hover = "#2ecc71"
-            disconnect_bg = "#c0392b"
-            disconnect_hover = "#e74c3c"
+            get_bg = "#2A3038"
+            get_hover = "#343C46"
+            connect_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            connect_hover = "#5C99FF"
+            disconnect_bg = "#C94747"
+            disconnect_hover = "#AD3A3A"
             disabled_bg = "#444"
             disabled_fg = "#777"
         else:
@@ -266,12 +266,12 @@ class WirelessDialog(QDialog):
             warn_border = "#ff9800"
             warn_text = "#e65100"
             status_color = "#7f8c8d"
-            get_bg = "#3498db"
-            get_hover = "#5dade2"
-            connect_bg = "#27ae60"
-            connect_hover = "#2ecc71"
-            disconnect_bg = "#e74c3c"
-            disconnect_hover = "#f05a4a"
+            get_bg = "#FFFFFF"
+            get_hover = "#F4F7FB"
+            connect_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            connect_hover = "#2F6EEF"
+            disconnect_bg = "#D14343"
+            disconnect_hover = "#B93A3A"
             disabled_bg = "#e0e0e0"
             disabled_fg = "#a0a0a0"
 
@@ -316,8 +316,8 @@ class WirelessDialog(QDialog):
             }}
             QDialog QPushButton#getImeBtn {{
                 background-color: {get_bg};
-                color: white;
-                border: none;
+                color: {text};
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
                 border-radius: 6px;
                 font-weight: 500;
             }}
@@ -329,15 +329,15 @@ class WirelessDialog(QDialog):
                 color: {disabled_fg};
             }}
             QDialog QPushButton#connectBtn {{
-                background-color: {connect_bg};
+                background: {connect_bg};
                 color: white;
-                border: none;
+                border: 1px solid {'#2F6BE0' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
                 border-radius: 6px;
                 font-weight: 500;
                 font-size: 14px;
             }}
             QDialog QPushButton#connectBtn:hover {{
-                background-color: {connect_hover};
+                background: {connect_hover};
             }}
             QDialog QPushButton#connectBtn:disabled {{
                 background-color: {disabled_bg};

@@ -253,8 +253,11 @@ class TemplatePickerDialog(AutoFreeDialog):
         cancel.setFixedWidth(84)
         cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         cancel.setStyleSheet(
-            f"QPushButton{{background:{pal['btn_bg']};border:none;border-radius:5px;"
-            f"padding:6px 0;font-size:12px;color:{pal['btn_fg']};}}"
+            "QPushButton{"
+            f"background:{'#2A3038' if pal['btn_fg'].lower() == '#d0d0d0' else '#FFFFFF'};"
+            f"border:1px solid {'#3C4552' if pal['btn_fg'].lower() == '#d0d0d0' else '#D8DEE8'};"
+            "border-radius:6px;padding:6px 0;font-size:12px;font-weight:500;"
+            f"color:{'#DDE3EC' if pal['btn_fg'].lower() == '#d0d0d0' else '#2B313B'};}}"
             f"QPushButton:hover{{background:{pal['hover_bg']};}}")
         cancel.clicked.connect(self.reject)
         foot.addWidget(cancel)
@@ -263,10 +266,12 @@ class TemplatePickerDialog(AutoFreeDialog):
         self._ok.setFixedWidth(96)
         self._ok.setCursor(Qt.CursorShape.PointingHandCursor)
         self._ok.setStyleSheet(
-            "QPushButton{background:#1976d2;border:none;border-radius:5px;padding:6px 0;"
-            "font-size:12px;color:#fff;}"
-            "QPushButton:hover{background:#1565c0;}"
-            "QPushButton:disabled{background:#c9d4e2;color:#f2f5f9;}")
+            "QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);"
+            "border:1px solid #1D4FD7;border-radius:6px;padding:6px 0;font-size:12px;color:#fff;"
+            "font-weight:500;}"
+            "QPushButton:hover{background:#2F6EEF;}"
+            "QPushButton:pressed{background:#1D4FD7;}"
+            "QPushButton:disabled{background:#EEF1F5;color:#9AA4B2;border-color:#E3E7EE;}")
         self._ok.clicked.connect(self._accept_insert)
         foot.addWidget(self._ok)
         box.addLayout(foot)
@@ -520,8 +525,11 @@ class SaveTemplateDialog(AutoFreeDialog):
         cancel.setFixedWidth(84)
         cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         cancel.setStyleSheet(
-            f"QPushButton{{background:{pal['btn_bg']};border:none;border-radius:5px;"
-            f"padding:6px 0;font-size:12px;color:{pal['btn_fg']};}}"
+            "QPushButton{"
+            f"background:{'#2A3038' if pal['btn_fg'].lower() == '#d0d0d0' else '#FFFFFF'};"
+            f"border:1px solid {'#3C4552' if pal['btn_fg'].lower() == '#d0d0d0' else '#D8DEE8'};"
+            "border-radius:6px;padding:6px 0;font-size:12px;font-weight:500;"
+            f"color:{'#DDE3EC' if pal['btn_fg'].lower() == '#d0d0d0' else '#2B313B'};}}"
             f"QPushButton:hover{{background:{pal['hover_bg']};}}")
         cancel.clicked.connect(self.reject)
         foot.addWidget(cancel)
@@ -530,9 +538,11 @@ class SaveTemplateDialog(AutoFreeDialog):
         ok.setFixedWidth(96)
         ok.setCursor(Qt.CursorShape.PointingHandCursor)
         ok.setStyleSheet(
-            "QPushButton{background:#1976d2;border:none;border-radius:5px;padding:6px 0;"
-            "font-size:12px;color:#fff;}"
-            "QPushButton:hover{background:#1565c0;}")
+            "QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);"
+            "border:1px solid #1D4FD7;border-radius:6px;padding:6px 0;font-size:12px;color:#fff;"
+            "font-weight:500;}"
+            "QPushButton:hover{background:#2F6EEF;}"
+            "QPushButton:pressed{background:#1D4FD7;}")
         ok.clicked.connect(self._on_save)
         foot.addWidget(ok)
         box.addLayout(foot)

@@ -239,11 +239,11 @@ class SuiteEditorDialog(QDialog):
         if theme_mode == ThemeMode.DARK:
             bg, text, border = "#2d2d2d", "#eeeeee", "#555"
             list_bg, list_sel, title, hint = "#1e1e1e", "#1e3a5f", "#ffffff", "#aaaaaa"
-            btn_bg, btn_fg, btn_hover = "#555", "#eeeeee", "#666"
+            btn_bg, btn_fg, btn_hover = "#2A3038", "#DDE3EC", "#343C46"
         else:
             bg, text, border = "#ffffff", "#333333", "#d0d0d0"
             list_bg, list_sel, title, hint = "#fafbfc", "#e3f2fd", "#1a1a1a", "#888888"
-            btn_bg, btn_fg, btn_hover = "#f0f0f0", "#333333", "#e0e0e0"
+            btn_bg, btn_fg, btn_hover = "#FFFFFF", "#2B313B", "#F4F7FB"
 
         self.setStyleSheet(f"""
             QDialog {{ background-color: {bg}; }}
@@ -264,8 +264,8 @@ class SuiteEditorDialog(QDialog):
             QPushButton#opBtn {{
                 background-color: {btn_bg};
                 color: {btn_fg};
-                border: 1px solid {border};
-                border-radius: 4px;
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
+                border-radius: 6px;
                 padding: 4px 12px;
                 min-height: 22px;
                 max-height: 22px;
@@ -273,15 +273,21 @@ class SuiteEditorDialog(QDialog):
             QPushButton#opBtn:hover {{ background-color: {btn_hover}; }}
             QPushButton#opBtn:disabled {{ color: {hint}; }}
             QPushButton#okBtn {{
-                background-color: #1976d2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if theme_mode == ThemeMode.DARK else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: #ffffff;
-                border: 1px solid #1976d2;
-                border-radius: 4px;
+                border: 1px solid {'#2F6BE0' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
+                border-radius: 6px;
                 padding: 4px 12px;
                 min-height: 22px;
                 max-height: 22px;
                 font-weight: 500;
             }}
-            QPushButton#okBtn:hover {{ background-color: #1565c0; }}
-            QPushButton#okBtn:disabled {{ background-color: #9e9e9e; }}
+            QPushButton#okBtn:hover {{
+                background: {'#5C99FF' if theme_mode == ThemeMode.DARK else '#2F6EEF'};
+            }}
+            QPushButton#okBtn:disabled {{
+                background: {'#22262C' if theme_mode == ThemeMode.DARK else '#EEF1F5'};
+                color: {'#5C6572' if theme_mode == ThemeMode.DARK else '#9AA4B2'};
+                border-color: {'#30363F' if theme_mode == ThemeMode.DARK else '#E3E7EE'};
+            }}
         """)

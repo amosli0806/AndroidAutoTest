@@ -147,26 +147,77 @@ class TaskView(QWidget):
         # 定时计划功能按钮：日夜模式统一使用白天模式的深蓝样式
         # 注意这里**不写 min-width**：宽度由执行区按当前字体现算后推过来
         # （见 set_tool_btn_width），写死像素在高 DPI 下会和实际字体对不上
-        btn_style = """
-            QPushButton {
-                background-color: #1976d2;
-                color: white;
-                border: none;
-                padding: 5px 12px;
-                border-radius: 4px;
-                font-weight: 500;
-            }
-            QPushButton:hover {
-                background-color: #1565c0;
-            }
-            QPushButton:pressed {
-                background-color: #0d47a1;
-            }
-            QPushButton:disabled {
-                background-color: #b0b0b0;
-                color: #e0e0e0;
-            }
-        """
+        is_dark_theme = (theme_mode == ThemeMode.DARK)
+        if is_dark_theme:
+            btn_style = """
+                QPushButton {
+                    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
+                    color: white;
+                    border: 1px solid #2F6BE0;
+                    padding: 5px 12px;
+                    border-radius: 6px;
+                    font-weight: 500;
+                }
+                QPushButton:hover { background: #5C99FF; }
+                QPushButton:pressed { background: #2F6BE0; }
+                QPushButton:disabled {
+                    background-color: #22262C;
+                    color: #5C6572;
+                    border-color: #30363F;
+                }
+            """
+            del_btn_style = """
+                QPushButton {
+                    background: transparent;
+                    color: #F08A8A;
+                    border: 1px solid transparent;
+                    padding: 5px 12px;
+                    border-radius: 6px;
+                    font-weight: 500;
+                }
+                QPushButton:hover { background: #3A2426; }
+                QPushButton:pressed { background: #4A2A2D; }
+                QPushButton:disabled {
+                    background: transparent;
+                    color: #5C6572;
+                    border-color: transparent;
+                }
+            """
+        else:
+            btn_style = """
+                QPushButton {
+                    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
+                    color: white;
+                    border: 1px solid #1D4FD7;
+                    padding: 5px 12px;
+                    border-radius: 6px;
+                    font-weight: 500;
+                }
+                QPushButton:hover { background: #2F6EEF; }
+                QPushButton:pressed { background: #1D4FD7; }
+                QPushButton:disabled {
+                    background-color: #EEF1F5;
+                    color: #9AA4B2;
+                    border-color: #E3E7EE;
+                }
+            """
+            del_btn_style = """
+                QPushButton {
+                    background: transparent;
+                    color: #D14343;
+                    border: 1px solid transparent;
+                    padding: 5px 12px;
+                    border-radius: 6px;
+                    font-weight: 500;
+                }
+                QPushButton:hover { background: #FDECEC; }
+                QPushButton:pressed { background: #F8DCDC; }
+                QPushButton:disabled {
+                    background: transparent;
+                    color: #9AA4B2;
+                    border-color: transparent;
+                }
+            """
 
         if has_wp:
             # 有壁纸：视图透明（由外层 centralWidget 罩层透出），列表区域半透明
@@ -205,23 +256,30 @@ class TaskView(QWidget):
                     background-color: transparent;
                 }}
                 #TaskView QLabel {{ color: {text_color}; background: transparent; }}
-                #TaskView #taskAddBtn, #TaskView #taskDeleteBtn {{
-                    background-color: #1976d2;
+                #TaskView #taskAddBtn {{
+                    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                     color: white;
-                    border: none;
+                    border: 1px solid #1D4FD7;
                     padding: 5px 12px;
-                    border-radius: 4px;
+                    border-radius: 6px;
                     font-weight: 500;
                 }}
-                #TaskView #taskAddBtn:hover, #TaskView #taskDeleteBtn:hover {{
-                    background-color: #1565c0;
+                #TaskView #taskAddBtn:hover {{ background: #2F6EEF; }}
+                #TaskView #taskAddBtn:pressed {{ background: #1D4FD7; }}
+                #TaskView #taskDeleteBtn {{
+                    background: transparent;
+                    color: #D14343;
+                    border: 1px solid transparent;
+                    padding: 5px 12px;
+                    border-radius: 6px;
+                    font-weight: 500;
                 }}
-                #TaskView #taskAddBtn:pressed, #TaskView #taskDeleteBtn:pressed {{
-                    background-color: #0d47a1;
-                }}
-                                #TaskView #taskAddBtn:disabled, #TaskView #taskDeleteBtn:disabled {{
-                    background-color: #b0b0b0;
-                    color: #e0e0e0;
+                #TaskView #taskDeleteBtn:hover {{ background: #FDECEC; }}
+                #TaskView #taskDeleteBtn:pressed {{ background: #F8DCDC; }}
+                #TaskView #taskAddBtn:disabled, #TaskView #taskDeleteBtn:disabled {{
+                    background: #EEF1F5;
+                    color: #9AA4B2;
+                    border-color: #E3E7EE;
                 }}
                 #TaskView QCheckBox {{ color: {text_color}; }}
                 #TaskView QListWidget QScrollBar:vertical {{
@@ -247,16 +305,13 @@ class TaskView(QWidget):
             """)
 
         # 为两个按钮应用样式（无论是否有壁纸都要设）
-        # 删除按钮单独一份：悬停 / 按下换成红色，提示这是破坏性操作
-        del_btn_style = (btn_style
-                         .replace("background-color: #1976d2", "background-color: #e74c3c")
-                         .replace("#1565c0", "#c0392b")
-                         .replace("#0d47a1", "#a93226"))
+        # 删除按钮：方案 A 危险软样式（红字 + 悬停浅红底），图标同色
         for btn in (self.add_btn, self.delete_btn):
             btn.setStyleSheet(del_btn_style if btn is self.delete_btn else btn_style)
             # 「创建」按钮不带图标（文案已说清动作），只有删除按钮需要重刷主题色图标
             if btn is self.delete_btn:
-                btn.setIcon(qta.icon('fa6s.trash-can', color='white'))
+                btn.setIcon(qta.icon('fa6s.trash-can',
+                                     color='#F08A8A' if is_dark_theme else '#D14343'))
 
         # 宽度必须在设完 QSS 之后再套：QSS 的 padding 参与尺寸计算，先设会被冲掉
         self._apply_tool_btn_width()

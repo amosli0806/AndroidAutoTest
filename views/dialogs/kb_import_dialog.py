@@ -319,34 +319,40 @@ class KbImportDialog(AutoFreeDialog):
                 background-color: {input_bg};
                 color: {input_fg};
                 border: 1px solid {border};
-                selection-background-color: #1976d2;
+                selection-background-color: {'#3B78F5' if theme_mode == ThemeMode.DARK else '#2563EB'};
                 selection-color: #ffffff;
                 outline: none;
             }}
             QDialog#KbImportDialog QPushButton#okBtn {{
-                background-color: #1976d2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if theme_mode == ThemeMode.DARK else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: #ffffff;
-                border: 1px solid #1976d2;
-                border-radius: 4px;
+                border: 1px solid {'#2F6BE0' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
+                border-radius: 6px;
                 padding: 4px 12px;
                 min-height: 22px;
                 max-height: 22px;
                 font-weight: 500;
             }}
-            QDialog#KbImportDialog QPushButton#okBtn:hover {{ background-color: #1565c0; }}
+            QDialog#KbImportDialog QPushButton#okBtn:hover {{
+                background: {'#5C99FF' if theme_mode == ThemeMode.DARK else '#2F6EEF'};
+            }}
             QDialog#KbImportDialog QPushButton#okBtn:disabled {{
-                background-color: #9e9e9e; border-color: #9e9e9e;
+                background: {'#22262C' if theme_mode == ThemeMode.DARK else '#EEF1F5'};
+                color: {'#5C6572' if theme_mode == ThemeMode.DARK else '#9AA4B2'};
+                border-color: {'#30363F' if theme_mode == ThemeMode.DARK else '#E3E7EE'};
             }}
             QDialog#KbImportDialog QPushButton#plainBtn {{
                 background-color: {input_bg};
                 color: {text};
                 border: 1px solid {border};
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 4px 10px;
                 min-height: 22px;
                 max-height: 22px;
             }}
-            QDialog#KbImportDialog QPushButton#plainBtn:hover {{ border-color: #1976d2; }}
+            QDialog#KbImportDialog QPushButton#plainBtn:hover {{
+                border-color: {'#6EA8FF' if theme_mode == ThemeMode.DARK else '#2563EB'};
+            }}
             QDialog#KbImportDialog QTreeWidget {{
                 background-color: {tree_bg};
                 alternate-background-color: {tree_alt};

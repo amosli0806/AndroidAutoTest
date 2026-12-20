@@ -124,13 +124,15 @@ class UpdateAvailableDialog(QDialog):
         if is_dark:
             bg, border, title_color, body_color = "#3c3c3c", "#555", "#ffffff", "#dddddd"
             notes_bg, notes_fg = "#333333", "#cccccc"
-            ghost_bg, ghost_fg, ghost_hover = "#555", "#eeeeee", "#666666"
+            ghost_bg, ghost_fg, ghost_hover = "#2A3038", "#DDE3EC", "#343C46"
+            ghost_border = "#3C4552"
             sb_handle, sb_handle_hover = "#5c5c5c", "#7a7a7a"
             divider_color = "#45494F"
         else:
             bg, border, title_color, body_color = "#ffffff", "#d0d0d0", "#1a1a1a", "#555555"
             notes_bg, notes_fg = "#fafafa", "#444444"
-            ghost_bg, ghost_fg, ghost_hover = "#f0f0f0", "#333333", "#e0e0e0"
+            ghost_bg, ghost_fg, ghost_hover = "#FFFFFF", "#2B313B", "#F4F7FB"
+            ghost_border = "#D8DEE8"
             sb_handle, sb_handle_hover = "#c8c8c8", "#b0b0b0"
             # 标题与内容之间的细线：比边框更淡，避免横贯一条重线
             divider_color = "#E7EAF0"
@@ -213,27 +215,33 @@ class UpdateAvailableDialog(QDialog):
                 background: none;
             }}
             #UpdateDialog QPushButton#UpdatePrimaryBtn {{
-                background-color: #1976d2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: white;
-                border: none;
+                border: 1px solid {"#2F6BE0" if is_dark else "#1D4FD7"};
                 border-radius: 6px;
                 padding: 6px 18px;
                 font-size: 13px;
                 font-weight: 500;
             }}
             #UpdateDialog QPushButton#UpdatePrimaryBtn:hover {{
-                background-color: #1565c0;
+                background: {"#5C99FF" if is_dark else "#2F6EEF"};
+            }}
+            #UpdateDialog QPushButton#UpdatePrimaryBtn:pressed {{
+                background: {"#2F6BE0" if is_dark else "#1D4FD7"};
             }}
             #UpdateDialog QPushButton#UpdatePrimaryBtn:disabled {{
-                background-color: #b0b0b0;
+                background: {"#22262C" if is_dark else "#EEF1F5"};
+                color: {"#5C6572" if is_dark else "#9AA4B2"};
+                border-color: {"#30363F" if is_dark else "#E3E7EE"};
             }}
             #UpdateDialog QPushButton#UpdateGhostBtn {{
                 background-color: {ghost_bg};
                 color: {ghost_fg};
-                border: none;
+                border: 1px solid {ghost_border};
                 border-radius: 6px;
                 padding: 6px 16px;
                 font-size: 13px;
+                font-weight: 500;
             }}
             #UpdateDialog QPushButton#UpdateGhostBtn:hover {{
                 background-color: {ghost_hover};
@@ -321,11 +329,13 @@ class UpdateReadyDialog(QDialog):
         if is_dark:
             bg, border, title_color, body_color = "#3c3c3c", "#555", "#ffffff", "#dddddd"
             card_bg, card_sub = "#333333", "#bbbbbb"
-            ghost_bg, ghost_fg, ghost_hover = "#555", "#eeeeee", "#666666"
+            ghost_bg, ghost_fg, ghost_hover = "#2A3038", "#DDE3EC", "#343C46"
+            ghost_border = "#3C4552"
         else:
             bg, border, title_color, body_color = "#ffffff", "#d0d0d0", "#1a1a1a", "#555555"
             card_bg, card_sub = "#f5f9ff", "#666666"
-            ghost_bg, ghost_fg, ghost_hover = "#f0f0f0", "#333333", "#e0e0e0"
+            ghost_bg, ghost_fg, ghost_hover = "#FFFFFF", "#2B313B", "#F4F7FB"
+            ghost_border = "#D8DEE8"
 
         self.setStyleSheet(f"""
             #UpdateReadyDialog {{
@@ -356,24 +366,28 @@ class UpdateReadyDialog(QDialog):
                 font-size: 12px;
             }}
             #UpdateReadyDialog QPushButton#ReadyPrimaryBtn {{
-                background-color: #1976d2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: white;
-                border: none;
+                border: 1px solid {"#2F6BE0" if is_dark else "#1D4FD7"};
                 border-radius: 6px;
                 padding: 6px 18px;
                 font-size: 13px;
                 font-weight: 500;
             }}
             #UpdateReadyDialog QPushButton#ReadyPrimaryBtn:hover {{
-                background-color: #1565c0;
+                background: {"#5C99FF" if is_dark else "#2F6EEF"};
+            }}
+            #UpdateReadyDialog QPushButton#ReadyPrimaryBtn:pressed {{
+                background: {"#2F6BE0" if is_dark else "#1D4FD7"};
             }}
             #UpdateReadyDialog QPushButton#ReadyGhostBtn {{
                 background-color: {ghost_bg};
                 color: {ghost_fg};
-                border: none;
+                border: 1px solid {ghost_border};
                 border-radius: 6px;
                 padding: 6px 16px;
                 font-size: 13px;
+                font-weight: 500;
             }}
             #UpdateReadyDialog QPushButton#ReadyGhostBtn:hover {{
                 background-color: {ghost_hover};

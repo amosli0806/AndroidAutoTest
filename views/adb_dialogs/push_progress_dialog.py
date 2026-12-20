@@ -241,26 +241,26 @@ class PushProgressDialog(QDialog):
         if self._theme_mode == ThemeMode.DARK:
             return """
                 QPushButton {
-                    background-color: #555;
-                    color: #eeeeee;
-                    border: 1px solid #666;
+                    background-color: #2A3038;
+                    color: #DDE3EC;
+                    border: 1px solid #3C4552;
                     border-radius: 6px;
                     font-weight: 500;
                     font-size: 14px;
                 }
-                QPushButton:hover { background-color: #666; }
+                QPushButton:hover { background-color: #343C46; }
             """
         else:
             return """
                 QPushButton {
-                    background-color: #f0f0f0;
-                    color: #333333;
-                    border: 1px solid #d0d0d0;
+                    background-color: #FFFFFF;
+                    color: #2B313B;
+                    border: 1px solid #D8DEE8;
                     border-radius: 6px;
                     font-weight: 500;
                     font-size: 14px;
                 }
-                QPushButton:hover { background-color: #e0e0e0; }
+                QPushButton:hover { background-color: #F4F7FB; }
             """
 
     def _on_action(self):
@@ -308,11 +308,11 @@ class PushProgressDialog(QDialog):
             path_color = "#aaaaaa"
             prog_bg = "#1e1e1e"
             prog_chunk = "#3498db"
-            cancel_bg = "#c0392b"
-            cancel_hover = "#e74c3c"
-            close_bg = "#555"
-            close_fg = "#eeeeee"
-            close_hover = "#666"
+            cancel_bg = "#C94747"
+            cancel_hover = "#AD3A3A"
+            close_bg = "#2A3038"
+            close_fg = "#DDE3EC"
+            close_hover = "#343C46"
         else:
             bg = "#ffffff"
             text = "#333333"
@@ -321,11 +321,11 @@ class PushProgressDialog(QDialog):
             path_color = "#7f8c8d"
             prog_bg = "#f0f0f0"
             prog_chunk = "#3498db"
-            cancel_bg = "#e74c3c"
-            cancel_hover = "#f05a4a"
-            close_bg = "#f0f0f0"
-            close_fg = "#333333"
-            close_hover = "#e0e0e0"
+            cancel_bg = "#D14343"
+            cancel_hover = "#B93A3A"
+            close_bg = "#FFFFFF"
+            close_fg = "#2B313B"
+            close_hover = "#F4F7FB"
 
         self.setStyleSheet(f"""
             QDialog {{

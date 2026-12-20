@@ -796,12 +796,12 @@ class MonkeyPanel(QWidget):
             tip_border = "#ff9800"
             tip_text = "#ffb74d"
             status_color = "#aaaaaa"
-            select_bg = "#3498db"
-            select_hover = "#5dade2"
-            start_bg = "#27ae60"
-            start_hover = "#2ecc71"
-            stop_bg = "#c0392b"
-            stop_hover = "#e74c3c"
+            select_bg = "#2A3038"
+            select_hover = "#343C46"
+            start_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            start_hover = "#5C99FF"
+            stop_bg = "#C94747"
+            stop_hover = "#AD3A3A"
             disabled_bg = "#444"
             disabled_fg = "#777"
         else:
@@ -823,12 +823,12 @@ class MonkeyPanel(QWidget):
             tip_border = "#ff9800"
             tip_text = "#e65100"
             status_color = "#7f8c8d"
-            select_bg = "#3498db"
-            select_hover = "#5dade2"
-            start_bg = "#27ae60"
-            start_hover = "#2ecc71"
-            stop_bg = "#e74c3c"
-            stop_hover = "#f05a4a"
+            select_bg = "#FFFFFF"
+            select_hover = "#F4F7FB"
+            start_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            start_hover = "#2F6EEF"
+            stop_bg = "#D14343"
+            stop_hover = "#B93A3A"
             disabled_bg = "#e0e0e0"
             disabled_fg = "#a0a0a0"
 
@@ -917,8 +917,8 @@ class MonkeyPanel(QWidget):
             }}
             #MonkeyPanel QPushButton#selectBtn {{
                 background-color: {select_bg};
-                color: white;
-                border: none;
+                color: {text};
+                border: 1px solid {border};
                 border-radius: 6px;
                 font-weight: 500;
             }}
@@ -926,7 +926,7 @@ class MonkeyPanel(QWidget):
                 background-color: {select_hover};
             }}
             #MonkeyPanel QPushButton#selectBtn:pressed {{
-                background-color: #216692;
+                background-color: {'#232930' if is_dark else '#E9EFF8'};
             }}
             #MonkeyPanel QPushButton#startBtn {{
                 background-color: {start_bg};
@@ -940,7 +940,7 @@ class MonkeyPanel(QWidget):
                 background-color: {start_hover};
             }}
             #MonkeyPanel QPushButton#startBtn:pressed {{
-                background-color: #1f8b4c;
+                background-color: {'#2F6BE0' if is_dark else '#1D4FD7'};
             }}
             #MonkeyPanel QPushButton#startBtn:disabled {{
                 background-color: {disabled_bg};
@@ -958,23 +958,23 @@ class MonkeyPanel(QWidget):
                 background-color: {stop_hover};
             }}
             #MonkeyPanel QPushButton#stopBtn:pressed {{
-                background-color: #96281b;
+                background-color: {'#933030' if is_dark else '#9E2F2F'};
             }}
             #MonkeyPanel QPushButton#stopBtn:disabled {{
                 background-color: {disabled_bg};
                 color: {disabled_fg};
             }}
             #MonkeyPanel QPushButton#okBtn {{
-                background-color: #27ae60;
+                background: {'qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)' if is_dark else 'qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)'};
                 color: white;
-                border: none;
+                border: 1px solid {'#2F6BE0' if is_dark else '#1D4FD7'};
                 border-radius: 6px;
                 font-weight: 500;
             }}
             #MonkeyPanel QPushButton#okBtn:hover {{
-                background-color: #2ecc71;
+                background: {'#5C99FF' if is_dark else '#2F6EEF'};
             }}
             #MonkeyPanel QPushButton#okBtn:pressed {{
-                background-color: #1f8b4c;
+                background: {'#2F6BE0' if is_dark else '#1D4FD7'};
             }}
         """)

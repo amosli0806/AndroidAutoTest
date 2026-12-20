@@ -185,10 +185,10 @@ class SearchResultsDialog(QDialog):
             item_hover = "#333333"
             title_color = "#ffffff"
             cat_color = "#888888"
-            exec_bg = "#27ae60"
-            exec_hover = "#2ecc71"
-            copy_bg = "#3498db"
-            copy_hover = "#5dade2"
+            exec_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            exec_hover = "#5C99FF"
+            copy_bg = "#2A3038"
+            copy_hover = "#343C46"
             # 滚动条与项目树 / 动作卡片区保持同一套色（2026-12-12）
             scroll_bg, scroll_handle, scroll_hover = "#3a3a3a", "#666666", "#888888"
         else:
@@ -202,10 +202,10 @@ class SearchResultsDialog(QDialog):
             item_hover = "#eef1f5"
             title_color = "#1a1a1a"
             cat_color = "#95a5a6"
-            exec_bg = "#27ae60"
-            exec_hover = "#2ecc71"
-            copy_bg = "#3498db"
-            copy_hover = "#5dade2"
+            exec_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            exec_hover = "#2F6EEF"
+            copy_bg = "#FFFFFF"
+            copy_hover = "#F4F7FB"
             scroll_bg, scroll_handle, scroll_hover = "#e0e0e0", "#c0c0c0", "#a8a8a8"
 
         self.setStyleSheet(f"""
@@ -283,9 +283,9 @@ class SearchResultsDialog(QDialog):
                 background: transparent;
             }}
             QWidget#resultItem QPushButton#itemExecBtn {{
-                background-color: {exec_bg};
+                background: {exec_bg};
                 color: white;
-                border: none;
+                border: 1px solid {'#2F6BE0' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
                 border-radius: 6px;
                 font-size: 12px;
                 font-weight: 500;
@@ -294,12 +294,12 @@ class SearchResultsDialog(QDialog):
                 background-color: {exec_hover};
             }}
             QWidget#resultItem QPushButton#itemExecBtn:pressed {{
-                background-color: #1f8b4c;
+                background-color: {'#2F6BE0' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
             }}
             QWidget#resultItem QPushButton#itemCopyBtn {{
                 background-color: {copy_bg};
-                color: white;
-                border: none;
+                color: {text};
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
                 border-radius: 6px;
                 font-size: 12px;
                 font-weight: 500;
@@ -308,6 +308,6 @@ class SearchResultsDialog(QDialog):
                 background-color: {copy_hover};
             }}
             QWidget#resultItem QPushButton#itemCopyBtn:pressed {{
-                background-color: #216692;
+                background-color: {'#232930' if theme_mode == ThemeMode.DARK else '#E9EFF8'};
             }}
         """)

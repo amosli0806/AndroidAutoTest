@@ -913,12 +913,12 @@ class KnowledgeView(QFrame):
             #KbLinkBtn {{
                 background: transparent;
                 border: none;
-                color: #1976D2;
+                color: {'#6EA8FF' if theme_mode == ThemeMode.DARK else '#2563EB'};
                 font-size: 12px;
                 padding: 2px 0;
             }}
             #KbLinkBtn:hover {{
-                color: #1565C0;
+                color: {'#8BB8FF' if theme_mode == ThemeMode.DARK else '#1D4FD7'};
             }}
             /* 标签胶囊：常用标签靠左靠前，选中态实心蓝 */
             #KbTagChip {{
@@ -933,12 +933,12 @@ class KnowledgeView(QFrame):
                 background-color: {hover_bg};
             }}
             #KbTagChipActive {{
-                background-color: #1976D2;
-                border: 1px solid #1976D2;
+                background-color: {'#1E3557' if theme_mode == ThemeMode.DARK else '#EAF1FF'};
+                border: 1px solid {'#2C4C7E' if theme_mode == ThemeMode.DARK else '#CFE0FF'};
                 border-radius: 11px;
                 padding: 3px 10px;
                 font-size: 12px;
-                color: #FFFFFF;
+                color: {'#8BB8FF' if theme_mode == ThemeMode.DARK else '#2563EB'};
                 font-weight: 600;
             }}
             #KbTitleEdit {{
@@ -973,27 +973,25 @@ class KnowledgeView(QFrame):
                和主界面完全两套观感（2026-11-06 反馈）。颜色写死、不跟主题变 —— 刷新按钮
                也是这么做的，两处一起变反而会不同步。 */
             #KbToolBtn {{
-                background-color: #1976d2;
-                color: #ffffff;
-                border: 1px solid #1976d2;
-                border-radius: 4px;
+                background-color: {'#2A3038' if theme_mode == ThemeMode.DARK else '#FFFFFF'};
+                color: {'#DDE3EC' if theme_mode == ThemeMode.DARK else '#2B313B'};
+                border: 1px solid {'#3C4552' if theme_mode == ThemeMode.DARK else '#D8DEE8'};
+                border-radius: 6px;
                 padding: 0px 12px;
                 font-weight: 500;
                 min-height: 26px;
                 max-height: 26px;
             }}
             #KbToolBtn:hover {{
-                background-color: #1565c0;
-                border-color: #1565c0;
+                background-color: {'#343C46' if theme_mode == ThemeMode.DARK else '#F4F7FB'};
             }}
             #KbToolBtn:pressed {{
-                background-color: #0d47a1;
-                border-color: #0d47a1;
+                background-color: {'#232930' if theme_mode == ThemeMode.DARK else '#E9EFF8'};
             }}
             #KbToolBtn:disabled {{
-                background-color: #9fb6cc;
-                border-color: #9fb6cc;
-                color: #f2f2f2;
+                background-color: {'#22262C' if theme_mode == ThemeMode.DARK else '#EEF1F5'};
+                border-color: {'#30363F' if theme_mode == ThemeMode.DARK else '#E3E7EE'};
+                color: {'#5C6572' if theme_mode == ThemeMode.DARK else '#9AA4B2'};
             }}
             #KbSearchInput, #KbTagsEdit {{
                 background-color: {edit_bg};

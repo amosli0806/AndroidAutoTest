@@ -164,9 +164,10 @@ class SelectCommandsDialog(QDialog):
             hint_bg = "#1e3a5f"
             hint_border = "#90caf9"
             hint_text = "#90caf9"
-            toggle_bg = "#1976d2"
-            toggle_fg = "#ffffff"
-            toggle_hover = "#1565c0"
+            toggle_bg = "#2A3038"
+            toggle_fg = "#DDE3EC"
+            toggle_hover = "#343C46"
+            toggle_border = "#3C4552"
             card_bg = "#2b2b2b"
             card_border = "#3a3a3a"
             card_hover = "#333333"
@@ -178,9 +179,10 @@ class SelectCommandsDialog(QDialog):
             hint_bg = "#e3f2fd"
             hint_border = "#1976d2"
             hint_text = "#1976d2"
-            toggle_bg = "#3498db"
-            toggle_fg = "#ffffff"
-            toggle_hover = "#5dade2"
+            toggle_bg = "#FFFFFF"
+            toggle_fg = "#2B313B"
+            toggle_hover = "#F4F7FB"
+            toggle_border = "#D8DEE8"
             card_bg = "#ffffff"
             card_border = "#e0e0e0"
             card_hover = "#f0f4f8"
@@ -239,7 +241,7 @@ class SelectCommandsDialog(QDialog):
             QDialog QPushButton#toggleBtn {{
                 background-color: {toggle_bg};
                 color: {toggle_fg};
-                border: none;
+                border: 1px solid {toggle_border};
                 border-radius: 6px;
                 font-weight: 500;
             }}
@@ -247,14 +249,14 @@ class SelectCommandsDialog(QDialog):
                 background-color: {toggle_hover};
             }}
             QDialog QPushButton#okBtn {{
-                background-color: #27ae60;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: white;
-                border: none;
+                border: 1px solid #1D4FD7;
                 border-radius: 6px;
                 font-weight: 500;
             }}
             QDialog QPushButton#okBtn:hover {{
-                background-color: #2ecc71;
+                background: #2F6EEF;
             }}
 
             /* 滚动条：细样式 */

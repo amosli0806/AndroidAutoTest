@@ -891,7 +891,7 @@ class StepCardWidget(QWidget):
         self.index_label = QLabel()
         self.index_label.setFixedSize(20, 20)
         self.index_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.index_label.setStyleSheet("background-color: #1976d2; color: white; border-radius: 10px; font-weight: bold; font-size: 10px;")
+        self.index_label.setStyleSheet("background-color: #2563EB; color: white; border-radius: 10px; font-weight: bold; font-size: 10px;")
         row1.addWidget(self.index_label)
 
         self.type_label = QLabel()

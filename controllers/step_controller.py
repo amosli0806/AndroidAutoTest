@@ -683,15 +683,15 @@ class StepController(QObject):
             ok_btn.setFixedSize(100, 34)
             ok_btn.setStyleSheet("""
                 QPushButton {
-                    background-color: #1976d2;
+                    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                     color: white;
-                    border: none;
+                    border: 1px solid #1D4FD7;
                     border-radius: 6px;
                     font-size: 14px;
-                    font-weight: 600;
+                    font-weight: 500;
                 }
-                QPushButton:hover { background-color: #1565c0; }
-                QPushButton:pressed { background-color: #0d47a1; }
+                QPushButton:hover { background: #2F6EEF; }
+                QPushButton:pressed { background: #1D4FD7; }
             """)
             ok_btn.clicked.connect(dialog.accept)
 
@@ -2019,20 +2019,23 @@ class StepController(QObject):
 
         ghost_style = f"""
             QPushButton {{
-                background-color: {'#555555' if is_dark else '#f0f0f0'};
-                color: {'#eeeeee' if is_dark else '#333333'};
-                border: none; border-radius: 6px;
+                background-color: {'#2A3038' if is_dark else '#FFFFFF'};
+                color: {'#DDE3EC' if is_dark else '#2B313B'};
+                border: 1px solid {'#3C4552' if is_dark else '#D8DEE8'};
+                border-radius: 6px;
                 padding: 6px 14px; font-size: 13px;
             }}
-            QPushButton:hover {{ background-color: {'#666666' if is_dark else '#e0e0e0'}; }}
+            QPushButton:hover {{ background-color: {'#343C46' if is_dark else '#F4F7FB'}; }}
         """
         primary_style = """
             QPushButton {
-                background-color: #1976d2; color: white;
-                border: none; border-radius: 6px;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
+                color: white;
+                border: 1px solid #1D4FD7; border-radius: 6px;
                 padding: 6px 18px; font-size: 13px; font-weight: 500;
             }
-            QPushButton:hover { background-color: #1565c0; }
+            QPushButton:hover { background: #2F6EEF; }
+            QPushButton:pressed { background: #1D4FD7; }
         """
 
         all_btn = QPushButton("全选")

@@ -120,10 +120,12 @@ class HistoryPanel(QWidget):
         self._restore_btn = QPushButton("恢复到此版本")
         self._restore_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._restore_btn.setStyleSheet(
-            "QPushButton{background:#1976d2;border:none;border-radius:4px;"
-            "padding:5px 12px;font-size:11.5px;color:#fff;}"
-            "QPushButton:hover{background:#1565c0;}"
-            "QPushButton:disabled{background:#c9d4e2;color:#f2f5f9;}")
+            "QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);"
+            "border:1px solid #1D4FD7;border-radius:6px;padding:5px 12px;font-size:11.5px;"
+            "color:#fff;font-weight:500;}"
+            "QPushButton:hover{background:#2F6EEF;}"
+            "QPushButton:pressed{background:#1D4FD7;}"
+            "QPushButton:disabled{background:#EEF1F5;color:#9AA4B2;border-color:#E3E7EE;}")
         self._restore_btn.clicked.connect(self._on_restore)
         foot.addWidget(self._restore_btn)
 

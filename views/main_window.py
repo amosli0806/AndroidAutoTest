@@ -671,19 +671,19 @@ class MainWindow(QMainWindow):
                 max-height: 26px;
                 margin-left: 10px;
             }
-            QToolBar QComboBox:hover { border-color: #1976d2; }
+            QToolBar QComboBox:hover { border-color: #2563EB; }
             QToolBar QPushButton {
-                background: #1976d2;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: white;
-                border: 1px solid #1976d2;
-                border-radius: 4px;
+                border: 1px solid #1D4FD7;
+                border-radius: 6px;
                 padding: 0px 12px;
                 font-weight: 500;
                 min-height: 26px;
-                max-height: 26px;
+                max-height: 30px;
             }
-            QToolBar QPushButton:hover { background: #1565c0; border-color: #1565c0; }
-            QToolBar QPushButton:pressed { background: #0d47a1; border-color: #0d47a1; }
+            QToolBar QPushButton:hover { background: #2F6EEF; border-color: #2F6EEF; }
+            QToolBar QPushButton:pressed { background: #1D4FD7; border-color: #1D4FD7; }
             QToolBar QPushButton#menuBtn {
                 background: transparent;
                 border: none;
@@ -1024,10 +1024,10 @@ class MainWindow(QMainWindow):
                 background: rgba(0,0,0,0.05);
             }
             QToolButton:checked {
-                background: #1976d2;
+                background: #2563EB;
             }
             QToolButton:checked:hover {
-                background: #1565c0;
+                background: #1D4FD7;
             }
         """
         # 窗口被手动压矮时，12 个图标放不下会把「日志 / 迷你模式」挤进省略菜单，
@@ -1151,10 +1151,10 @@ class MainWindow(QMainWindow):
                 background: rgba(0,0,0,0.05);
             }
             QToolButton:checked {
-                background: #1976d2;
+                background: #2563EB;
             }
             QToolButton:checked:hover {
-                background: #1565c0;
+                background: #1D4FD7;
             }
         """
         self.right_toolbar.setStyleSheet(self._right_toolbar_qss_base)
@@ -1887,17 +1887,17 @@ class MainWindow(QMainWindow):
                     margin-left: 10px;
                 }}
                 QToolBar QPushButton {{
-                    background: rgba(25, 118, 210, 0.9);
+                    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
                     color: white;
-                    border: 1px solid rgba(25, 118, 210, 0.9);
-                    border-radius: 4px;
+                    border: 1px solid #2F6BE0;
+                    border-radius: 6px;
                     padding: 0px 12px;
                     font-weight: 500;
                     min-height: 26px;
-                    max-height: 26px;
+                    max-height: 30px;
                 }}
-                QToolBar QPushButton:hover {{ background: rgba(21, 101, 192, 0.95); border-color: rgba(21, 101, 192, 0.95); }}
-                QToolBar QPushButton:pressed {{ background: rgba(13, 71, 161, 0.95); border-color: rgba(13, 71, 161, 0.95); }}
+                QToolBar QPushButton:hover {{ background: #5C99FF; border-color: #5C99FF; }}
+                QToolBar QPushButton:pressed {{ background: #2F6BE0; border-color: #2F6BE0; }}
                 QToolBar QPushButton#menuBtn {{
                     background: transparent;
                     border: none;
@@ -2189,17 +2189,17 @@ class MainWindow(QMainWindow):
             }}
             QToolBar QComboBox:hover {{ border-color: #1976d2; }}
             QToolBar QPushButton {{
-                background: rgba(25, 118, 210, 0.9);
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: white;
-                border: 1px solid rgba(25, 118, 210, 0.9);
-                border-radius: 4px;
+                border: 1px solid #1D4FD7;
+                border-radius: 6px;
                 padding: 0px 12px;
                 font-weight: 500;
                 min-height: 26px;
-                max-height: 26px;
+                max-height: 30px;
             }}
-            QToolBar QPushButton:hover {{ background: rgba(21, 101, 192, 0.95); border-color: rgba(21, 101, 192, 0.95); }}
-            QToolBar QPushButton:pressed {{ background: rgba(13, 71, 161, 0.95); border-color: rgba(13, 71, 161, 0.95); }}
+            QToolBar QPushButton:hover {{ background: #2F6EEF; border-color: #2F6EEF; }}
+            QToolBar QPushButton:pressed {{ background: #1D4FD7; border-color: #1D4FD7; }}
             QToolBar QPushButton#menuBtn {{
                 background: transparent;
                 border: none;
@@ -2246,11 +2246,11 @@ class MainWindow(QMainWindow):
                 background: rgba(0,0,0,0.05);
             }}
             QToolButton:checked {{
-                background: #1976d2;
+                background: #2563EB;
                 color: white;
             }}
             QToolButton:checked:hover {{
-                background: #1565c0;
+                background: #1D4FD7;
             }}
             QToolButton:disabled {{
                 color: #ccc;
@@ -4544,18 +4544,20 @@ class MainWindow(QMainWindow):
             body_color = "#dddddd"
             dim_color = "#999999"
             divider_color = "#45494F"
-            close_bg = "#555"
-            close_fg = "#eeeeee"
-            close_hover = "#666666"
+            close_bg = "#2A3038"
+            close_fg = "#DDE3EC"
+            close_hover = "#343C46"
+            close_border = "#3C4552"
         else:
             bg = "#ffffff"
             title_color = "#1a1a1a"
             body_color = "#555555"
             dim_color = "#999999"
             divider_color = "#E4E7EC"
-            close_bg = "#f0f0f0"
-            close_fg = "#333333"
-            close_hover = "#e0e0e0"
+            close_bg = "#FFFFFF"
+            close_fg = "#2B313B"
+            close_hover = "#F4F7FB"
+            close_border = "#D8DEE8"
 
         dialog.setStyleSheet(f"""
             #AboutDialog {{
@@ -4582,21 +4584,21 @@ class MainWindow(QMainWindow):
                 min-height: 1px;
             }}
             #AboutDialog QPushButton#AboutCopyBtn {{
-                background-color: #1976d2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: white;
-                border: none;
+                border: 1px solid {"#2F6BE0" if is_dark else "#1D4FD7"};
                 border-radius: 6px;
                 padding: 6px 18px;
                 font-size: 13px;
                 font-weight: 500;
             }}
             #AboutDialog QPushButton#AboutCopyBtn:hover {{
-                background-color: #1565c0;
+                background: {"#5C99FF" if is_dark else "#2F6EEF"};
             }}
             #AboutDialog QPushButton#AboutCloseBtn {{
                 background-color: {close_bg};
                 color: {close_fg};
-                border: none;
+                border: 1px solid {close_border};
                 border-radius: 6px;
                 padding: 6px 18px;
                 font-size: 13px;

@@ -146,7 +146,7 @@ class UpdateProgressDialog(QDialog):
                 color: {title_color};
             }}
             #UpdateProgressDialog QProgressBar#ProgressBar::chunk {{
-                background-color: #1976d2;
+                background-color: #2563EB;
                 border-radius: 5px;
             }}
             #UpdateProgressDialog QPushButton#ProgressCancelBtn {{

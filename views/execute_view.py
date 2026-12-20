@@ -110,52 +110,125 @@ class ExecuteView(QWidget):
     # 执行中「执行」按钮变成红色的「停止」（配色与 ADB 工具箱行内按钮同一套）
     STOP_BTN_QSS = """
         QPushButton {
-            background-color: #e74c3c;
-            border: none;
+            background: #D14343;
+            border: 1px solid #B93A3A;
             padding: 2px 10px;
-            border-radius: 4px;
+            border-radius: 6px;
             /* 内容盒 24 + padding 2x2 = 总高 28，与套件下拉框一致（无边框） */
             min-height: 24px;
             max-height: 24px;
             font-size: 12px;
             color: #ffffff;
         }
-        QPushButton:hover { background-color: #f05a4a; }
-        QPushButton:pressed { background-color: #c0392b; }
+        QPushButton:hover { background: #B93A3A; }
+        QPushButton:pressed { background: #9E2F2F; }
     """
 
-    # 工具栏文字按钮：与「定时计划」面板同一套观感（用户要求统一）
-    # 蓝底白字；禁用时灰底灰字，与 task_view 的按钮完全一致
+    # 主操作（「执行」）：方案 A 钴蓝微渐变
+    PRIMARY_BTN_QSS = """
+        QPushButton {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
+            color: #ffffff;
+            border: 1px solid #1D4FD7;
+            border-radius: 6px;
+            padding: 2px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            min-height: 22px; max-height: 22px;
+        }
+        QPushButton:hover { background: #2F6EEF; }
+        QPushButton:pressed { background: #1D4FD7; }
+        QPushButton:disabled {
+            background: #EEF1F5; color: #9AA4B2; border-color: #E3E7EE;
+        }
+    """
+    # 工具栏次按钮（全选 / 保存套件 / 测试报告 / 更多）：方案 A 中性描边
     TOOL_BTN_QSS = """
         QPushButton {
-            background-color: #1976d2;
-            color: #ffffff;
-            border: none;
-            border-radius: 4px;
+            background-color: #FFFFFF;
+            color: #2B313B;
+            border: 1px solid #D8DEE8;
+            border-radius: 6px;
             padding: 2px 10px;
             font-size: 12px;
             font-weight: 500;
             min-height: 22px; max-height: 22px;
         }
-        QPushButton:hover { background-color: #1565c0; }
-        QPushButton:pressed { background-color: #0d47a1; }
-        QPushButton:disabled { background-color: #b0b0b0; color: #e0e0e0; }
+        QPushButton:hover { background-color: #F4F7FB; }
+        QPushButton:pressed { background-color: #E9EFF8; }
+        QPushButton:disabled {
+            background-color: #EEF1F5; color: #9AA4B2; border-color: #E3E7EE;
+        }
     """
-    # 删除类按钮：**默认就是红底白字**（一眼看出是破坏性操作），悬停/按下加深
+    # ---- 暗色主题下的同款变体 ----
+    PRIMARY_BTN_DARK_QSS = """
+        QPushButton {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
+            color: #ffffff;
+            border: 1px solid #2F6BE0;
+            border-radius: 6px;
+            padding: 2px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            min-height: 22px; max-height: 22px;
+        }
+        QPushButton:hover { background: #5C99FF; }
+        QPushButton:pressed { background: #2F6BE0; }
+        QPushButton:disabled {
+            background: #22262C; color: #5C6572; border-color: #30363F;
+        }
+    """
+    TOOL_BTN_DARK_QSS = """
+        QPushButton {
+            background-color: #2A3038;
+            color: #DDE3EC;
+            border: 1px solid #3C4552;
+            border-radius: 6px;
+            padding: 2px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            min-height: 22px; max-height: 22px;
+        }
+        QPushButton:hover { background-color: #343C46; }
+        QPushButton:pressed { background-color: #232930; }
+        QPushButton:disabled {
+            background-color: #22262C; color: #5C6572; border-color: #30363F;
+        }
+    """
+    DEL_BTN_DARK_QSS = """
+        QPushButton {
+            background: transparent;
+            color: #F08A8A;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 2px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            min-height: 22px; max-height: 22px;
+        }
+        QPushButton:hover { background-color: #3A2426; }
+        QPushButton:pressed { background-color: #4A2A2D; }
+        QPushButton:disabled {
+            background: transparent; color: #5C6572; border-color: transparent;
+        }
+    """
+    # 删除类按钮：方案 A 危险软样式（默认红字透明，悬停浅红底）
     DEL_BTN_QSS = """
         QPushButton {
-            background-color: #e74c3c;
-            color: #ffffff;
-            border: none;
-            border-radius: 4px;
+            background: transparent;
+            color: #D14343;
+            border: 1px solid transparent;
+            border-radius: 6px;
             padding: 2px 10px;
             font-size: 12px;
             font-weight: 500;
             min-height: 22px; max-height: 22px;
         }
-        QPushButton:hover { background-color: #c0392b; }
-        QPushButton:pressed { background-color: #a93226; }
-        QPushButton:disabled { background-color: #b0b0b0; color: #e0e0e0; }
+        QPushButton:hover { background-color: #FDECEC; }
+        QPushButton:pressed { background-color: #F8DCDC; }
+        QPushButton:disabled {
+            background: transparent; color: #9AA4B2; border-color: transparent;
+        }
     """
 
     def __init__(self, parent=None):
@@ -195,18 +268,23 @@ class ExecuteView(QWidget):
         # 功能按钮：日夜模式统一使用白天模式的深蓝样式
         btn_style = """
             QPushButton {
-                background-color: #1976d2;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
                 color: white;
-                border: none;
+                border: 1px solid #1D4FD7;
                 padding: 5px 12px;
-                border-radius: 4px;
+                border-radius: 6px;
                 font-weight: 500;
                 min-width: 90px;
             }
-            QPushButton:hover { background-color: #1565c0; }
-            QPushButton:pressed { background-color: #0d47a1; }
-            QPushButton:disabled { background-color: #b0b0b0; color: #e0e0e0; }
+            QPushButton:hover { background: #2F6EEF; }
+            QPushButton:pressed { background: #1D4FD7; }
+            QPushButton:disabled {
+                background: #EEF1F5; color: #9AA4B2; border-color: #E3E7EE;
+            }
         """
+
+        if theme_mode == ThemeMode.DARK:
+            btn_style = self.PRIMARY_BTN_DARK_QSS
 
         # 控件（下拉框 / 数字框 / 复选框）跟随主题
         if theme_mode == ThemeMode.DARK:
@@ -333,9 +411,11 @@ class ExecuteView(QWidget):
             """
         # 五个工具栏按钮统一成「定时计划」的观感（蓝底白字 / 禁用灰底灰字），
         # 不分深浅主题 —— 与 task_view 的按钮同款（2026-10-18 用户要求）
-        text_btn_style = self.TOOL_BTN_QSS
-        del_btn_style = self.DEL_BTN_QSS
-        self._primary_btn_style = self.TOOL_BTN_QSS
+        is_dark_theme = (theme_mode == ThemeMode.DARK)
+        text_btn_style = self.TOOL_BTN_DARK_QSS if is_dark_theme else self.TOOL_BTN_QSS
+        del_btn_style = self.DEL_BTN_DARK_QSS if is_dark_theme else self.DEL_BTN_QSS
+        self._primary_btn_style = (self.PRIMARY_BTN_DARK_QSS if is_dark_theme
+                                   else self.PRIMARY_BTN_QSS)
 
         # 应用样式到各控件（使用 findChildren 或直接设置）
         self._equalize_tool_btn_widths()

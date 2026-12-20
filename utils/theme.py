@@ -594,17 +594,17 @@ class Theme:
             border-color: #1976d2;
         }
         #ActionCard QPushButton {
-            background-color: #1976d2;
-            border: none;
-            border-radius: 4px;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
+            border: 1px solid #1D4FD7;
+            border-radius: 6px;
             padding: 2px;
             color: white;
         }
         #ActionCard QPushButton:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #ActionCard QPushButton:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
     """
 
@@ -644,17 +644,17 @@ class Theme:
             border-color: #90caf9;
         }
         #ActionCard QPushButton {
-            background-color: #90caf9;
-            border: none;
-            border-radius: 4px;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
+            border: 1px solid #2F6BE0;
+            border-radius: 6px;
             padding: 2px;
-            color: #1e1e1e;
+            color: white;
         }
         #ActionCard QPushButton:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #ActionCard QPushButton:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
     """
 
@@ -906,23 +906,30 @@ class Theme:
         #TaskView QLabel { color: #333; }
         /* 宽度由执行区按当前字体现算后推过来（见 task_view.set_tool_btn_width），
            这里再写死 min-width 会把 setFixedWidth 盖掉 */
-        #TaskView #taskAddBtn, #TaskView #taskDeleteBtn {
-            background-color: #1976d2;
+        #TaskView #taskAddBtn {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
-            border: none;
+            border: 1px solid #1D4FD7;
             padding: 5px 12px;
-            border-radius: 4px;
+            border-radius: 6px;
             font-weight: 500;
         }
-        #TaskView #taskAddBtn:hover, #TaskView #taskDeleteBtn:hover {
-            background-color: #1565c0;
+        #TaskView #taskAddBtn:hover { background: #2F6EEF; }
+        #TaskView #taskAddBtn:pressed { background: #1D4FD7; }
+        #TaskView #taskDeleteBtn {
+            background: transparent;
+            color: #D14343;
+            border: 1px solid transparent;
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-weight: 500;
         }
-        #TaskView #taskAddBtn:pressed, #TaskView #taskDeleteBtn:pressed {
-            background-color: #0d47a1;
-        }
+        #TaskView #taskDeleteBtn:hover { background: #FDECEC; }
+        #TaskView #taskDeleteBtn:pressed { background: #F8DCDC; }
         #TaskView #taskAddBtn:disabled, #TaskView #taskDeleteBtn:disabled {
-            background-color: #b0b0b0;
-            color: #e0e0e0;
+            background-color: #EEF1F5;
+            color: #9AA4B2;
+            border-color: #E3E7EE;
         }
         #TaskView QCheckBox { color: #333; }
     """
@@ -969,23 +976,30 @@ class Theme:
         #TaskView QLabel { color: #eee; }
         /* 宽度由执行区按当前字体现算后推过来（见 task_view.set_tool_btn_width），
            这里再写死 min-width 会把 setFixedWidth 盖掉 */
-        #TaskView #taskAddBtn, #TaskView #taskDeleteBtn {
-            background-color: #1976d2;
+        #TaskView #taskAddBtn {
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
-            border: none;
+            border: 1px solid #2F6BE0;
             padding: 5px 12px;
-            border-radius: 4px;
+            border-radius: 6px;
             font-weight: 500;
         }
-        #TaskView #taskAddBtn:hover, #TaskView #taskDeleteBtn:hover {
-            background-color: #1565c0;
+        #TaskView #taskAddBtn:hover { background: #5C99FF; }
+        #TaskView #taskAddBtn:pressed { background: #2F6BE0; }
+        #TaskView #taskDeleteBtn {
+            background: transparent;
+            color: #F08A8A;
+            border: 1px solid transparent;
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-weight: 500;
         }
-        #TaskView #taskAddBtn:pressed, #TaskView #taskDeleteBtn:pressed {
-            background-color: #0d47a1;
-        }
+        #TaskView #taskDeleteBtn:hover { background: #3A2426; }
+        #TaskView #taskDeleteBtn:pressed { background: #4A2A2D; }
         #TaskView #taskAddBtn:disabled, #TaskView #taskDeleteBtn:disabled {
-            background-color: #555;
-            color: #888;
+            background-color: #22262C;
+            color: #5C6572;
+            border-color: #30363F;
         }
         #TaskView QCheckBox { color: #eee; }
     """
@@ -1020,11 +1034,11 @@ class Theme:
             font-weight: bold;
         }
         #ElementManagerView QPushButton {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
-            border: none;
+            border: 1px solid #1D4FD7;
             padding: 5px 12px;
-            border-radius: 4px;
+            border-radius: 6px;
             font-weight: 500;
             /* 64 而非 100：这一行的 5 个按钮各占 124px 会把页面最小宽度顶到 867，
                1366×768@150% 时可用宽只有 814。文字短（新增/编辑/删除/更多），
@@ -1032,14 +1046,15 @@ class Theme:
             min-width: 64px;
         }
         #ElementManagerView QPushButton:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #ElementManagerView QPushButton:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
         #ElementManagerView QPushButton:disabled {
-            background-color: #b0b0b0;
-            color: #e0e0e0;
+            background: #EEF1F5;
+            color: #9AA4B2;
+            border: 1px solid #E3E7EE;
         }
         #ElementManagerView QLineEdit, #ElementManagerView QComboBox {
             border: 1px solid #d0d0d0;
@@ -1149,11 +1164,11 @@ class Theme:
             font-weight: bold;
         }
         #ElementManagerView QPushButton {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
-            border: none;
+            border: 1px solid #2F6BE0;
             padding: 5px 12px;
-            border-radius: 4px;
+            border-radius: 6px;
             font-weight: 500;
             /* 64 而非 100：这一行的 5 个按钮各占 124px 会把页面最小宽度顶到 867，
                1366×768@150% 时可用宽只有 814。文字短（新增/编辑/删除/更多），
@@ -1161,14 +1176,15 @@ class Theme:
             min-width: 64px;
         }
         #ElementManagerView QPushButton:hover {
-            background-color: #1565c0;
+            background: #5C99FF;
         }
         #ElementManagerView QPushButton:pressed {
-            background-color: #0d47a1;
+            background: #2F6BE0;
         }
         #ElementManagerView QPushButton:disabled {
-            background-color: #555;
-            color: #888;
+            background: #22262C;
+            color: #5C6572;
+            border: 1px solid #30363F;
         }
         #ElementManagerView QLineEdit, #ElementManagerView QComboBox {
             border: 1px solid #555;
@@ -1873,24 +1889,24 @@ class Theme:
             font-weight: 600;
         }
         #SettingsDialog QPushButton#browseBtn {
-            background-color: #3498db;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
         }
         #SettingsDialog QPushButton#browseBtn:hover {
-            background-color: #5dade2;
+            background: #2F6EEF;
         }
         #SettingsDialog QPushButton#browseBtn:pressed {
-            background-color: #3498db;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
         }
         #SettingsDialog QPushButton#okBtn {
-            background-color: #27ae60;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
         }
         #SettingsDialog QPushButton#okBtn:hover {
-            background-color: #2ecc71;
+            background: #2F6EEF;
         }
         #SettingsDialog QPushButton#okBtn:pressed {
-            background-color: #1f8b4c;
+            background: #1D4FD7;
         }
         #SettingsDialog QPushButton#cancelBtn {
             background-color: #f0f0f0;
@@ -1924,24 +1940,24 @@ class Theme:
             font-weight: 600;
         }
         #SettingsDialog QPushButton#browseBtn {
-            background-color: #3498db;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
         }
         #SettingsDialog QPushButton#browseBtn:hover {
-            background-color: #5dade2;
+            background: #2F6EEF;
         }
         #SettingsDialog QPushButton#browseBtn:pressed {
-            background-color: #3498db;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
         }
         #SettingsDialog QPushButton#okBtn {
-            background-color: #27ae60;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
         }
         #SettingsDialog QPushButton#okBtn:hover {
-            background-color: #81c784;
+            background: #2F6EEF;
         }
         #SettingsDialog QPushButton#okBtn:pressed {
-            background-color: #66bb6a;
+            background: #1D4FD7;
         }
         #SettingsDialog QPushButton#cancelBtn {
             background-color: #555;
@@ -1987,14 +2003,15 @@ class Theme:
             font-weight: 600;
         }
         #ElementSelectorDialog QPushButton#selectBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
+            border: 1px solid #1D4FD7;
         }
         #ElementSelectorDialog QPushButton#selectBtn:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #ElementSelectorDialog QPushButton#selectBtn:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
         #ElementSelectorDialog QPushButton#cancelBtn {
             background-color: #f0f0f0;
@@ -2038,14 +2055,15 @@ class Theme:
             font-weight: 600;
         }
         #ElementSelectorDialog QPushButton#selectBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
+            border: 1px solid #2F6BE0;
         }
         #ElementSelectorDialog QPushButton#selectBtn:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #ElementSelectorDialog QPushButton#selectBtn:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
         #ElementSelectorDialog QPushButton#cancelBtn {
             background-color: #555;
@@ -2126,24 +2144,26 @@ class Theme:
             font-weight: 600;
         }
         #TaskEditDialog QPushButton#cancelBtn {
-            background-color: #f0f0f0;
-            color: #333;
+            background-color: #FFFFFF;
+            color: #2B313B;
+            border: 1px solid #D8DEE8;
         }
         #TaskEditDialog QPushButton#cancelBtn:hover {
-            background-color: #e0e0e0;
+            background-color: #F4F7FB;
         }
         #TaskEditDialog QPushButton#cancelBtn:pressed {
-            background-color: #d0d0d0;
+            background-color: #E9EFF8;
         }
         #TaskEditDialog QPushButton#saveBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
+            border: 1px solid #1D4FD7;
         }
         #TaskEditDialog QPushButton#saveBtn:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #TaskEditDialog QPushButton#saveBtn:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
     """
     TASK_EDIT_DIALOG_DARK = """
@@ -2216,24 +2236,26 @@ class Theme:
             font-weight: 600;
         }
         #TaskEditDialog QPushButton#cancelBtn {
-            background-color: #555;
-            color: #eee;
+            background-color: #2A3038;
+            color: #DDE3EC;
+            border: 1px solid #3C4552;
         }
         #TaskEditDialog QPushButton#cancelBtn:hover {
-            background-color: #666;
+            background-color: #343C46;
         }
         #TaskEditDialog QPushButton#cancelBtn:pressed {
-            background-color: #555;
+            background-color: #232930;
         }
         #TaskEditDialog QPushButton#saveBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
+            border: 1px solid #2F6BE0;
         }
         #TaskEditDialog QPushButton#saveBtn:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #TaskEditDialog QPushButton#saveBtn:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
     """
 
@@ -2284,24 +2306,26 @@ class Theme:
             font-weight: 600;
         }
         #ElementEditDialog QPushButton#cancelBtn {
-            background-color: #f0f0f0;
-            color: #333;
+            background-color: #FFFFFF;
+            color: #2B313B;
+            border: 1px solid #D8DEE8;
         }
         #ElementEditDialog QPushButton#cancelBtn:hover {
-            background-color: #e0e0e0;
+            background-color: #F4F7FB;
         }
         #ElementEditDialog QPushButton#cancelBtn:pressed {
-            background-color: #d0d0d0;
+            background-color: #E9EFF8;
         }
         #ElementEditDialog QPushButton#okBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             color: white;
+            border: 1px solid #1D4FD7;
         }
         #ElementEditDialog QPushButton#okBtn:hover {
-            background-color: #1565c0;
+            background: #2F6EEF;
         }
         #ElementEditDialog QPushButton#okBtn:pressed {
-            background-color: #0d47a1;
+            background: #1D4FD7;
         }
     """
     ELEMENT_EDIT_DARK = """
@@ -2349,24 +2373,26 @@ class Theme:
             font-weight: 600;
         }
         #ElementEditDialog QPushButton#cancelBtn {
-            background-color: #555;
-            color: #eee;
+            background-color: #2A3038;
+            color: #DDE3EC;
+            border: 1px solid #3C4552;
         }
         #ElementEditDialog QPushButton#cancelBtn:hover {
-            background-color: #666;
+            background-color: #343C46;
         }
         #ElementEditDialog QPushButton#cancelBtn:pressed {
-            background-color: #555;
+            background-color: #232930;
         }
         #ElementEditDialog QPushButton#okBtn {
-            background-color: #1976d2;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
             color: white;
+            border: 1px solid #2F6BE0;
         }
         #ElementEditDialog QPushButton#okBtn:hover {
-            background-color: #64b5f6;
+            background: #5C99FF;
         }
         #ElementEditDialog QPushButton#okBtn:pressed {
-            background-color: #42a5f5;
+            background: #2F6BE0;
         }
     """
 

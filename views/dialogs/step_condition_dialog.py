@@ -185,7 +185,7 @@ class StepConditionDialog(QDialog):
                 background-color: {card_bg};
                 color: {text};
                 border: 1px solid {border};
-                selection-background-color: #1976D2;
+                selection-background-color: {'#3B78F5' if self._is_dark else '#2563EB'};
                 selection-color: #FFFFFF;
                 outline: none;
             }}
@@ -206,14 +206,15 @@ class StepConditionDialog(QDialog):
                 padding: 6px 14px;
                 font-size: 13px;
             }}
-            QPushButton:hover {{ border-color: #1976D2; }}
+            QPushButton:hover {{ border-color: {'#6EA8FF' if self._is_dark else '#2563EB'}; }}
             QPushButton#okBtn {{
-                background-color: #1976D2;
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if self._is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: #FFFFFF;
-                border: 1px solid #1976D2;
+                border: 1px solid {'#2F6BE0' if self._is_dark else '#1D4FD7'};
+                border-radius: 6px;
             }}
-            QPushButton#okBtn:hover {{ background-color: #1565C0; border-color: #1565C0; }}
-            QPushButton#okBtn:pressed {{ background-color: #0D47A1; border-color: #0D47A1; }}
+            QPushButton#okBtn:hover {{ background: {'#5C99FF' if self._is_dark else '#2F6EEF'}; border-color: {'#5C99FF' if self._is_dark else '#2F6EEF'}; }}
+            QPushButton#okBtn:pressed {{ background: {'#2F6BE0' if self._is_dark else '#1D4FD7'}; border-color: {'#2F6BE0' if self._is_dark else '#1D4FD7'}; }}
             /* 清除条件是不可撤销的破坏性动作：红字，但仍是次按钮的形制，
                不跟「确定」抢视觉重心 */
             QPushButton#clearBtn {{ color: #E74C3C; }}

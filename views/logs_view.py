@@ -87,14 +87,15 @@ class LogsView(QWidget):
             disabled_text = "#999" if dark else "#e0e0e0"
             self.ai_btn.setStyleSheet(f"""
                 QPushButton#aiAnalyzeBtn {{
-                    background-color: #7e57c2;
+                    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {"#4C8DFF" if dark else "#4989F8"}, stop:1 {"#3B78F5" if dark else "#2563EB"});
                     color: #ffffff;
-                    border: none;
-                    border-radius: 4px;
+                    border: 1px solid {"#2F6BE0" if dark else "#1D4FD7"};
+                    border-radius: 6px;
                     font-weight: 500;
                     padding: 0 14px;
                 }}
-                QPushButton#aiAnalyzeBtn:hover {{ background-color: #9575cd; }}
+                QPushButton#aiAnalyzeBtn:hover {{ background: {"#5C99FF" if dark else "#2F6EEF"}; }}
+                QPushButton#aiAnalyzeBtn:pressed {{ background: {"#2F6BE0" if dark else "#1D4FD7"}; }}
                 QPushButton#aiAnalyzeBtn:disabled {{ background-color: {disabled}; color: {disabled_text}; }}
             """)
             self.ai_btn.setToolTip("让 AI 结合步骤、日志、截图给出失败归因")

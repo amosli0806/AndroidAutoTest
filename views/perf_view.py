@@ -262,7 +262,7 @@ class MultiProcessDialog(QDialog):
             hover, sel = "#2c2f33", "#2f4a72"
             box_bd, bar_c, bar_h = "#5a6068", "#4b5057", "#5f656d"
             btn_bd, cancel_fg = "#43474d", "#d6d9dd"
-            accent = "#4c8dff"
+            accent = "#6EA8FF"
             search_bg, search_bd = "#26282b", "#3a3e44"
         else:
             bg, tip_c = "#f6f7f9", "#6b7280"
@@ -270,7 +270,7 @@ class MultiProcessDialog(QDialog):
             hover, sel = "#f0f3f7", "#dbe7f5"
             box_bd, bar_c, bar_h = "#c3c9d0", "#c9ced6", "#b3b9c2"
             btn_bd, cancel_fg = "#d5dae0", "#3a3f45"
-            accent = "#2d6cdf"
+            accent = "#2563EB"
             search_bg, search_bd = "#ffffff", "#d5dae0"
 
         self.setStyleSheet(f"""
@@ -283,17 +283,18 @@ class MultiProcessDialog(QDialog):
             }}
             QLineEdit#procSearch:focus {{ border-color: {accent}; }}
             QPushButton#primaryBtn {{
-                background: #2d6cdf; color: #ffffff; border: none;
-                border-radius: 5px; font-size: 13px; padding: 0 16px;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {'#4C8DFF' if dark else '#4989F8'}, stop:1 {'#3B78F5' if dark else '#2563EB'});
+                color: #ffffff; border: 1px solid {'#2F6BE0' if dark else '#1D4FD7'};
+                border-radius: 6px; font-size: 13px; font-weight: 500; padding: 0 16px;
             }}
-            QPushButton#primaryBtn:hover {{ background: #3a7aeb; }}
-            QPushButton#primaryBtn:pressed {{ background: #2560c8; }}
+            QPushButton#primaryBtn:hover {{ background: {'#5C99FF' if dark else '#2F6EEF'}; }}
+            QPushButton#primaryBtn:pressed {{ background: {'#2F6BE0' if dark else '#1D4FD7'}; }}
             QPushButton {{
                 background: transparent; color: {cancel_fg};
-                border: 1px solid {btn_bd}; border-radius: 5px;
+                border: 1px solid {btn_bd}; border-radius: 6px;
                 font-size: 13px; padding: 0 16px;
             }}
-            QPushButton:hover {{ border-color: #2d6cdf; color: #2d6cdf; }}
+            QPushButton:hover {{ border-color: {accent}; color: {accent}; }}
         """)
 
         # 行内容（方框 + 勾 + 文字）由 delegate 自绘，QSS 只管容器外观；
@@ -2496,9 +2497,9 @@ class PerfView(QWidget):
             text = "#eeeeee"
             disabled_text = "#666666"
             input_bg = "#3c3c3c"
-            primary_bg = "#1976d2"
+            primary_bg = "#6EA8FF"
             primary_fg = "#ffffff"
-            danger_bg = "#c0392b"
+            danger_bg = "#C94747"
             danger_fg = "#ffffff"
             radio_ring = "#b8b8b8"          # 深色底：圆环要更亮才看得见
             radio_ring_disabled = "#6a6a6a"
@@ -2508,9 +2509,9 @@ class PerfView(QWidget):
             text = "#333333"
             disabled_text = "#aaaaaa"
             input_bg = "#ffffff"
-            primary_bg = "#1976d2"
+            primary_bg = "#2563EB"
             primary_fg = "#ffffff"
-            danger_bg = "#e74c3c"
+            danger_bg = "#D14343"
             danger_fg = "#ffffff"
             radio_ring = "#5a5a5a"          # 浅色底：深灰圆环保证对比度
             radio_ring_disabled = "#b0b0b0"
@@ -2753,51 +2754,53 @@ class PerfView(QWidget):
         # 禁用态配色：原先是「浅灰底 + 近白字 / 白图标」，浅色主题下几乎看不见
         # （白图标落在 #b0b0b0 上对比度极低）。统一改成「灰底 + 中灰字」，
         # 图标也用同一个中灰（见下方 _tinted_icon 的 Disabled 变体）。
-        disabled_bg = '#4a4a4a' if is_dark else '#d9d9d9'
-        disabled_fg = '#8f8f8f'
+        disabled_bg = '#22262C' if is_dark else '#EEF1F5'
+        disabled_fg = '#5C6572' if is_dark else '#9AA4B2'
 
         btn_qss = f"""
             QPushButton {{
-                background-color: {primary_bg};
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: {primary_fg};
-                border: none;
-                border-radius: 4px;
+                border: 1px solid {'#2F6BE0' if is_dark else '#1D4FD7'};
+                border-radius: 6px;
                 padding: 4px 14px;
                 font-weight: 500;
                 min-height: 22px;
             }}
             QPushButton:hover {{
-                background-color: {'#1565c0' if not is_dark else '#64b5f6'};
+                background: {'#5C99FF' if is_dark else '#2F6EEF'};
             }}
             QPushButton:pressed {{
-                background-color: {'#0d47a1' if not is_dark else '#42a5f5'};
+                background: {'#2F6BE0' if is_dark else '#1D4FD7'};
             }}
             QPushButton:disabled {{
-                background-color: {disabled_bg};
+                background: {disabled_bg};
                 color: {disabled_fg};
+                border-color: {'#30363F' if is_dark else '#E3E7EE'};
             }}
         """
         # 危险语义（停止 / 清空）：红底。单独抽成变量，供「开始/停止」二合一按钮
         # 在切到「停止」态时复用（见 _refresh_run_btn）。
         danger_qss = f"""
             QPushButton {{
-                background-color: {danger_bg};
+                background: {danger_bg};
                 color: {danger_fg};
-                border: none;
-                border-radius: 4px;
+                border: 1px solid {'#AD3A3A' if is_dark else '#B93A3A'};
+                border-radius: 6px;
                 padding: 4px 14px;
                 font-weight: 500;
                 min-height: 22px;
             }}
             QPushButton:hover {{
-                background-color: {'#ef5350' if is_dark else '#c0392b'};
+                background: {'#AD3A3A' if is_dark else '#B93A3A'};
             }}
             QPushButton:pressed {{
-                background-color: {'#c62828' if is_dark else '#96281b'};
+                background: {'#933030' if is_dark else '#9E2F2F'};
             }}
             QPushButton:disabled {{
-                background-color: {disabled_bg};
+                background: {disabled_bg};
                 color: {disabled_fg};
+                border-color: {'#30363F' if is_dark else '#E3E7EE'};
             }}
         """
         # 「停止中」：仍在进行中的状态，用橙色 + 白字表达「还在收尾」；
@@ -2807,8 +2810,8 @@ class PerfView(QWidget):
             QPushButton {{
                 background-color: {'#b9770e' if is_dark else '#e08e0b'};
                 color: #ffffff;
-                border: none;
-                border-radius: 4px;
+                border: 1px solid transparent;
+                border-radius: 6px;
                 padding: 4px 14px;
                 font-weight: 500;
                 min-height: 22px;
@@ -2846,35 +2849,37 @@ class PerfView(QWidget):
         # 左右 padding 收到 6 —— 通用 QSS 的 4px/14px 会把四字文案挤出去
         card_action_qss = f"""
             QPushButton#PerfCardAction {{
-                background-color: {primary_bg};
+                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
                 color: {primary_fg};
-                border: none;
-                border-radius: 4px;
+                border: 1px solid {'#2F6BE0' if is_dark else '#1D4FD7'};
+                border-radius: 6px;
                 padding: 0px;
                 font-size: 12px;
                 font-weight: 500;
             }}
             QPushButton#PerfCardAction:hover {{
-                background-color: {'#1565c0' if not is_dark else '#64b5f6'};
+                background: {'#5C99FF' if is_dark else '#2F6EEF'};
             }}
             QPushButton#PerfCardAction:pressed {{
-                background-color: {'#0d47a1' if not is_dark else '#42a5f5'};
+                background: {'#2F6BE0' if is_dark else '#1D4FD7'};
             }}
             /* 抓包按钮是卡片动作里唯一的可勾选按钮：勾上=正在抓包，
                用危险色（红）和底部「清空」保持同一套语义。 */
             QPushButton#PerfCardAction:checked {{
                 background-color: {danger_bg};
                 color: {danger_fg};
+                border-color: {'#AD3A3A' if is_dark else '#B93A3A'};
             }}
             QPushButton#PerfCardAction:checked:hover {{
-                background-color: {'#ef5350' if is_dark else '#c0392b'};
+                background-color: {'#AD3A3A' if is_dark else '#B93A3A'};
             }}
             QPushButton#PerfCardAction:checked:pressed {{
-                background-color: {'#c62828' if is_dark else '#96281b'};
+                background-color: {'#933030' if is_dark else '#9E2F2F'};
             }}
             QPushButton#PerfCardAction:disabled {{
-                background-color: {disabled_bg};
+                background: {disabled_bg};
                 color: {disabled_fg};
+                border-color: {'#30363F' if is_dark else '#E3E7EE'};
             }}
         """
 

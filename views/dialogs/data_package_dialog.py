@@ -221,12 +221,14 @@ class ImportPreviewDialog(AutoFreeDialog):
             }
             #pkgContainer QPushButton:hover { background: #E8E6DF; }
             #pkgContainer QPushButton#pkgOkBtn {
-                background: #1976D2;
-                border: 1px solid #1976D2;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
+                border: 1px solid #1D4FD7;
                 color: #FFFFFF;
-                font-weight: 600;
+                font-weight: 500;
+                border-radius: 6px;
             }
-            #pkgContainer QPushButton#pkgOkBtn:hover { background: #1565C0; }
+            #pkgContainer QPushButton#pkgOkBtn:hover { background: #2F6EEF; }
+            #pkgContainer QPushButton#pkgOkBtn:pressed { background: #1D4FD7; }
         """)
 
     def backup_wanted(self) -> bool:
