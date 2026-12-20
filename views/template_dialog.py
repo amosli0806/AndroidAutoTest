@@ -479,7 +479,6 @@ class SaveTemplateDialog(AutoFreeDialog):
             f"border-radius:6px;padding:5px 10px;font-size:12px;color:{pal['text']};"
             f"min-height:20px;}}"
             f"QComboBox:hover{{border-color:{pal['sb_handle_hover']};}}"
-            f"QComboBox:focus{{border-color:#1976d2;}}"
             # 不要自定义 ::drop-down —— 一旦写了 border/width，Fusion 就不再画那个
             # 小三角，而下拉箭头必须靠 image 资源补，项目里没有现成的，于是变成
             # 「右边空一块、看不见能点」（2026-11-20 实际踩到）。

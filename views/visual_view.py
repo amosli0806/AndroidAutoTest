@@ -1434,7 +1434,6 @@ class VisualView(QWidget):
                 padding: 4px 8px;
                 font-size: 12px;
             }}
-            QComboBox:focus {{ border-color: {primary}; }}
             QComboBox QAbstractItemView {{
                 background-color: {card_bg};
                 color: {fg};

@@ -281,7 +281,6 @@ class ExecuteView(QWidget):
                     background-color: #3c3c3c;
                     color: #eee;
                 }
-                QComboBox:focus { border-color: #90caf9; }
                 QComboBox QAbstractItemView {
                     background-color: #3c3c3c;
                     color: #eee;
@@ -315,7 +314,6 @@ class ExecuteView(QWidget):
                     background-color: #3c3c3c;
                     color: #eee;
                 }
-                QSpinBox:focus { border-color: #90caf9; }
             """
             # 只给 QCheckBox 设文字色，不设 ::indicator，让 Fusion 绘制默认带 √ 的复选框
             checkbox_style = "QCheckBox { color: #eee; }"
@@ -328,7 +326,6 @@ class ExecuteView(QWidget):
                     background-color: white;
                     color: #333;
                 }
-                QComboBox:focus { border-color: #1976d2; }
                 QComboBox QAbstractItemView {
                     background-color: white;
                     color: #333;
@@ -362,7 +359,6 @@ class ExecuteView(QWidget):
                     background-color: white;
                     color: #333;
                 }
-                QSpinBox:focus { border-color: #1976d2; }
             """
             checkbox_style = "QCheckBox { color: #333; }"
 

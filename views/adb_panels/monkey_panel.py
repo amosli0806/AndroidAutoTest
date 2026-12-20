@@ -877,10 +877,6 @@ class MonkeyPanel(QWidget):
                 font-size: 13px;
                 min-height: 22px;
             }}
-            #MonkeyPanel QSpinBox:focus,
-            #MonkeyPanel QComboBox:focus {{
-                border-color: {focus_color};
-            }}
             #MonkeyPanel QComboBox QAbstractItemView {{
                 background-color: {input_bg};
                 color: {text};

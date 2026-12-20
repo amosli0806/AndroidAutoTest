@@ -1019,11 +1019,6 @@ class WeakNetworkPanel(QWidget):
                 font-size: 13px;
                 min-height: 22px;
             }}
-            #WeakNetworkPanel QSpinBox:focus,
-            #WeakNetworkPanel QDoubleSpinBox:focus,
-            #WeakNetworkPanel QComboBox:focus {{
-                border-color: {focus_color};
-            }}
             #WeakNetworkPanel QComboBox QAbstractItemView {{
                 background-color: {input_bg};
                 color: {text};

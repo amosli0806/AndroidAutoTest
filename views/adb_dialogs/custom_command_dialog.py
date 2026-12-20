@@ -302,10 +302,6 @@ class CustomCommandDialog(QDialog):
                 padding: 5px 8px;
                 font-size: 13px;
             }}
-            QDialog QTextEdit:focus,
-            QDialog QSpinBox:focus {{
-                border-color: {hint_border};
-            }}
             QDialog QCheckBox {{
                 color: {text};
                 background: transparent;

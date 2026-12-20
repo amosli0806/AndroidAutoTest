@@ -590,9 +590,6 @@ class Theme:
             background-color: rgba(255, 255, 255, 0.9);
             outline: none;
         }
-        #ActionCard QComboBox:focus, #ActionCard QSpinBox:focus, #ActionCard QDoubleSpinBox:focus {
-            border-color: #1976d2;
-        }
         #ActionCard QPushButton {
             background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB);
             border: 1px solid #1D4FD7;
@@ -639,9 +636,6 @@ class Theme:
             padding: 4px 6px;
             background-color: rgba(45, 45, 45, 0.9);
             color: #eee;
-        }
-        #ActionCard QComboBox:focus, #ActionCard QSpinBox:focus, #ActionCard QDoubleSpinBox:focus {
-            border-color: #90caf9;
         }
         #ActionCard QPushButton {
             background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5);
@@ -815,9 +809,6 @@ class Theme:
             color: #333;
             font-size: 12px;
         }
-        #LogsView QComboBox:focus {
-            border-color: #1976d2;
-        }
         #LogsView QComboBox QAbstractItemView {
             background-color: #ffffff;
             color: #333;
@@ -850,9 +841,6 @@ class Theme:
             padding: 2px 8px;
             color: #eee;
             font-size: 12px;
-        }
-        #LogsView QComboBox:focus {
-            border-color: #64b5f6;
         }
         #LogsView QComboBox QAbstractItemView {
             background-color: #242528;
@@ -1063,9 +1051,6 @@ class Theme:
             background-color: white;
             color: #333;
         }
-        #ElementManagerView QComboBox:focus {
-            border-color: #1976d2;
-        }
         #ElementManagerView QComboBox QAbstractItemView {
             background-color: white;
             color: #333;
@@ -1192,9 +1177,6 @@ class Theme:
             padding: 4px 6px;
             background-color: #3c3c3c;
             color: #eee;
-        }
-        #ElementManagerView QComboBox:focus {
-            border-color: #90caf9;
         }
         #ElementManagerView QComboBox QAbstractItemView {
             background-color: #3c3c3c;
@@ -2105,9 +2087,6 @@ class Theme:
             background-color: white;
             color: #333;
         }
-        #TaskEditDialog QComboBox:focus, #TaskEditDialog QDateTimeEdit:focus, #TaskEditDialog QSpinBox:focus {
-            border-color: #1976d2;
-        }
         #TaskEditDialog QRadioButton {
             color: #333;
             /* 不设透明底时，暗色主题下原生指示器会被样式填成白底圆点，看不见圆环 */
@@ -2192,9 +2171,6 @@ class Theme:
             font-size: 14px;
             background-color: #2d2d2d;
             color: #eee;
-        }
-        #TaskEditDialog QComboBox:focus, #TaskEditDialog QDateTimeEdit:focus, #TaskEditDialog QSpinBox:focus {
-            border-color: #90caf9;
         }
         #TaskEditDialog QRadioButton {
             color: #eee;
@@ -2287,11 +2263,6 @@ class Theme:
             background-color: #f8f9fa;
             color: #333;
         }
-        #ElementEditDialog QComboBox:focus {
-            border-color: #1976d2;
-            background-color: white;
-        }
-
         #ElementEditDialog QComboBox QAbstractItemView {
             border: 1px solid #d0d0d0;
             border-radius: 6px;
@@ -2354,10 +2325,6 @@ class Theme:
             font-size: 14px;
             background-color: #2d2d2d;
             color: #eee;
-        }
-        #ElementEditDialog QComboBox:focus {
-            border-color: #90caf9;
-            background-color: #3c3c3c;
         }
         #ElementEditDialog QComboBox QAbstractItemView {
             border: 1px solid #555;
@@ -2427,11 +2394,6 @@ class Theme:
             background-color: white;
             color: #333;
         }
-        #UpdateStepDialog QComboBox:focus,
-        #UpdateStepDialog QSpinBox:focus,
-        #UpdateStepDialog QDoubleSpinBox:focus {
-            border-color: #1976d2;
-        }
         #UpdateStepDialog QPushButton {
             border: none;
             border-radius: 6px;
@@ -2458,11 +2420,6 @@ class Theme:
             font-size: 14px;
             background-color: #2d2d2d;
             color: #eee;
-        }
-        #UpdateStepDialog QComboBox:focus,
-        #UpdateStepDialog QSpinBox:focus,
-        #UpdateStepDialog QDoubleSpinBox:focus {
-            border-color: #90caf9;
         }
         #UpdateStepDialog QPushButton {
             border: none;

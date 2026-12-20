@@ -676,15 +676,6 @@ class ActionCard(QGroupBox):
                 color: {input_color};
                 font-size: 9pt;
             }}
-            QGroupBox#ActionCard QSpinBox:focus,
-            QGroupBox#ActionCard QDoubleSpinBox:focus {{
-                border-color: {focus_color};
-            }}
-            QGroupBox#ActionCard QSpinBox:focus,
-            QGroupBox#ActionCard QDoubleSpinBox:focus,
-            QGroupBox#ActionCard QComboBox:focus {{
-                border-color: {focus_color};
-            }}
             /* 添加按钮：方案 A 钴蓝微渐变（浅/深主题各自一套） */
             QGroupBox#ActionCard QPushButton#ActionCardAddBtn {{
                 background: {btn_grad};

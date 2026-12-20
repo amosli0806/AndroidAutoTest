@@ -2728,7 +2728,6 @@ class SettingsDialog(QDialog):
             input_bg = "#3c3c3c"
             input_border = "#555555"
             input_text = "#eeeeee"
-            input_focus = "#6EA8FF"
             # 方案 A「钴蓝中性」按钮令牌（2026-12-20 用户选定）
             accent = "#6EA8FF"
             accent_fg = "#0E1A2B"
@@ -2770,7 +2769,6 @@ class SettingsDialog(QDialog):
             input_bg = "#ffffff"
             input_border = "#d0d0d0"
             input_text = "#333333"
-            input_focus = "#2563EB"
             # 方案 A「钴蓝中性」按钮令牌（2026-12-20 用户选定）
             accent = "#2563EB"
             accent_fg = "#ffffff"
@@ -2944,10 +2942,6 @@ class SettingsDialog(QDialog):
                 font-size: 13px;
                 min-height: 22px;
             }}
-            #SettingsDialog QSpinBox:focus,
-            #SettingsDialog QDoubleSpinBox:focus {{
-                border-color: {input_focus};
-            }}
             /* 小数框的 sizeHint 天生比整数框高 4px（同样是 min-height:22 + padding 4，
                它算出来是 36 而不是 32），单独压一下内容区，两页数字框高度才真的对得上。 */
             #SettingsDialog QDoubleSpinBox {{
@@ -2961,9 +2955,6 @@ class SettingsDialog(QDialog):
                 padding: 4px 8px;
                 font-size: 13px;
                 min-height: 22px;
-            }}
-            #SettingsDialog QComboBox:focus {{
-                border-color: {input_focus};
             }}
             #SettingsDialog QComboBox QAbstractItemView {{
                 background-color: {input_bg};
