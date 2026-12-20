@@ -4434,7 +4434,8 @@ class MainWindow(QMainWindow):
         dialog = QDialog(self)
         dialog.setObjectName("AboutDialog")
         dialog.setWindowTitle("关于 虫师")
-        dialog.setFixedSize(520, 320)
+        # 底部按钮已去掉（2026-12-20 用户反馈没有实际意义），高度同步收紧
+        dialog.setFixedSize(520, 268)
         dialog.setModal(True)
 
         # 主题判断
@@ -4446,20 +4447,12 @@ class MainWindow(QMainWindow):
             body_color = "#dddddd"
             dim_color = "#999999"
             divider_color = "#45494F"
-            close_bg = "#2A3038"
-            close_fg = "#DDE3EC"
-            close_hover = "#343C46"
-            close_border = "#3C4552"
         else:
             bg = "#ffffff"
             title_color = "#1a1a1a"
             body_color = "#555555"
             dim_color = "#999999"
             divider_color = "#E4E7EC"
-            close_bg = "#FFFFFF"
-            close_fg = "#2B313B"
-            close_hover = "#F4F7FB"
-            close_border = "#D8DEE8"
 
         dialog.setStyleSheet(f"""
             #AboutDialog {{
@@ -4484,30 +4477,6 @@ class MainWindow(QMainWindow):
                 border: none;
                 max-height: 1px;
                 min-height: 1px;
-            }}
-            #AboutDialog QPushButton#AboutCopyBtn {{
-                background: {"qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)" if is_dark else "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"};
-                color: white;
-                border: 1px solid {"#2F6BE0" if is_dark else "#1D4FD7"};
-                border-radius: 6px;
-                padding: 6px 18px;
-                font-size: 13px;
-                font-weight: 500;
-            }}
-            #AboutDialog QPushButton#AboutCopyBtn:hover {{
-                background: {"#5C99FF" if is_dark else "#2F6EEF"};
-            }}
-            #AboutDialog QPushButton#AboutCloseBtn {{
-                background-color: {close_bg};
-                color: {close_fg};
-                border: 1px solid {close_border};
-                border-radius: 6px;
-                padding: 6px 18px;
-                font-size: 13px;
-                font-weight: 500;
-            }}
-            #AboutDialog QPushButton#AboutCloseBtn:hover {{
-                background-color: {close_hover};
             }}
         """)
 
@@ -4572,39 +4541,5 @@ class MainWindow(QMainWindow):
         copyright_label.setObjectName("AboutSubtitle")
         copyright_label.setAlignment(_Qt.AlignmentFlag.AlignCenter)
         root.addWidget(copyright_label)
-
-        # ---------- 底部按钮 ----------
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
-
-        copy_btn = QPushButton("复制并关闭")
-        copy_btn.setObjectName("AboutCopyBtn")
-        copy_btn.setFixedHeight(34)
-        copy_btn.setMinimumWidth(110)
-        btn_layout.addWidget(copy_btn)
-
-        close_btn = QPushButton("关闭")
-        close_btn.setObjectName("AboutCloseBtn")
-        close_btn.setFixedHeight(34)
-        close_btn.setMinimumWidth(100)
-        close_btn.clicked.connect(dialog.accept)
-        btn_layout.addWidget(close_btn)
-
-        root.addLayout(btn_layout)
-
-        # ---------- 复制并关闭逻辑 ----------
-        def _copy_and_close():
-            info = (
-                "虫师\n"
-                f"版本：V{APP_VERSION} (Build: {BUILD_DATE})\n"
-                "作者：李金钊\n"
-                "技术栈：Python 3.13 · PyQt6 · uiautomator2 · qtawesome\n"
-                "© 2026 李金钊 · 虫师团队"
-            )
-            QApplication.clipboard().setText(info)
-            show_toast(dialog, "信息已复制到剪贴板", duration=1500)
-            dialog.accept()
-
-        copy_btn.clicked.connect(_copy_and_close)
 
         dialog.exec()
