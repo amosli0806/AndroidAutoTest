@@ -507,10 +507,14 @@ class _ComboPopupStyle(QProxyStyle):
             painter.drawPath(path)
         elif partial:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            painter.setPen(QPen(glyph, 1.6))
+            pen = QPen(glyph, 1.6)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            # 以方框几何中心（left+7, top+7）为中点对称画，避免 int() 截断偏左半像素
+            cx = left + box / 2.0
             cy = top + box / 2.0
-            painter.drawLine(int(left + 3.5), int(round(cy)),
-                             int(left + 10.5), int(round(cy)))
+            from PyQt6.QtCore import QPointF
+            painter.drawLine(QPointF(cx - 3.0, cy), QPointF(cx + 3.0, cy))
         painter.restore()
 
 

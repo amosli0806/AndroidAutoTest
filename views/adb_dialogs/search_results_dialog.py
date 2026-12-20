@@ -192,7 +192,10 @@ class SearchResultsDialog(QDialog):
         btn_layout.addStretch()
         copy_btn = QPushButton("复制")
         copy_btn.setObjectName("itemCopyBtn")
-        copy_btn.setIcon(qta.icon('fa6s.copy', color='white'))
+        # 复制按钮是白底中性按钮，图标跟随文字色（白图标在白底上等于隐形）
+        copy_color = ('#DDE3EC' if self._theme_mode == ThemeMode.DARK
+                      else '#2B313B')
+        copy_btn.setIcon(qta.icon('fa6s.copy', color=copy_color))
         copy_btn.setFixedHeight(28)
         copy_btn.setMinimumWidth(90)
         copy_btn.clicked.connect(lambda: self.copy_command.emit(cmd["command"]))
@@ -346,3 +349,7 @@ class SearchResultsDialog(QDialog):
                 background-color: {'#232930' if theme_mode == ThemeMode.DARK else '#E9EFF8'};
             }}
         """)
+        # 已生成的复制按钮也同步图标颜色（apply_theme 可能晚于 populate）
+        copy_color = '#DDE3EC' if theme_mode == ThemeMode.DARK else '#2B313B'
+        for btn in self.findChildren(QPushButton, "itemCopyBtn"):
+            btn.setIcon(qta.icon('fa6s.copy', color=copy_color))

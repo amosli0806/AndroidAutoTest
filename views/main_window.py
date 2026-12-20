@@ -4362,7 +4362,7 @@ class MainWindow(QMainWindow):
             if self.step_controller:
                 self.step_controller.set_current_case(None)
                 self.step_controller.refresh_steps()
-            show_toast(message="导入成功")
+            show_toast(parent=self, message="导入成功")
 
         def _on_fail(msg):
             _finish()
