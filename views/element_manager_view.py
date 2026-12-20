@@ -456,13 +456,14 @@ class ElementManagerView(QWidget):
         else:
             # 多选：一次读屏把所有选中元素都判完（每个元素单独 exists 会 dump N 次）
             batch_action = QAction(menu_icon('fa6s.circle-check', MENU_CONFIG),
-                                   f"验证选中的 {len(selected_ids)} 个（一次读屏）")
+                                   "验证选中")
             batch_action.triggered.connect(
                 lambda: self._verify_selected(selected_ids))
             menu.addAction(batch_action)
             menu.addSeparator()
+        delete_text = "删除选中" if len(selected_ids) > 1 else "删除元素"
         delete_action = QAction(menu_icon('fa6s.trash-can', MENU_DANGER),
-                                f"删除选中的 {len(selected_ids)} 个元素")
+                                delete_text)
         delete_action.triggered.connect(lambda: self._batch_delete_elements(selected_ids))
         menu.addAction(delete_action)
         menu.exec(self.table.viewport().mapToGlobal(pos))
@@ -701,12 +702,7 @@ class ElementManagerView(QWidget):
         warnings = list(result.get("warnings") or [])
         self.refresh()
         self.element_changed.emit()
-        parts = []
-        if created:
-            parts.append(f"新增 {created} 个")
-        if overwritten:
-            parts.append(f"覆盖 {overwritten} 个")
-        show_toast(parent=self, message="导入完成：" + ("、".join(parts) or "没有可导入的内容"))
+        show_toast(parent=self, message="导入成功")
         if warnings:
             shown = warnings[:8]
             if len(warnings) > len(shown):

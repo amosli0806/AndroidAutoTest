@@ -76,7 +76,7 @@ class WirelessDialog(QDialog):
         # 按钮行：动作按钮靠右（桌面软件惯例），不再居中拉满
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
-        btn_layout.addStretch()
+        btn_layout.addStretch(1)
 
         self.connect_btn = QPushButton("连接")
         self.connect_btn.setObjectName("connectBtn")
@@ -91,6 +91,7 @@ class WirelessDialog(QDialog):
         self.disconnect_btn.setFixedWidth(104)
         self.disconnect_btn.clicked.connect(self._on_disconnect)
         btn_layout.addWidget(self.disconnect_btn)
+        btn_layout.addStretch(1)
 
         layout.addLayout(btn_layout)
 
@@ -143,6 +144,7 @@ class WirelessDialog(QDialog):
             self.get_ip_btn.setEnabled(False)
             self.connect_btn.setEnabled(False)
             self.disconnect_btn.setEnabled(False)
+            self.status_label.show()
             self.status_label.setText("⚠️ 未检测到设备，请先在顶部工具栏连接设备")
             return
 
@@ -160,7 +162,9 @@ class WirelessDialog(QDialog):
             self.get_ip_btn.setEnabled(False)
             self.connect_btn.setEnabled(False)
             self.disconnect_btn.setEnabled(False)
+            # 没有状态文案时收起 label，避免底部留下一条空白占位（用户反馈红框空白）
             self.status_label.setText("")
+            self.status_label.hide()
             self._fit_to_content()
             return
         else:
@@ -175,12 +179,14 @@ class WirelessDialog(QDialog):
             self.get_ip_btn.setEnabled(False)
             self.connect_btn.setEnabled(False)
             self.disconnect_btn.setEnabled(True)
+            self.status_label.show()
             self.status_label.setText("已连接无线设备")
         else:
             self.ip_edit.setEnabled(True)
             self.get_ip_btn.setEnabled(True)
             self.connect_btn.setEnabled(bool(self.ip_edit.text().strip()))
             self.disconnect_btn.setEnabled(False)
+            self.status_label.show()
             self.status_label.setText("未连接无线设备")
 
     def _on_ip_changed(self, _text):
@@ -252,8 +258,9 @@ class WirelessDialog(QDialog):
             connect_hover = "#5C99FF"
             disconnect_bg = "#C94747"
             disconnect_hover = "#AD3A3A"
-            disabled_bg = "#444"
-            disabled_fg = "#777"
+            disabled_bg = "#22262C"
+            disabled_fg = "#5C6572"
+            disabled_border = "#30363F"
         else:
             bg = "#ffffff"
             text = "#333333"
@@ -272,8 +279,9 @@ class WirelessDialog(QDialog):
             connect_hover = "#2F6EEF"
             disconnect_bg = "#D14343"
             disconnect_hover = "#B93A3A"
-            disabled_bg = "#e0e0e0"
-            disabled_fg = "#a0a0a0"
+            disabled_bg = "#EEF1F5"
+            disabled_fg = "#9AA4B2"
+            disabled_border = "#E3E7EE"
 
         self.setStyleSheet(f"""
             QDialog {{
@@ -327,6 +335,7 @@ class WirelessDialog(QDialog):
             QDialog QPushButton#getImeBtn:disabled {{
                 background-color: {disabled_bg};
                 color: {disabled_fg};
+                border-color: {disabled_border};
             }}
             QDialog QPushButton#connectBtn {{
                 background: {connect_bg};
@@ -342,6 +351,7 @@ class WirelessDialog(QDialog):
             QDialog QPushButton#connectBtn:disabled {{
                 background-color: {disabled_bg};
                 color: {disabled_fg};
+                border: 1px solid {disabled_border};
             }}
             QDialog QPushButton#disconnectBtn {{
                 background-color: {disconnect_bg};
@@ -357,5 +367,6 @@ class WirelessDialog(QDialog):
             QDialog QPushButton#disconnectBtn:disabled {{
                 background-color: {disabled_bg};
                 color: {disabled_fg};
+                border: 1px solid {disabled_border};
             }}
         """)

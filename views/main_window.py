@@ -1743,9 +1743,6 @@ class MainWindow(QMainWindow):
                 first_time = not getattr(self, "_sidebar_labels_auto_off", False)
                 self._sidebar_labels_auto_off = True
                 self._apply_sidebar_labels(False, save=False)
-                if first_time:
-                    self.statusBar().showMessage(
-                        "窗口高度不足，侧栏名称暂时隐藏；拉高窗口会自动恢复", 3000)
         elif getattr(self, "_sidebar_labels_auto_off", False):
             need = getattr(self, "_sidebar_labels_need", 0)
             if need and tb.height() >= need + 8:
@@ -2515,29 +2512,15 @@ class MainWindow(QMainWindow):
                 # 关键：图标颜色也同步改回灰色，否则会停留在白色
                 action.setIcon(qta.icon(self.nav_icons[i], color=self._toolbar_icon_color()))
             self._sync_right_toolbar_pages(index)
-            self._show_status_message(
-                f"当前功能: {toolbar_pages[index][2]}", 2000)
         elif index == self.WELCOME_PAGE_INDEX:
             for i, action in enumerate(self.nav_actions):
                 action.setChecked(False)
                 action.setIcon(qta.icon(self.nav_icons[i], color=self._toolbar_icon_color()))
             self._sync_right_toolbar_pages(None)
-            self._show_status_message("欢迎", 2000)
         else:
             for i, action in enumerate(self.nav_actions):
                 action.setChecked(self.nav_indices[i] == index)
             self._sync_right_toolbar_pages(None)
-            # index 是 stacked_widget 的下标，nav_actions 是左侧工具栏的顺序，
-            # 两套编号并不一致：接口自动化/性能检测/语音播报在下标 7/8/9，
-            # 在工具栏里却是第 6/7/8 个（中间隔了帮助中心与欢迎页）。
-            # 所以必须用 nav_indices 反查，不能拿 index 直接去索引 nav_actions ——
-            # 否则点接口自动化会显示"当前功能: 语音播报"，
-            # 点性能检测/语音播报则因下标越界干脆不显示。
-            nav_pos = next((i for i, idx in enumerate(self.nav_indices) if idx == index),
-                           None)
-            if nav_pos is not None:
-                self._show_status_message(
-                    f"当前功能: {self.nav_actions[nav_pos].text()}", 2000)
 
     # ---------- 迷你窗口模式 ----------
     MINI_WINDOW_SIZE = (500, 620)
