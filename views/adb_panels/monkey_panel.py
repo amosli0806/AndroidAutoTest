@@ -23,6 +23,7 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 
 from utils.adb_path import get_adb_path
 from utils.theme import ThemeMode
+from utils.btn_gradients import danger_btn
 from utils.settings import Settings, THEME_MODE_DARK
 from utils.toast import show_toast
 from views.adb_panels.common import (form_label, panel_chrome_qss, panel_header,
@@ -778,6 +779,7 @@ class MonkeyPanel(QWidget):
                           else ThemeMode.LIGHT)
         self._theme_mode = theme_mode
         is_dark = (theme_mode == ThemeMode.DARK)
+        db = danger_btn(is_dark)
 
         if is_dark:
             # 有壁纸时用 0.85 半透明底，让壁纸透出来（与其它页面一致）
@@ -947,22 +949,23 @@ class MonkeyPanel(QWidget):
                 color: {disabled_fg};
             }}
             #MonkeyPanel QPushButton#stopBtn {{
-                background-color: {stop_bg};
+                background: {db['bg']};
                 color: white;
-                border: none;
+                border: 1px solid {db['border']};
                 border-radius: 6px;
                 font-weight: 500;
                 font-size: 14px;
             }}
             #MonkeyPanel QPushButton#stopBtn:hover {{
-                background-color: {stop_hover};
+                background: {db['hover']};
             }}
             #MonkeyPanel QPushButton#stopBtn:pressed {{
-                background-color: {'#933030' if is_dark else '#9E2F2F'};
+                background: {db['pressed']};
             }}
             #MonkeyPanel QPushButton#stopBtn:disabled {{
-                background-color: {disabled_bg};
-                color: {disabled_fg};
+                background-color: {db['disabled_bg']};
+                color: {db['disabled_fg']};
+                border-color: {db['disabled_border']};
             }}
             #MonkeyPanel QPushButton#okBtn {{
                 background: {'qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)' if is_dark else 'qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)'};

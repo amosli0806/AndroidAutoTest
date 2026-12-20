@@ -18,6 +18,7 @@ import qtawesome as qta
 
 from utils.toast import show_toast
 from utils.theme import Theme, ThemeMode
+from utils.btn_gradients import danger_btn
 from utils.settings import Settings, THEME_MODE_DARK
 from utils.widget_helpers import clear_hover, prepare_combo_view
 from utils import busy
@@ -2767,28 +2768,29 @@ class PerfView(QWidget):
                 border-color: {'#30363F' if is_dark else '#E3E7EE'};
             }}
         """
-        # 危险语义（停止 / 清空）：红底。单独抽成变量，供「开始/停止」二合一按钮
-        # 在切到「停止」态时复用（见 _refresh_run_btn）。
+        # 危险语义（停止 / 清空）：红渐变实心按钮（与钴蓝主按钮同一套立体感）。
+        # 单独抽成变量，供「开始/停止」二合一按钮在切到「停止」态时复用。
+        db = danger_btn(is_dark)
         danger_qss = f"""
             QPushButton {{
-                background: {danger_bg};
-                color: {danger_fg};
-                border: 1px solid {'#AD3A3A' if is_dark else '#B93A3A'};
+                background: {db['bg']};
+                color: #ffffff;
+                border: 1px solid {db['border']};
                 border-radius: 6px;
                 padding: 4px 14px;
                 font-weight: 500;
                 min-height: 22px;
             }}
             QPushButton:hover {{
-                background: {'#AD3A3A' if is_dark else '#B93A3A'};
+                background: {db['hover']};
             }}
             QPushButton:pressed {{
-                background: {'#933030' if is_dark else '#9E2F2F'};
+                background: {db['pressed']};
             }}
             QPushButton:disabled {{
-                background: {disabled_bg};
-                color: {disabled_fg};
-                border-color: {'#30363F' if is_dark else '#E3E7EE'};
+                background-color: {db['disabled_bg']};
+                color: {db['disabled_fg']};
+                border-color: {db['disabled_border']};
             }}
         """
         # 「停止中」：仍在进行中的状态，用橙色 + 白字表达「还在收尾」；

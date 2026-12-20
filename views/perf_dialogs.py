@@ -711,6 +711,8 @@ class PerfBaselineDialog(QDialog):
         if theme_mode is None:
             theme_mode = ThemeMode.DARK if Settings.get_theme_mode() == THEME_MODE_DARK else ThemeMode.LIGHT
 
+        from utils.btn_gradients import danger_btn
+        db = danger_btn(theme_mode == ThemeMode.DARK)
         if theme_mode == ThemeMode.DARK:
             bg, text, border = "#2d2d2d", "#eeeeee", "#555"
             panel_bg, panel_border = "#3c3c3c", "#555"
@@ -784,12 +786,20 @@ class PerfBaselineDialog(QDialog):
                 background-color: {'#343C46' if theme_mode == ThemeMode.DARK else '#F4F7FB'};
             }}
             #PerfBaselineDialog QPushButton#dangerBtn {{
-                background: transparent;
-                color: {'#F08A8A' if theme_mode == ThemeMode.DARK else '#D14343'};
-                border: 1px solid transparent;
+                background: {db['bg']};
+                color: #ffffff;
+                border: 1px solid {db['border']};
             }}
             #PerfBaselineDialog QPushButton#dangerBtn:hover {{
-                background-color: {'#3A2426' if theme_mode == ThemeMode.DARK else '#FDECEC'};
+                background: {db['hover']};
+            }}
+            #PerfBaselineDialog QPushButton#dangerBtn:pressed {{
+                background: {db['pressed']};
+            }}
+            #PerfBaselineDialog QPushButton#dangerBtn:disabled {{
+                background-color: {db['disabled_bg']};
+                color: {db['disabled_fg']};
+                border-color: {db['disabled_border']};
             }}
             #PerfBaselineDialog QPushButton:disabled {{
                 background-color: {'#22262C' if theme_mode == ThemeMode.DARK else '#EEF1F5'};

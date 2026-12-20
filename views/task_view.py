@@ -17,6 +17,7 @@ from utils.dialogs import ConfirmDeleteDialog, WarningDialog, make_separator
 from utils.icons import menu_icon, MENU_PRIMARY, MENU_CONFIG, MENU_DANGER
 from utils.toast import show_toast
 from utils.theme import Theme, ThemeMode
+from utils.btn_gradients import danger_btn
 from datetime import datetime
 
 class BorderedCheckBox(QCheckBox):
@@ -136,6 +137,7 @@ class TaskView(QWidget):
         # （见 set_tool_btn_width），写死像素在高 DPI 下会和实际字体对不上
         is_dark_theme = (theme_mode == ThemeMode.DARK)
         self._is_dark_theme = is_dark_theme
+        db = danger_btn(is_dark_theme)
         if is_dark_theme:
             btn_style = """
                 QPushButton {
@@ -154,22 +156,22 @@ class TaskView(QWidget):
                     border-color: #30363F;
                 }
             """
-            del_btn_style = """
-                QPushButton {
-                    background: transparent;
-                    color: #F08A8A;
-                    border: 1px solid transparent;
+            del_btn_style = f"""
+                QPushButton {{
+                    background: {db['bg']};
+                    color: white;
+                    border: 1px solid {db['border']};
                     padding: 5px 12px;
                     border-radius: 6px;
                     font-weight: 500;
-                }
-                QPushButton:hover { background: #3A2426; }
-                QPushButton:pressed { background: #4A2A2D; }
-                QPushButton:disabled {
-                    background: transparent;
-                    color: #5C6572;
-                    border-color: transparent;
-                }
+                }}
+                QPushButton:hover {{ background: {db['hover']}; }}
+                QPushButton:pressed {{ background: {db['pressed']}; }}
+                QPushButton:disabled {{
+                    background-color: {db['disabled_bg']};
+                    color: {db['disabled_fg']};
+                    border-color: {db['disabled_border']};
+                }}
             """
         else:
             btn_style = """
@@ -189,22 +191,22 @@ class TaskView(QWidget):
                     border-color: #E3E7EE;
                 }
             """
-            del_btn_style = """
-                QPushButton {
-                    background: transparent;
-                    color: #D14343;
-                    border: 1px solid transparent;
+            del_btn_style = f"""
+                QPushButton {{
+                    background: {db['bg']};
+                    color: white;
+                    border: 1px solid {db['border']};
                     padding: 5px 12px;
                     border-radius: 6px;
                     font-weight: 500;
-                }
-                QPushButton:hover { background: #FDECEC; }
-                QPushButton:pressed { background: #F8DCDC; }
-                QPushButton:disabled {
-                    background: transparent;
-                    color: #9AA4B2;
-                    border-color: transparent;
-                }
+                }}
+                QPushButton:hover {{ background: {db['hover']}; }}
+                QPushButton:pressed {{ background: {db['pressed']}; }}
+                QPushButton:disabled {{
+                    background-color: {db['disabled_bg']};
+                    color: {db['disabled_fg']};
+                    border-color: {db['disabled_border']};
+                }}
             """
 
         if has_wp:
@@ -293,13 +295,11 @@ class TaskView(QWidget):
             """)
 
         # 为两个按钮应用样式（无论是否有壁纸都要设）
-        # 删除按钮：方案 A 危险软样式（红字 + 悬停浅红底），图标同色
+        # 删除按钮：危险红渐变实心按钮 + 白图标（与钴蓝主按钮同一套立体感）
         for btn in (self.add_btn, self.delete_btn):
             btn.setStyleSheet(del_btn_style if btn is self.delete_btn else btn_style)
-            # 「创建」按钮不带图标（文案已说清动作），只有删除按钮需要重刷主题色图标
             if btn is self.delete_btn:
-                btn.setIcon(qta.icon('fa6s.trash-can',
-                                     color='#F08A8A' if is_dark_theme else '#D14343'))
+                btn.setIcon(qta.icon('fa6s.trash-can', color='white'))
 
         # 宽度必须在设完 QSS 之后再套：QSS 的 padding 参与尺寸计算，先设会被冲掉
         self._apply_tool_btn_width()
@@ -461,10 +461,8 @@ class TaskView(QWidget):
         has_selection = current is not None
         self.delete_btn.setEnabled(has_selection)
         if has_selection:
-            # 图标颜色与「危险软样式」文字一致（浅色红 / 深色浅红）；
-            # 以前写死白色，在浅色白底上几乎不可见（2026-12-20 用户反馈）
-            color = '#F08A8A' if getattr(self, '_is_dark_theme', False) else '#D14343'
-            self.delete_btn.setIcon(qta.icon('fa6s.trash-can', color=color))
+            # 红渐变实心按钮配白色图标
+            self.delete_btn.setIcon(qta.icon('fa6s.trash-can', color='white'))
         else:
             self.delete_btn.setIcon(QIcon())
 

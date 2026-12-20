@@ -19,6 +19,7 @@ from PyQt6.QtGui import QPalette
 
 from utils.adb_path import get_adb_path
 from utils.theme import ThemeMode
+from utils.btn_gradients import warning_btn
 from utils.settings import Settings, THEME_MODE_DARK
 from utils.toast import show_toast
 from utils.dialogs import WarningDialog, ConfirmDeleteDialog
@@ -949,6 +950,7 @@ class WeakNetworkPanel(QWidget):
                           else ThemeMode.LIGHT)
         self._theme_mode = theme_mode
         is_dark = (theme_mode == ThemeMode.DARK)
+        wb = warning_btn(is_dark)
 
         if is_dark:
             bg = "rgba(45, 45, 45, 0.85)" if has_wallpaper else "#2d2d2d"
@@ -1069,21 +1071,22 @@ class WeakNetworkPanel(QWidget):
                 color: {disabled_fg};
             }}
             #WeakNetworkPanel QPushButton#clearBtn {{
-                background-color: {clear_bg};
+                background: {wb['bg']};
                 color: white;
-                border: none;
+                border: 1px solid {wb['border']};
                 border-radius: 6px;
                 font-weight: 500;
                 font-size: 14px;
             }}
             #WeakNetworkPanel QPushButton#clearBtn:hover {{
-                background-color: {clear_hover};
+                background: {wb['hover']};
             }}
             #WeakNetworkPanel QPushButton#clearBtn:pressed {{
-                background-color: #b9770e;
+                background: {wb['pressed']};
             }}
             #WeakNetworkPanel QPushButton#clearBtn:disabled {{
-                background-color: {disabled_bg};
-                color: {disabled_fg};
+                background-color: {wb['disabled_bg']};
+                color: {wb['disabled_fg']};
+                border-color: {wb['disabled_border']};
             }}
         """)

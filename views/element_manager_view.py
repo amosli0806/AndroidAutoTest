@@ -15,6 +15,7 @@ from utils.android_packages import SYSTEM_UI_PACKAGES
 from utils.toast import show_toast
 from utils.dialogs import ConfirmDeleteDialog, ErrorDialog, WarningDialog, make_separator
 from utils.theme import Theme, ThemeMode
+from utils.btn_gradients import danger_btn
 from utils.settings import Settings, THEME_MODE_DARK
 from views.dialogs.image_crop_dialog import ImageCropDialog
 from utils.ui_tree import suggest_element_name, parse_xml, locator_exists
@@ -72,9 +73,31 @@ class ElementManagerView(QWidget):
         import os as _os
         if theme_mode is None:
             theme_mode = ThemeMode.DARK if Settings.get_theme_mode() == THEME_MODE_DARK else ThemeMode.LIGHT
+        is_dark = (theme_mode == ThemeMode.DARK)
 
         # 应用整体主题样式
         Theme.apply_theme_to_widget(self, theme_mode)
+        # 顶部「删除」：危险红渐变实心按钮（与钴蓝主按钮同一套立体感，
+        # 覆盖 ElementManagerView 通用 QPushButton 的蓝色模板）
+        db = danger_btn(is_dark)
+        self.delete_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {db['bg']};
+                color: white;
+                border: 1px solid {db['border']};
+                border-radius: 6px;
+                padding: 5px 12px;
+                font-weight: 500;
+                min-width: 64px;
+            }}
+            QPushButton:hover {{ background: {db['hover']}; }}
+            QPushButton:pressed {{ background: {db['pressed']}; }}
+            QPushButton:disabled {{
+                background-color: {db['disabled_bg']};
+                color: {db['disabled_fg']};
+                border-color: {db['disabled_border']};
+            }}
+        """)
         from utils.empty_state import sync_empty_hint
         sync_empty_hint(self.placeholder_empty, theme_mode == ThemeMode.DARK)
         sync_empty_hint(self.placeholder_search_empty, theme_mode == ThemeMode.DARK)
@@ -86,8 +109,6 @@ class ElementManagerView(QWidget):
             has_wp = bool(wp_path and _os.path.exists(wp_path))
         except Exception:
             has_wp = False
-
-        is_dark = (theme_mode == ThemeMode.DARK)
 
         # 有壁纸：给表格单独套一层半透明 QSS（参考项目树的处理）
         if has_wp:

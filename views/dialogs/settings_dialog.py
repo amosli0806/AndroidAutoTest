@@ -68,6 +68,7 @@ import qtawesome as qta
 from utils.settings import Settings, THEME_MODE_SYSTEM, THEME_MODE_LIGHT, THEME_MODE_DARK
 from utils.dialogs import InputDialog, QuestionDialog, ConfirmDeleteDialog, WarningDialog
 from utils.toast import show_toast
+from utils.btn_gradients import danger_btn
 
 logger = logging.getLogger(__name__)
 
@@ -2682,6 +2683,7 @@ class SettingsDialog(QDialog):
     def apply_theme(self):
         theme_mode = Settings.get_theme_mode()
         is_dark = (theme_mode == THEME_MODE_DARK)
+        db = danger_btn(is_dark)
 
         # 主题卡片 / 壁纸卡片的外框、名称按对话框当前主题重绘
         for card in getattr(self, "theme_cards", {}).values():
@@ -3147,24 +3149,24 @@ class SettingsDialog(QDialog):
                 border-radius: 6px;
             }}
 
-            /* ---------- 危险操作按钮（方案 A：默认红字透明，悬停浅红底） ---------- */
+            /* ---------- 危险操作按钮（红色渐变实心，与钴蓝主按钮同一套立体感） ---------- */
             #SettingsDialog QPushButton#dangerBtn {{
-                background: transparent;
-                color: {danger_fg};
-                border: 1px solid transparent;
+                background: {db['bg']};
+                color: #ffffff;
+                border: 1px solid {db['border']};
                 border-radius: 6px;
                 font-weight: 500;
             }}
             #SettingsDialog QPushButton#dangerBtn:hover {{
-                background-color: {danger_hover_bg};
+                background: {db['hover']};
             }}
             #SettingsDialog QPushButton#dangerBtn:pressed {{
-                background-color: {danger_pressed_bg};
+                background: {db['pressed']};
             }}
             #SettingsDialog QPushButton#dangerBtn:disabled {{
-                background: transparent;
-                color: {disabled_fg};
-                border-color: transparent;
+                background-color: {db['disabled_bg']};
+                color: {db['disabled_fg']};
+                border-color: {db['disabled_border']};
             }}
 
             /* ---------- 壁纸预设区：背景与页面一致 ---------- */

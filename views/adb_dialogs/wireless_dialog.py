@@ -13,6 +13,7 @@ from PyQt6.QtCore import Qt
 from utils.adb_path import get_adb_path
 from utils.wireless_manager import WirelessManager
 from utils.theme import ThemeMode
+from utils.btn_gradients import danger_btn
 from utils.settings import Settings, THEME_MODE_DARK
 from utils.toast import show_toast
 from utils.dialogs import WarningDialog, ErrorDialog
@@ -239,6 +240,7 @@ class WirelessDialog(QDialog):
                           if Settings.get_theme_mode() == THEME_MODE_DARK
                           else ThemeMode.LIGHT)
         self._theme_mode = theme_mode
+        db = danger_btn(theme_mode == ThemeMode.DARK)
 
         if theme_mode == ThemeMode.DARK:
             bg = "#2d2d2d"
@@ -354,15 +356,18 @@ class WirelessDialog(QDialog):
                 border: 1px solid {disabled_border};
             }}
             QDialog QPushButton#disconnectBtn {{
-                background-color: {disconnect_bg};
+                background: {db['bg']};
                 color: white;
-                border: none;
+                border: 1px solid {db['border']};
                 border-radius: 6px;
                 font-weight: 500;
                 font-size: 14px;
             }}
             QDialog QPushButton#disconnectBtn:hover {{
-                background-color: {disconnect_hover};
+                background: {db['hover']};
+            }}
+            QDialog QPushButton#disconnectBtn:pressed {{
+                background: {db['pressed']};
             }}
             QDialog QPushButton#disconnectBtn:disabled {{
                 background-color: {disabled_bg};

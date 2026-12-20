@@ -13,6 +13,7 @@ from utils.icons import menu_icon, MENU_PRIMARY
 from utils.toast import show_toast
 from utils.dialogs import InputDialog, WarningDialog, ConfirmDeleteDialog, ErrorDialog
 from utils.theme import ThemeMode, Theme
+from utils.btn_gradients import danger_btn
 from utils.settings import Settings, THEME_MODE_DARK
 from PyQt6.QtWidgets import QCheckBox, QStyleOptionButton, QStyleOptionViewItem, QStyle
 from PyQt6.QtGui import QPainter, QPen, QColor
@@ -93,8 +94,8 @@ class ExecuteView(QWidget):
     # 执行中「执行」按钮变成红色的「停止」（配色与 ADB 工具箱行内按钮同一套）
     STOP_BTN_QSS = """
         QPushButton {
-            background: #D14343;
-            border: 1px solid #B93A3A;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #EB6C6C, stop:1 #CC3E3E);
+            border: 1px solid #AC3030;
             padding: 2px 10px;
             border-radius: 6px;
             /* 与「执行」主按钮同一套盒模型：内容 22 + padding 2x2 + 上下边框 1x2 = 28，
@@ -104,8 +105,8 @@ class ExecuteView(QWidget):
             font-size: 12px;
             color: #ffffff;
         }
-        QPushButton:hover { background: #B93A3A; }
-        QPushButton:pressed { background: #9E2F2F; }
+        QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #F07A7A, stop:1 #D64A4A); }
+        QPushButton:pressed { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #C43A3A, stop:1 #A93030); }
     """
 
     # 主操作（「执行」）：方案 A 钴蓝微渐变
@@ -181,37 +182,37 @@ class ExecuteView(QWidget):
     """
     DEL_BTN_DARK_QSS = """
         QPushButton {
-            background: transparent;
-            color: #F08A8A;
-            border: 1px solid transparent;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #E66F6F, stop:1 #C54444);
+            color: #ffffff;
+            border: 1px solid #9F3333;
             border-radius: 6px;
             padding: 2px 10px;
             font-size: 12px;
             font-weight: 500;
             min-height: 22px; max-height: 22px;
         }
-        QPushButton:hover { background-color: #3A2426; }
-        QPushButton:pressed { background-color: #4A2A2D; }
+        QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #EF7E7E, stop:1 #D15454); }
+        QPushButton:pressed { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #BA3D3D, stop:1 #9F3131); }
         QPushButton:disabled {
-            background: transparent; color: #5C6572; border-color: transparent;
+            background: #22262C; color: #5C6572; border-color: #30363F;
         }
     """
-    # 删除类按钮：方案 A 危险软样式（默认红字透明，悬停浅红底）
+    # 删除类按钮：红色渐变实心按钮（与钴蓝主按钮同一套立体感）
     DEL_BTN_QSS = """
         QPushButton {
-            background: transparent;
-            color: #D14343;
-            border: 1px solid transparent;
+            background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #EB6C6C, stop:1 #CC3E3E);
+            color: #ffffff;
+            border: 1px solid #AC3030;
             border-radius: 6px;
             padding: 2px 10px;
             font-size: 12px;
             font-weight: 500;
             min-height: 22px; max-height: 22px;
         }
-        QPushButton:hover { background-color: #FDECEC; }
-        QPushButton:pressed { background-color: #F8DCDC; }
+        QPushButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #F07A7A, stop:1 #D64A4A); }
+        QPushButton:pressed { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #C43A3A, stop:1 #A93030); }
         QPushButton:disabled {
-            background: transparent; color: #9AA4B2; border-color: transparent;
+            background: #EEF1F5; color: #9AA4B2; border-color: #E3E7EE;
         }
     """
 
