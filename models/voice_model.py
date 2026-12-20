@@ -581,7 +581,7 @@ class VoiceModel:
                 return group
         return None
 
-    def add_group(self, name: str = "") -> VoiceGroup:
+    def add_group(self, name: str = "", save: bool = True) -> VoiceGroup:
         if not name:
             existing = {g.name for g in self.groups}
             index = len(self.groups) + 1
@@ -590,7 +590,8 @@ class VoiceModel:
             name = f"分组 {index}"
         group = VoiceGroup(id=_new_id("vgroup"), name=name)
         self.groups.append(group)
-        self.save()
+        if save:
+            self.save()
         return group
 
     def copy_group(self, group_id: str) -> Optional[VoiceGroup]:
@@ -699,7 +700,8 @@ class VoiceModel:
                 return case
         return None
 
-    def add_case(self, name: str = "", group_id: str = "") -> VoiceCase:
+    def add_case(self, name: str = "", group_id: str = "",
+                 save: bool = True) -> VoiceCase:
         # 用例必须归属某个分组：没有分组时由 UI 层拦住，这里兜底抛异常，
         # 避免再产生"无主用例"（历史上它们挂在"未分组"虚拟节点下）
         if not group_id or self.get_group(group_id) is None:
@@ -712,7 +714,8 @@ class VoiceModel:
             name = f"语音用例 {index}"
         case = VoiceCase(id=_new_id("vcase"), name=name, group_id=group_id)
         self.cases.append(case)
-        self.save()
+        if save:
+            self.save()
         return case
 
     def copy_case(self, case_id: str) -> Optional[VoiceCase]:
@@ -867,13 +870,18 @@ class VoiceModel:
         return self.copy_step(case_id, index)
 
     # ---------------- 导入 / 导出 ----------------
-    def set_case_steps(self, case_id: str, steps) -> bool:
-        """整段替换某个用例的步骤（表格导入时按同名用例覆盖用）。"""
+    def set_case_steps(self, case_id: str, steps, save: bool = True) -> bool:
+        """整段替换某个用例的步骤（表格导入时按同名用例覆盖用）。
+
+        save=False 供批量导入调用：整批改完只落盘一次，避免上千个用例
+        每建一个就重写整份 JSON。
+        """
         case = self.get_case(case_id)
         if case is None:
             return False
         case.steps = list(steps)
-        self.save()
+        if save:
+            self.save()
         return True
 
     def export_case(self, case_id: str) -> Optional[dict]:

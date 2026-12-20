@@ -18,7 +18,7 @@ import qtawesome as qta
 from utils.toast import show_toast
 from utils.theme import Theme, ThemeMode
 from utils.settings import Settings, THEME_MODE_DARK
-from utils.dialogs import ConfirmDeleteDialog
+from utils.dialogs import ConfirmDeleteDialog, make_separator
 from models.perf_model import MEM_CATEGORIES, scope_conflict_note
 from utils.widget_helpers import BorderedCheckBox
 
@@ -340,10 +340,7 @@ class CaptureSettingsDialog(QDialog):
         subtitle.setWordWrap(True)
         root.addWidget(subtitle)
 
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("background-color: #e0e0e0; max-height: 1px;")
-        root.addWidget(line)
+        root.addWidget(make_separator())
 
         form = QFormLayout()
         form.setSpacing(12)
@@ -383,8 +380,11 @@ class CaptureSettingsDialog(QDialog):
         root.addLayout(form)
         root.addStretch()
 
-        btn_row = QGridLayout()
-        btn_row.setHorizontalSpacing(8)
+        # 抓包参数弹窗单独采用「恢复默认靠左、确定/取消靠右」：
+        # 左侧有一个辅助动作，中间再居中主次按钮会显得右边空一截（2026-12-20 用户要求，
+        # 只针对本弹窗，其它弹窗仍保持整组居中）。
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(12)
 
         reset_btn = QPushButton("恢复默认")
         reset_btn.setObjectName("resetBtn")
@@ -401,14 +401,10 @@ class CaptureSettingsDialog(QDialog):
         cancel_btn.setFixedSize(100, 34)
         cancel_btn.clicked.connect(self.reject)
 
-        pair = QHBoxLayout()
-        pair.setSpacing(12)
-        pair.addWidget(ok_btn)
-        pair.addWidget(cancel_btn)
-        btn_row.addWidget(reset_btn, 0, 0, Qt.AlignmentFlag.AlignLeft)
-        btn_row.addLayout(pair, 0, 1)
-        btn_row.setColumnStretch(0, 1)
-        btn_row.setColumnStretch(2, 1)
+        btn_row.addWidget(reset_btn)
+        btn_row.addStretch(1)
+        btn_row.addWidget(ok_btn)
+        btn_row.addWidget(cancel_btn)
         root.addLayout(btn_row)
 
     def load_data(self):

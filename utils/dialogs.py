@@ -141,7 +141,7 @@ class ConfirmDeleteDialog(AutoFreeDialog):
         title_layout.addWidget(title_label, 1)
         container_layout.addLayout(title_layout)
 
-        container_layout.addWidget(_make_separator())
+        container_layout.addWidget(make_separator())
 
         container_layout.addWidget(_build_body_scroll(message, detail))
 
@@ -273,7 +273,7 @@ def _body_max_height() -> int:
     return 380
 
 
-def _make_separator() -> QFrame:
+def make_separator() -> QFrame:
     """弹窗里唯一的那条分隔线：1px、半透明灰，深浅主题都不用改颜色。
 
     以前用 HLine + `background-color: #e0e0e0`：深色背景上 #e0e0e0 太亮，
@@ -410,7 +410,7 @@ class WarningDialog(AutoFreeDialog):
         title_layout.addWidget(title_label, 1)
         container_layout.addLayout(title_layout)
 
-        container_layout.addWidget(_make_separator())
+        container_layout.addWidget(make_separator())
 
         container_layout.addWidget(_build_body_scroll(message, detail))
 
@@ -496,7 +496,7 @@ class ErrorDialog(AutoFreeDialog):
         title_layout.addWidget(title_label, 1)
         container_layout.addLayout(title_layout)
 
-        container_layout.addWidget(_make_separator())
+        container_layout.addWidget(make_separator())
 
         container_layout.addWidget(_build_body_scroll(message, detail))
 
@@ -585,7 +585,7 @@ class QuestionDialog(AutoFreeDialog):
         title_layout.addWidget(title_label, 1)
         container_layout.addLayout(title_layout)
 
-        container_layout.addWidget(_make_separator())
+        container_layout.addWidget(make_separator())
 
         container_layout.addWidget(_build_body_scroll(message, detail))
 

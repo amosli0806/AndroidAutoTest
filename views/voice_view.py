@@ -50,6 +50,28 @@ from utils.dialogs import (
 from utils.theme import ThemeMode
 
 
+class _VoiceImportWorker(QThread):
+    """后台导入语音用例表格：读 xlsx / 解析 / 建用例最慢，放线程里不卡界面。"""
+    progress = pyqtSignal(int, int, str)
+    finished_ok = pyqtSignal(dict)
+    failed = pyqtSignal(str)
+
+    def __init__(self, model, path, parent=None):
+        super().__init__(parent)
+        self._model = model
+        self._path = path
+
+    def run(self):
+        try:
+            from services.voice_import import import_voice_cases
+            result = import_voice_cases(
+                self._model, self._path,
+                progress=lambda d, t, text: self.progress.emit(d, t, text))
+            self.finished_ok.emit(result)
+        except Exception as e:
+            self.failed.emit(str(e) or type(e).__name__)
+
+
 class _BorderedTreeItemDelegate(QStyledItemDelegate):
     """树节点复选框：修正在原生绘制上叠加清晰边框的 delegate。
 
@@ -1471,62 +1493,65 @@ class VoiceView(QWidget):
     def _on_import_all(self):
         """导入语音用例表格：**工作表 = 分组**，表名即分组名。
 
+        大表格在后台线程读取/解析/落盘（整批只保存一次），并显示进度弹窗；
         组内按用例名称匹配：同名的覆盖其步骤，没有的按新用例建到该分组。
         """
         path, _ = QFileDialog.getOpenFileName(
             self, "导入语音用例表格", "", "Excel 表格 (*.xlsx)")
         if not path:
             return
-        try:
-            sheets = voice_table.read_xlsx(path)
-        except Exception as e:
-            ErrorDialog.show_error(self, "导入失败", f"读取表格失败：\n{e}")
+        worker = getattr(self, "_voice_import_worker", None)
+        if worker is not None and worker.isRunning():
+            self.status_label.setText("正在导入，请稍候…")
             return
 
-        from collections import Counter
-        new_groups = created = overwritten = 0
-        wake_converted = 0
-        total_parsed = 0
-        # 首步文本出现次数：用来发现「整张表首步都是唤醒词，但和设置对不上」
-        first_texts = Counter()
-        wake_words = {w for w in get_wake_words() if w}
-        warnings = []
-        # 本次导入涉及到的用例：只给它们估算「播后等待」，不碰用户手调过的其它用例
-        affected = []
-        for sheet_name, rows in sheets:
-            group_name = (sheet_name or "").strip() or "导入分组"
-            group = next((g for g in self.model.groups if g.name == group_name),
-                         None)
-            if group is None:
-                group = self.model.add_group(group_name)
-                new_groups += 1
-            parsed, sheet_warnings = voice_table.parse_sheet(rows)
-            warnings += [f"[{sheet_name}] {w}" for w in sheet_warnings]
-            for case_name, steps in parsed:
-                total_parsed += 1
-                if steps and steps[0].kind == KIND_PHRASE:
-                    text0 = (steps[0].text or "").strip()
-                    if text0:
-                        first_texts[text0] += 1
-                # 老表格的首步是写死的唤醒词，导回来要还原成「跟随设置」
-                steps, converted = voice_table.adopt_wake_steps(steps, wake_words)
-                wake_converted += converted
-                existing = next(
-                    (c for c in self.model.cases_of_group(group.id)
-                     if c.name == case_name), None)
-                if existing is not None:
-                    self.model.set_case_steps(existing.id, steps)
-                    overwritten += 1
-                    affected.append(existing)
-                else:
-                    case = self.model.add_case(case_name, group.id)
-                    self.model.set_case_steps(case.id, steps)
-                    created += 1
-                    affected.append(case)
+        from views.dialogs.data_package_dialog import PackageProgressDialog
+        dlg = PackageProgressDialog("导入语音用例", self)
+        dlg.show()
+        QApplication.processEvents()   # 先画出来再启动后台导入
 
-        # 表格里没有「播后等待」列，导入时统一是默认值 —— 这里顺手按文案长度
-        # 估一遍，省掉导入后再手动点一次「批量重算」
-        filled, _empty = self._fill_post_delays(affected)
+        worker = _VoiceImportWorker(self.model, path, self)
+        self._voice_import_worker = worker
+
+        def _on_progress(done, total, text):
+            dlg.set_progress(text, done, total)
+
+        def _finish():
+            try:
+                dlg.close()
+                dlg.deleteLater()
+            except Exception:
+                pass
+            self._voice_import_worker = None
+
+        def _on_ok(result):
+            _finish()
+            self._finish_voice_import(result)
+
+        def _on_fail(msg):
+            _finish()
+            ErrorDialog.show_error(self, "导入失败",
+                                   f"读取或导入表格失败：\n{msg}")
+
+        worker.progress.connect(_on_progress)
+        worker.finished_ok.connect(_on_ok)
+        worker.failed.connect(_on_fail)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _finish_voice_import(self, result):
+        """导入线程完成后在界面线程刷新界面并汇报结果/警告。"""
+        from collections import Counter
+
+        new_groups = int(result.get("new_groups", 0))
+        created = int(result.get("created", 0))
+        overwritten = int(result.get("overwritten", 0))
+        wake_converted = int(result.get("wake_converted", 0))
+        filled = int(result.get("filled", 0))
+        total_parsed = int(result.get("total_parsed", 0))
+        first_texts = Counter(result.get("first_texts") or {})
+        warnings = list(result.get("warnings") or [])
+        wake_words = {w for w in get_wake_words() if w}
 
         self._reload_tree()
         self._reload_steps()

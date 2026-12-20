@@ -1076,13 +1076,13 @@ class KnowledgeView(QFrame):
         self.new_project_btn.setObjectName("KbToolBtn")
         self.new_project_btn.clicked.connect(self._on_new_project)
         row.addWidget(self.new_project_btn)
-        self._icon_buttons.append((self.new_project_btn, 'fa6s.folder-plus', 'primary'))
+        self._icon_buttons.append((self.new_project_btn, 'fa6s.folder-plus', 'button'))
 
         self.new_note_btn = QPushButton("新建条目")
         self.new_note_btn.setObjectName("KbToolBtn")
         self.new_note_btn.clicked.connect(self._on_new_note)
         row.addWidget(self.new_note_btn)
-        self._icon_buttons.append((self.new_note_btn, 'fa6s.file-circle-plus', 'primary'))
+        self._icon_buttons.append((self.new_note_btn, 'fa6s.file-circle-plus', 'button'))
 
         self.import_btn = QPushButton("导入")
         self.import_btn.setObjectName("KbToolBtn")
@@ -1090,14 +1090,14 @@ class KnowledgeView(QFrame):
                                    "（语雀 / 飞书 / Obsidian 导出的目录也能直接选）")
         self.import_btn.clicked.connect(self._on_import)
         row.addWidget(self.import_btn)
-        self._icon_buttons.append((self.import_btn, 'fa6s.file-import', 'primary'))
+        self._icon_buttons.append((self.import_btn, 'fa6s.file-import', 'button'))
 
         self.export_btn = QPushButton("导出")
         self.export_btn.setObjectName("KbToolBtn")
         self.export_btn.setToolTip("把整个知识库导出为 Markdown 目录（含图片）")
         self.export_btn.clicked.connect(self._on_export)
         row.addWidget(self.export_btn)
-        self._icon_buttons.append((self.export_btn, 'fa6s.file-export', 'primary'))
+        self._icon_buttons.append((self.export_btn, 'fa6s.file-export', 'button'))
 
         # 标签聚合：跨项目看「同一类坑」，点一个标签筛出全部相关笔记
         self.tags_btn = QPushButton("标签")
@@ -1105,7 +1105,7 @@ class KnowledgeView(QFrame):
         self.tags_btn.setToolTip("按标签跨项目查看（Ctrl+Shift+T）")
         self.tags_btn.clicked.connect(self._on_show_tags)
         row.addWidget(self.tags_btn)
-        self._icon_buttons.append((self.tags_btn, 'fa6s.tags', 'primary'))
+        self._icon_buttons.append((self.tags_btn, 'fa6s.tags', 'button'))
 
         # 四个按钮等宽：2 字（导入/导出）与 4 字（新建…）混排时右边缘参差不齐。
         # 96 比「新建项目 + 图标」的自然宽度再多 2px，其余按钮靠文字居中撑开

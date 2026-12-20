@@ -13,7 +13,7 @@ from utils.icons import (menu_icon, MENU_PRIMARY,
                          MENU_CONFIG, MENU_DANGER)
 from utils.android_packages import SYSTEM_UI_PACKAGES
 from utils.toast import show_toast
-from utils.dialogs import ConfirmDeleteDialog, ErrorDialog, WarningDialog
+from utils.dialogs import ConfirmDeleteDialog, ErrorDialog, WarningDialog, make_separator
 from utils.theme import Theme, ThemeMode
 from utils.settings import Settings, THEME_MODE_DARK
 from views.dialogs.image_crop_dialog import ImageCropDialog
@@ -239,10 +239,10 @@ class ElementManagerView(QWidget):
         self.more_btn, self._more_menu = make_more_button(
             self, "导入元素 / 导出元素")
         self.import_action = self._more_menu.addAction(
-            menu_icon('fa6s.file-import', MENU_PRIMARY), "导入元素…")
+            menu_icon('fa6s.file-import', MENU_PRIMARY), "导入元素")
         self.import_action.triggered.connect(self._on_import)
         self.export_action = self._more_menu.addAction(
-            menu_icon('fa6s.file-export', MENU_PRIMARY), "导出元素…")
+            menu_icon('fa6s.file-export', MENU_PRIMARY), "导出元素")
         self.export_action.triggered.connect(self._on_export)
         # 弹层出现前同步可用性（导出要有选中行才亮）
         self._more_menu.aboutToShow.connect(self._sync_more_actions)
@@ -827,11 +827,8 @@ class ElementEditDialog(QDialog):
         title_label.setStyleSheet("font-size: 16px; font-weight: bold;")
         container_layout.addWidget(title_label)
 
-        # 分隔线
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("background-color: #e0e0e0; max-height: 1px;")
-        container_layout.addWidget(line)
+        # 分隔线：1px 半透明灰，深浅主题都不刺眼（与通用弹窗同款）
+        container_layout.addWidget(make_separator())
 
         # 表单
         form_layout = QFormLayout()

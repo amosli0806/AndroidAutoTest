@@ -201,15 +201,22 @@ def adopt_wake_steps(steps, wake_words):
     return steps, 0
 
 
-def parse_sheet(rows) -> Tuple[List[Tuple[str, List[VoiceStep]]], List[str]]:
+def parse_sheet(rows, progress=None) -> Tuple[List[Tuple[str, List[VoiceStep]]], List[str]]:
     """一个工作表的数据行 -> ([(用例名, 步骤序列)], 警告列表)。
 
     跳过表头行与空行；没有用例名称、或没有操作步骤的行会被跳过并记一条警告。
+    progress(当前行, 总行数) 可选，供后台导入上报解析进度。
     """
     cases: List[Tuple[str, List[VoiceStep]]] = []
     warnings: List[str] = []
     header_pending = True
+    total_rows = len(rows)
     for line_no, row in enumerate(rows, start=1):
+        if progress is not None:
+            try:
+                progress(line_no, total_rows)
+            except Exception:
+                pass
         cells = [(row[i] if len(row) > i else "") or "" for i in range(3)]
         name, steps_text, expects_text = (str(c).strip() for c in cells)
         if header_pending and name == HEADERS[0]:

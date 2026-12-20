@@ -4331,6 +4331,8 @@ class MainWindow(QMainWindow):
         from views.dialogs.data_package_dialog import PackageProgressDialog
         dlg = PackageProgressDialog("导入自动化用例", self)
         dlg.show()
+        # 先让进度框画出来，再交给后台线程（否则极快/极慢都容易让人以为没弹窗）
+        QApplication.processEvents()
 
         worker = _CaseImportWorker(file_path, self.project_model,
                                    self.step_model, self)

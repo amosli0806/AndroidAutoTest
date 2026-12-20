@@ -13,7 +13,7 @@ from PyQt6.QtCore import pyqtSignal, Qt, QDateTime, QTime, QSize
 from PyQt6.QtGui import QColor, QAction, QIcon, QPainter, QPen
 from models.task_model import ScheduledTask
 from models.suite_model import SuiteModel
-from utils.dialogs import ConfirmDeleteDialog, WarningDialog
+from utils.dialogs import ConfirmDeleteDialog, WarningDialog, make_separator
 from utils.icons import menu_icon, MENU_PRIMARY, MENU_CONFIG, MENU_DANGER
 from utils.toast import show_toast
 from utils.theme import Theme, ThemeMode
@@ -884,10 +884,7 @@ class TaskEditDialog(QDialog):
         title_label.setStyleSheet("font-size: 16px; font-weight: bold;")
         container_layout.addWidget(title_label)
 
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("background-color: #e0e0e0; max-height: 1px;")
-        container_layout.addWidget(line)
+        container_layout.addWidget(make_separator())
 
         form = QFormLayout()
         form.setSpacing(12)

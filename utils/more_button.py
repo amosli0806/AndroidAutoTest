@@ -19,7 +19,7 @@ def make_more_button(parent, tooltip="更多操作"):
 
     用法：
         btn, menu = make_more_button(self, "导入元素 / 导出元素")
-        menu.addAction("导入元素…", self._on_import)
+        menu.addAction("导入元素", self._on_import)
     菜单已挂在按钮上（QMenu(btn)），按钮销毁时一并回收。
     """
     btn = QPushButton("更多", parent)
