@@ -1911,8 +1911,8 @@ class KnowledgeView(QFrame):
             return
         count = self.model.count_notes(project_id)
         if not ConfirmDeleteDialog.ask(
-                self, "删除项目", f"确定删除项目「{project.name}」吗？",
-                f"该项目下的 {count} 条笔记与图片会一并删除，且不可恢复。"):
+                self, "删除项目", "确定删除该项目吗？",
+                "该项目下的笔记与图片会一并删除，且不可恢复。"):
             return
         self._dirty = False
         self._save_timer.stop()
@@ -1927,7 +1927,7 @@ class KnowledgeView(QFrame):
         if note is None:
             return
         if not ConfirmDeleteDialog.ask(
-                self, "删除条目", f"确定删除「{note.title}」吗？",
+                self, "删除条目", "确定删除该条目吗？",
                 "该条目引用的图片会一并删除，且不可恢复。"):
             return
         project_id = note.project_id

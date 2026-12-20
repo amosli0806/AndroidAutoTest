@@ -1255,7 +1255,7 @@ class ExecuteView(QWidget):
         if not ConfirmDeleteDialog.ask(
                 self,
                 title="确认删除",
-                message=f"确定要删除套件 '{name}' 吗？",
+                message="确定要删除该套件吗？",
                 detail="删除后该套件将不可恢复。"
         ):
             return

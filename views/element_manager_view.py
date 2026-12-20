@@ -547,7 +547,7 @@ class ElementManagerView(QWidget):
         if not ConfirmDeleteDialog.ask(
                 self,
                 title="确认批量删除",
-                message=f"确定删除以下 {len(names)} 个元素吗？",
+                message="确定删除选中的元素吗？",
                 detail="删除后，引用它们的步骤会显示「已失效」，可用顶部「检查引用」统一修复。"
         ):
             return
@@ -613,7 +613,7 @@ class ElementManagerView(QWidget):
         if not ConfirmDeleteDialog.ask(
                 self,
                 title="确认删除",
-                message=f"确定要删除元素 '{elem.name}' 吗？",
+                message="确定删除该元素吗？",
                 detail="删除后，引用它的步骤会显示「已失效」，可用顶部「检查引用」统一修复。"
         ):
             return

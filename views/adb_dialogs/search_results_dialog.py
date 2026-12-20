@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
     QListWidget, QListWidgetItem, QPushButton,
     QWidget, QSizePolicy
 )
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QEvent, QSize
 from PyQt6.QtGui import QFont
 
 import qtawesome as qta
@@ -46,7 +46,40 @@ class SearchResultsDialog(QDialog):
         self.list_widget = QListWidget()
         self.list_widget.setObjectName("resultsList")
         self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # 竖向滚动条按需出现会把 viewport 变窄；item widget 若还按旧宽度摆，
+        # 右侧「执行」按钮就会被滚动条压住，直到滚动触发重排才恢复
+        # （2026-12-20 用户反馈）。监听 viewport 尺寸变化，主动把每个 item
+        # widget 的宽度同步到当前 viewport 宽度。
+        self.list_widget.viewport().installEventFilter(self)
         layout.addWidget(self.list_widget, 1)
+
+    def eventFilter(self, obj, event):
+        if (obj is self.list_widget.viewport()
+                and event.type() == QEvent.Type.Resize):
+            QTimer.singleShot(0, self._sync_item_widths)
+        return super().eventFilter(obj, event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # 首次显示时滚动条可能刚开始出现，等布局稳定后再同步一次宽度
+        QTimer.singleShot(0, self._sync_item_widths)
+
+    def _sync_item_widths(self):
+        """把每个结果项的宽度对齐到当前 viewport（滚动条出现后自动收窄）。"""
+        lw = self.list_widget
+        w = lw.viewport().width()
+        if w <= 0:
+            return
+        for i in range(lw.count()):
+            item = lw.item(i)
+            widget = lw.itemWidget(item)
+            if widget is None:
+                continue
+            widget.setFixedWidth(w)
+            h = widget.sizeHint().height()
+            if h <= 0:
+                h = item.sizeHint().height() or 40
+            item.setSizeHint(QSize(w, h))
 
     def set_keyword(self, keyword: str):
         self._keyword = keyword
@@ -64,6 +97,8 @@ class SearchResultsDialog(QDialog):
 
         for cmd in self.search_results.get("adb_library", []):
             self._add_adb_library_item(cmd)
+
+        QTimer.singleShot(0, self._sync_item_widths)
 
     def _add_command_item(self, cmd, cmd_type: str, can_execute: bool):
         item = QListWidgetItem()

@@ -231,7 +231,7 @@ class ApiEnvDialog(QDialog):
         if len(self.api_model.envs) <= 1:
             ErrorDialog.show_error(self, "无法删除", "至少要保留一套环境。")
             return
-        if ConfirmDeleteDialog.ask(self, "删除环境", f"确定删除环境「{name}」？"):
+        if ConfirmDeleteDialog.ask(self, "删除环境", "确定删除该环境吗？"):
             self.api_model.remove_env(name)
             self._reload_envs()
 
@@ -1016,9 +1016,9 @@ class ApiView(QWidget):
         if group is None:
             return
         count = len(self.model.cases_of_group(group_id))
-        tip = f"确定删除分组「{group.name}」？"
+        tip = "确定删除该分组吗？"
         if count:
-            tip += f"\n组内 {count} 个接口会一并删除。"
+            tip += "\n组内接口会一并删除。"
         if not ConfirmDeleteDialog.ask(self, "删除分组", tip):
             return
         self.model.remove_group(group_id, with_cases=True)
@@ -1074,7 +1074,7 @@ class ApiView(QWidget):
         if case is None:
             return
         if not ConfirmDeleteDialog.ask(self, "删除接口",
-                                       f"确定删除接口「{case.name}」？"):
+                                       "确定删除该接口吗？"):
             return
         self.model.remove_case(case_id)
         self._results.pop(case_id, None)
@@ -1104,7 +1104,7 @@ class ApiView(QWidget):
                 self.model.copy_case(cid)
         else:
             if not ConfirmDeleteDialog.ask(self, "删除接口",
-                                           f"确定删除选中的 {len(ids)} 个接口？"):
+                                           "确定删除选中的接口吗？"):
                 return
             for cid in ids:
                 self.model.remove_case(cid)

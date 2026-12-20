@@ -1131,7 +1131,9 @@ class PerfView(QWidget):
         self.app_refresh_btn.setIcon(qta.icon('fa6s.rotate', color='white'))
         # 只留图标：这一行要挤下 9 组控件，文字版「刷新」白占 40px
         self.app_refresh_btn.setToolTip("刷新应用列表")
-        self.app_refresh_btn.setFixedSize(32, 30)
+        # 只固定宽度：高度交给与「指标 / 主副进程」同一套 QSS 盒模型算，
+        # 否则固定 30 与 QSS 撑出的 32 冲突，行内会差 1~2px 不齐（2026-12-20 用户反馈）
+        self.app_refresh_btn.setFixedWidth(32)
         self.app_refresh_btn.clicked.connect(self.app_list_refresh_requested.emit)
         self.control_bar.add_chip("app", self.app_combo, 999)
         self.control_bar.add_chip("multi", self.app_multi_btn, 70)
@@ -1901,7 +1903,7 @@ class PerfView(QWidget):
         btn.setToolTip("选择要采集的指标")
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        btn.setFixedHeight(30)
+        # 不写死高度：与同行「主副进程」共用同一条 QSS 盒模型，高度自然一致
         btn.setFixedWidth(92)
         btn.clicked.connect(self._show_metrics_menu)
         return btn

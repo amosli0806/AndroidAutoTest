@@ -233,7 +233,7 @@ class StepController(QObject):
         if not ConfirmDeleteDialog.ask(
                 self.step_view,
                 title="删除循环块",
-                message=f"删除这个循环块（{steps} 个步骤 · 循环 {count} 次）？",
+                message="确定删除这个循环块吗？",
                 detail="块里的步骤会一起删掉，删除后不可恢复。"):
             return
         removed = self.model.remove_loop(self.current_case_id, int(index))
@@ -822,11 +822,8 @@ class StepController(QObject):
         if not step:
             return
 
-        # 处理步骤名称为空的情况
-        step_name = step.name if step.name else "此步骤"
-        message = f"确定要删除步骤 '{step_name}' 吗？"
-        if not step.name:
-            message = "确定要删除此步骤吗？"
+        # 确认文案不展示具体步骤名（2026-12-20 用户要求）
+        message = "确定要删除此步骤吗？"
 
         # 弹出美观确认对话框
         if not ConfirmDeleteDialog.ask(
@@ -847,7 +844,7 @@ class StepController(QObject):
         if not ConfirmDeleteDialog.ask(
                 self.step_view,
                 title="确认批量删除",
-                message=f"确定要删除选中的 {len(step_ids)} 个步骤吗？",
+                message="确定要删除选中的步骤吗？",
                 detail="删除后这些步骤将不可恢复。"
         ):
             return

@@ -1372,7 +1372,7 @@ class VoiceView(QWidget):
             parts.append(f"{len(extra_cases)} 个用例")
         if not ConfirmDeleteDialog.ask(
                 self, title="删除选中项",
-                message=f"确定删除{'、'.join(parts)}？删除后无法恢复。"):
+                message="确定删除选中项吗？删除后无法恢复。"):
             return
 
         removed = 0
@@ -1401,7 +1401,7 @@ class VoiceView(QWidget):
                 return
             if not ConfirmDeleteDialog.ask(
                     self, title="删除语音用例",
-                    message=f"确定删除「{case.name}」？该用例下的文案会一起删掉。"):
+                    message="确定删除该语音用例吗？该用例下的文案会一起删掉。"):
                 return
             self.model.remove_case(case.id)
             if self._current_case_id == case.id:
@@ -1414,8 +1414,7 @@ class VoiceView(QWidget):
             count = len(self.model.cases_of_group(group.id))
             if not ConfirmDeleteDialog.ask(
                     self, title="删除分组",
-                    message=f"确定删除分组「{group.name}」？"
-                            f"组内 {count} 个语音用例会一起删掉。"):
+                    message="确定删除该分组吗？组内语音用例会一起删掉。"):
                 return
             current = (self.model.get_case(self._current_case_id)
                        if self._current_case_id else None)
@@ -2201,8 +2200,8 @@ class VoiceView(QWidget):
             return
         if not ConfirmDeleteDialog.ask(
                 self, title="删除套件",
-                message=f"确定删除套件「{name}」？只删除这个勾选组合，"
-                        f"里面的语音用例本身不受影响。"):
+                message="确定删除该套件吗？只删除这个勾选组合，"
+                        "里面的语音用例本身不受影响。"):
             return
         self.model.delete_suite(name)
         if self._suite_name == name:
@@ -2463,6 +2462,14 @@ class VoiceView(QWidget):
             verify_tag_fg, verify_tag_bg, verify_tag_border = (
                 "#81c784", "rgba(129, 199, 132, 0.15)", "rgba(129, 199, 132, 0.4)")
             btn_bg, btn_hover, btn_border = "#3a3c42", "#46484f", "#4a4c53"
+            # 方案 A「钴蓝中性」按钮令牌
+            neutral_bg, neutral_fg, neutral_border = "#2A3038", "#DDE3EC", "#3C4552"
+            neutral_hover, neutral_pressed = "#343C46", "#232930"
+            dis_bg, dis_fg, dis_border = "#22262C", "#5C6572", "#30363F"
+            pri_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            pri_border, pri_hover, pri_pressed = "#2F6BE0", "#5C99FF", "#2F6BE0"
+            danger_bg_v, danger_border_v = "#C94747", "#AD3A3A"
+            danger_hover_v, danger_pressed_v = "#AD3A3A", "#933030"
             input_bg = "#25262a"
             scroll_handle = "#5a5c63"
             # 树的底：与项目树（PROJECT_TREE_DARK）完全一致 —— 半透明，
@@ -2493,6 +2500,14 @@ class VoiceView(QWidget):
             verify_tag_fg, verify_tag_bg, verify_tag_border = (
                 "#2e7d32", "rgba(46, 125, 50, 0.10)", "rgba(46, 125, 50, 0.35)")
             btn_bg, btn_hover, btn_border = "#eef0f4", "#e2e6ec", "#d8dce3"
+            # 方案 A「钴蓝中性」按钮令牌
+            neutral_bg, neutral_fg, neutral_border = "#FFFFFF", "#2B313B", "#D8DEE8"
+            neutral_hover, neutral_pressed = "#F4F7FB", "#E9EFF8"
+            dis_bg, dis_fg, dis_border = "#EEF1F5", "#9AA4B2", "#E3E7EE"
+            pri_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            pri_border, pri_hover, pri_pressed = "#1D4FD7", "#2F6EEF", "#1D4FD7"
+            danger_bg_v, danger_border_v = "#D14343", "#B93A3A"
+            danger_hover_v, danger_pressed_v = "#B93A3A", "#9E2F2F"
             input_bg = "#ffffff"
             scroll_handle = "#c4c8cf"
             # 树的底：与项目树同款 —— 有壁纸时半透明（rgba 0.7），
@@ -2638,52 +2653,57 @@ class VoiceView(QWidget):
                 font-size: 11px;
             }}
             #VoiceView QLabel#VoiceEmpty {{ color: {muted}; padding: 16px 0; font-size: 14px; }}
-            /* 本页所有按钮统一为「刷新」按钮样式：
-               蓝底白字、圆角 4px、浅色/深色两套主题下观感一致。
-               "唤醒词"、"添加步骤"、"全选"、"执行选中"
-               以及行内的"播报 / 删除"按钮都走这条通用规则。 */
+            /* 本页按钮统一走方案 A「钴蓝中性」：
+               普通动作（唤醒词 / 添加步骤 / 批量重算 / 全选 / 更多）为中性描边次按钮，
+               唯一主操作「执行选中」为钴蓝微渐变；行内图标按钮仍走 QToolButton 规则。 */
             #VoiceView QPushButton {{
-                background: rgba(25, 118, 210, 0.9);
-                color: white;
-                border: 1px solid rgba(25, 118, 210, 0.9);
-                border-radius: 4px;
+                background-color: {neutral_bg};
+                color: {neutral_fg};
+                border: 1px solid {neutral_border};
+                border-radius: 6px;
                 padding: 0px 12px;
                 font-weight: 500;
                 font-size: 12px;
                 min-height: 24px;
             }}
-            #VoiceView QPushButton:hover {{
-                background: rgba(21, 101, 192, 0.95);
-                border-color: rgba(21, 101, 192, 0.95);
-            }}
-            #VoiceView QPushButton:pressed {{
-                background: rgba(13, 71, 161, 0.95);
-                border-color: rgba(13, 71, 161, 0.95);
-            }}
+            #VoiceView QPushButton:hover {{ background-color: {neutral_hover}; }}
+            #VoiceView QPushButton:pressed {{ background-color: {neutral_pressed}; }}
             #VoiceView QPushButton:disabled {{
-                background: rgba(25, 118, 210, 0.35);
-                color: rgba(255, 255, 255, 0.65);
-                border-color: rgba(25, 118, 210, 0.2);
+                background-color: {dis_bg};
+                color: {dis_fg};
+                border-color: {dis_border};
             }}
-            /* "停止"单独走红色：它是打断动作，且只在播报中可用。
-               「执行选中 / 停止」是同一个按钮的两种状态，运行时把 objectName
-               换成 VoiceStopBtn 即套上这套红色（下面四条按上面的结构等比换色） */
+            /* 主操作「执行选中」：钴蓝微渐变 */
+            #VoiceView QPushButton#VoicePlayAllBtn {{
+                background: {pri_bg};
+                color: #ffffff;
+                border: 1px solid {pri_border};
+            }}
+            #VoiceView QPushButton#VoicePlayAllBtn:hover {{ background: {pri_hover}; }}
+            #VoiceView QPushButton#VoicePlayAllBtn:pressed {{ background: {pri_pressed}; }}
+            #VoiceView QPushButton#VoicePlayAllBtn:disabled {{
+                background-color: {dis_bg};
+                color: {dis_fg};
+                border-color: {dis_border};
+            }}
+            /* 停止态：实心红（打断动作），由运行态把 objectName 换成 VoiceStopBtn 触发 */
             #VoiceView QPushButton#VoiceStopBtn {{
-                background: rgba(231, 76, 60, 0.9);
-                border-color: rgba(231, 76, 60, 0.9);
+                background: {danger_bg_v};
+                color: #ffffff;
+                border: 1px solid {danger_border_v};
             }}
             #VoiceView QPushButton#VoiceStopBtn:hover {{
-                background: rgba(211, 47, 47, 0.95);
-                border-color: rgba(211, 47, 47, 0.95);
+                background: {danger_hover_v};
+                border-color: {danger_hover_v};
             }}
             #VoiceView QPushButton#VoiceStopBtn:pressed {{
-                background: rgba(183, 28, 28, 0.95);
-                border-color: rgba(183, 28, 28, 0.95);
+                background: {danger_pressed_v};
+                border-color: {danger_pressed_v};
             }}
             #VoiceView QPushButton#VoiceStopBtn:disabled {{
-                background: rgba(231, 76, 60, 0.35);
-                color: rgba(255, 255, 255, 0.65);
-                border-color: rgba(231, 76, 60, 0.2);
+                background-color: {dis_bg};
+                color: {dis_fg};
+                border-color: {dis_border};
             }}
             /* 行内图标按钮：无边框、透明底，hover 时浅色底 */
             #VoiceView QToolButton#PhrasePlayBtn,

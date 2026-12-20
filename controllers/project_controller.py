@@ -123,7 +123,7 @@ class ProjectController:
             if not ConfirmDeleteDialog.ask(
                     self.view,
                     title="确认删除",
-                    message=f"确定要删除 '{node.name}' 吗？",
+                    message="确定要删除吗？",
                     detail="相关步骤也会被移除。"
             ):
                 return
@@ -182,7 +182,7 @@ class ProjectController:
         if not ConfirmDeleteDialog.ask(
                 self.view,
                 title="确认批量删除",
-                message=f"确定删除以下 {len(names)} 个用例吗？",
+                message="确定删除选中的用例吗？",
                 detail="相关步骤也会被移除。"
         ):
             return

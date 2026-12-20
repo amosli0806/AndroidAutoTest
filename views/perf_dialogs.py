@@ -684,7 +684,7 @@ class PerfBaselineDialog(QDialog):
         if not ConfirmDeleteDialog.ask(
                 self,
                 title="确认删除",
-                message=f"确定要删除基线 '{name}' 吗？",
+                message="确定要删除该基线吗？",
                 detail="删除后该基线的性能数据将不可恢复。"
         ):
             return

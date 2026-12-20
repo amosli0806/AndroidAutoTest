@@ -270,18 +270,31 @@ class PackageProgressDialog(AutoFreeDialog):
         v.setContentsMargins(22, 18, 22, 18)
         v.setSpacing(10)
 
+        from utils.settings import Settings, THEME_MODE_DARK
+        is_dark = Settings.get_theme_mode() == THEME_MODE_DARK
+        if is_dark:
+            card_bg, card_border = "#2B2D30", "#3C4046"
+            title_fg, step_fg, detail_fg = "#EEEEEE", "#B8BDC5", "#8A9099"
+            pct_fg, bar_bg, bar_chunk = "#6EA8FF", "#22262C", "#4C8DFF"
+        else:
+            card_bg, card_border = "#FFFFFF", "#E3E1DA"
+            title_fg, step_fg, detail_fg = "#1F2733", "#5F5E5A", "#98A2B3"
+            pct_fg, bar_bg, bar_chunk = "#2563EB", "#EEF1F5", "#2563EB"
+
         head = QHBoxLayout()
         title_label = QLabel(title)
-        title_label.setStyleSheet("font-size: 14px; font-weight: 600; color: #1F2733;")
+        title_label.setStyleSheet(
+            f"font-size: 14px; font-weight: 600; color: {title_fg};")
         head.addWidget(title_label)
         head.addStretch()
         self._pct = QLabel("0%")
-        self._pct.setStyleSheet("font-size: 12px; color: #185FA5; font-weight: 600;")
+        self._pct.setStyleSheet(
+            f"font-size: 12px; color: {pct_fg}; font-weight: 600;")
         head.addWidget(self._pct)
         v.addLayout(head)
 
         self._step = QLabel("准备中…")
-        self._step.setStyleSheet("font-size: 12px; color: #5F5E5A;")
+        self._step.setStyleSheet(f"font-size: 12px; color: {step_fg};")
         v.addWidget(self._step)
 
         self._bar = QProgressBar()
@@ -292,28 +305,28 @@ class PackageProgressDialog(AutoFreeDialog):
         v.addWidget(self._bar)
 
         self._detail = QLabel(" ")
-        self._detail.setStyleSheet("font-size: 11px; color: #98A2B3;")
+        self._detail.setStyleSheet(f"font-size: 11px; color: {detail_fg};")
         self._detail.setWordWrap(False)
         v.addWidget(self._detail)
 
         outer.addWidget(container)
 
-        container.setStyleSheet("""
-            #progContainer {
-                background: #FFFFFF;
+        container.setStyleSheet(f"""
+            #progContainer {{
+                background: {card_bg};
                 border-radius: 12px;
-                border: 1px solid #E3E1DA;
-            }
-            #progContainer QLabel { background: transparent; }
-            QProgressBar {
-                background: #EEF1F5;
+                border: 1px solid {card_border};
+            }}
+            #progContainer QLabel {{ background: transparent; }}
+            QProgressBar {{
+                background: {bar_bg};
                 border: none;
                 border-radius: 4px;
-            }
-            QProgressBar::chunk {
-                background: #1976D2;
+            }}
+            QProgressBar::chunk {{
+                background: {bar_chunk};
                 border-radius: 4px;
-            }
+            }}
         """)
 
     def set_progress(self, step_text: str, done: int, total: int, detail: str = ""):

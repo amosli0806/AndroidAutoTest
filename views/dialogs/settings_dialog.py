@@ -1226,7 +1226,7 @@ class SettingsDialog(QDialog):
         if not name:
             return
         if not ConfirmDeleteDialog.ask(
-                self, "删除车企", f"确定删除车企「{name}」吗？",
+                self, "删除车企", "确定删除该车企预设吗？",
                 detail="只删掉这组预设，不会改动当前的语音配置。"):
             return
         from models.voice_model import VoiceModel
@@ -2408,8 +2408,8 @@ class SettingsDialog(QDialog):
         if not name:
             return
         if not ConfirmDeleteDialog.ask(
-                self, "删除变量", f"删除变量「{name}」？",
-                "步骤里引用 ${%s} 的地方会变成未定义（执行时日志会提示）。" % name):
+                self, "删除变量", "确定删除该变量吗？",
+                "步骤里引用该变量的地方会变成未定义（执行时日志会提示）。"):
             return
         self.var_model.remove(name)
         var_utils.invalidate_cache()

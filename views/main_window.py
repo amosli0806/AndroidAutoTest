@@ -17,10 +17,9 @@ from PyQt6.QtGui import (
     QShortcut, QKeySequence,
 )
 from PyQt6.QtCore import (Qt, pyqtSignal, QSize, QPoint, QEvent,
-                        QRectF, QTimer)
+                        QRectF, QTimer, QThread)
 
-from models.project_model import TreeNode, new_node_id
-from models.step_model import Step
+from services.case_import import import_cases_file
 from utils.settings import Settings, THEME_MODE_SYSTEM, THEME_MODE_LIGHT, THEME_MODE_DARK
 from utils.version import APP_VERSION, BUILD_DATE
 from utils.win_dark_title import set_dark_title_bar
@@ -52,34 +51,30 @@ def _should_hide_to_tray(minimize: bool, tray_controller) -> bool:
         return False
 
 
-def _remap_case_structure(seq, id_map) -> list:
-    """把导出文件里一条用例的结构，按 id 映射表换成新 id。
+class _CaseImportWorker(QThread):
+    """后台导入自动化用例：大文件解析/建对象不占界面线程，进度用信号回主线程。"""
+    progress = pyqtSignal(int, int, str)
+    finished_ok = pyqtSignal(dict)
+    failed = pyqtSignal(str)
 
-    case_steps 的元素不再是单纯的 int —— 循环块是
-    {"kind": "loop", "count": N, "children": [id...]}。
-    原来这里直接 `for old_sid in old_step_ids: if old_sid in id_map`，
-    碰到 dict 会抛 `TypeError: unhashable type: 'dict'`，**整份导入失败**。
-    """
-    from models.step_model import LOOP_KIND
+    def __init__(self, file_path, project_model, step_model, parent=None):
+        super().__init__(parent)
+        self._file_path = file_path
+        self._project_model = project_model
+        self._step_model = step_model
 
-    out = []
-    for item in seq or []:
-        if isinstance(item, int):
-            if item in id_map:
-                out.append(id_map[item])
-            continue
-        if not (isinstance(item, dict) and item.get("kind") == LOOP_KIND):
-            continue
-        children = [id_map[c] for c in (item.get("children") or [])
-                    if c in id_map]
-        if not children:
-            continue          # 块里的步骤一个都没导进来，空块留着没意义
-        out.append({
-            "kind": LOOP_KIND,
-            "count": int(item.get("count") or 2),
-            "children": children,
-        })
-    return out
+    def run(self):
+        try:
+            result = import_cases_file(
+                self._file_path, self._project_model, self._step_model,
+                progress=lambda d, t, text: self.progress.emit(d, t, text))
+            self.finished_ok.emit(result)
+        except json.JSONDecodeError as e:
+            self.failed.emit(f"JSON 解析错误:\n{str(e)}")
+        except ValueError as e:
+            self.failed.emit(str(e))
+        except Exception as e:
+            self.failed.emit(f"导入自动化用例时发生错误:\n{str(e)}")
 
 
 class MainWindow(QMainWindow):
@@ -96,6 +91,7 @@ class MainWindow(QMainWindow):
         self.project_model = None
         self.step_model = None
         self.data_cleanup_handler = None    # 「清理缓存」执行入口，由 main.py 注入
+        self._case_import_worker = None     # 后台导入用例线程（防重入 + 保引用）
         self.cache_size_handler = None      # 「清理缓存」大小估算入口，由 main.py 注入
         self.perf_stats_handler = None      # 性能历史统计入口（设置页）
         self.perf_prune_handler = None      # 性能历史归档清理入口（设置页）
@@ -4327,118 +4323,37 @@ class MainWindow(QMainWindow):
         if not self.project_model or not self.step_model:
             WarningDialog.show_warning(self, "提示", "模型未初始化，无法导入")
             return
-        try:
-            with open(file_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            if 'project' not in data or 'steps' not in data:
-                raise ValueError("无效的文件格式")
-            imported_projects = data['project']
-            imported_steps_data = data['steps']
-            imported_case_steps = imported_steps_data.get('case_steps', {})
-            old_to_new_id = {}
-            max_id = self.step_model._id_counter
-            for step_dict in imported_steps_data.get('steps', []):
-                new_id = max_id
-                max_id += 1
-                step = Step(
-                    id=new_id,
-                    type=step_dict['type'],
-                    name=step_dict['name'],
-                    params=step_dict.get('params', {}),
-                    # 条件也是步骤的一部分：不读回来就是「导出再导入，条件全没了」，
-                    # 而且丢得很安静 —— 用例照跑，只是该跳过的不再跳过
-                    condition=step_dict.get('condition') or None
-                )
-                self.step_model._steps[new_id] = step
-                old_to_new_id[step_dict['id']] = new_id
-            self.step_model._id_counter = max_id
-            imported_case_count = 0
-            skipped_case_count = 0
+        worker = getattr(self, "_case_import_worker", None)
+        if worker is not None and worker.isRunning():
+            show_toast(message="正在导入，请稍候")
+            return
 
-            def find_child(parent, name, node_type):
-                for child in parent.children:
-                    if child.name == name and child.type == node_type:
-                        return child
-                return None
+        from views.dialogs.data_package_dialog import PackageProgressDialog
+        dlg = PackageProgressDialog("导入自动化用例", self)
+        dlg.show()
 
-            def import_node(node_data, parent_node):
-                nonlocal imported_case_count, skipped_case_count
-                node_type = node_data['type']
-                node_name = node_data['name']
-                if parent_node is None:
-                    existing = None
-                    for root in self.project_model.root_nodes:
-                        if root.name == node_name and root.type == node_type:
-                            existing = root
-                            break
-                    if existing:
-                        for child_data in node_data.get('children', []):
-                            import_node(child_data, existing)
-                    else:
-                        new_node = TreeNode(
-                            id=new_node_id(node_type),
-                            name=node_name,
-                            type=node_type,
-                            children=[],
-                            expanded=node_data.get('expanded', True),
-                            selected=False
-                        )
-                        self.project_model.root_nodes.append(new_node)
-                        for child_data in node_data.get('children', []):
-                            import_node(child_data, new_node)
-                else:
-                    existing = find_child(parent_node, node_name, node_type)
-                    if existing:
-                        if node_type == 'case':
-                            skipped_case_count += 1
-                            return
-                        for child_data in node_data.get('children', []):
-                            import_node(child_data, existing)
-                    else:
-                        if node_type == 'case':
-                            imported_case_count += 1
-                            new_node = TreeNode(
-                                id=new_node_id('case'),
-                                name=node_name,
-                                type='case',
-                                children=[],
-                                expanded=True,
-                                selected=False
-                            )
-                            parent_node.children.append(new_node)
-                            old_case_id = node_data.get('id')
-                            if old_case_id and old_case_id in imported_case_steps:
-                                new_seq = _remap_case_structure(
-                                    imported_case_steps[old_case_id], old_to_new_id)
-                                if new_seq:
-                                    self.step_model.case_steps[new_node.id] = new_seq
-                            for child_data in node_data.get('children', []):
-                                import_node(child_data, new_node)
-                        else:
-                            new_node = TreeNode(
-                                id=new_node_id('folder'),
-                                name=node_name,
-                                type='folder',
-                                children=[],
-                                expanded=node_data.get('expanded', True),
-                                selected=False
-                            )
-                            parent_node.children.append(new_node)
-                            for child_data in node_data.get('children', []):
-                                import_node(child_data, new_node)
+        worker = _CaseImportWorker(file_path, self.project_model,
+                                   self.step_model, self)
+        self._case_import_worker = worker
 
-            for project_data in imported_projects:
-                import_node(project_data, None)
+        def _on_progress(done, total, text):
+            dlg.set_progress(text, done, total)
 
-            self.project_model.save()
-            self.step_model.save()
+        def _finish():
+            try:
+                dlg.close()
+                dlg.deleteLater()
+            except Exception:
+                pass
+            self._case_import_worker = None
 
+        def _on_ok(result):
+            _finish()
             # 导入时"文件里的全部步骤"都会先建出来，但只有真正落地成新用例的那些才有人
             # 引用；被跳过的（同名的已存在用例）步骤会变成孤儿，顺手回收一次
             # （没有注入清理入口时跳过，导入本身不受影响）
             if callable(self.data_cleanup_handler):
                 self.data_cleanup_handler()
-
             if self.project_controller:
                 self.project_controller.view.refresh()
                 if self.project_controller.execute_view:
@@ -4446,14 +4361,17 @@ class MainWindow(QMainWindow):
             if self.step_controller:
                 self.step_controller.set_current_case(None)
                 self.step_controller.refresh_steps()
-
             show_toast(message="导入成功")
-        except ValueError as e:
-            ErrorDialog.show_error(self, "导入失败", str(e))
-        except json.JSONDecodeError as e:
-            ErrorDialog.show_error(self, "导入失败", f"JSON 解析错误:\n{str(e)}")
-        except Exception as e:
-            ErrorDialog.show_error(self, "导入失败", f"导入自动化用例时发生错误:\n{str(e)}")
+
+        def _on_fail(msg):
+            _finish()
+            ErrorDialog.show_error(self, "导入失败", msg)
+
+        worker.progress.connect(_on_progress)
+        worker.finished_ok.connect(_on_ok)
+        worker.failed.connect(_on_fail)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
 
     def _on_step_search(self, text):
         if hasattr(self, 'step_list') and self.step_list:

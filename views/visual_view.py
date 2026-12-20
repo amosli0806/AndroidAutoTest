@@ -1299,10 +1299,16 @@ class VisualView(QWidget):
             fg = "#e6e6e6"
             sub = "#c3c9cf" if has_wallpaper else "#9aa0a6"
             hover = "rgba(255, 255, 255, 0.08)"
-            primary, primary_hover = "#1976d2", "#1565c0"
+            primary, primary_hover = "#6EA8FF", "#4C8DFF"
+            # 方案 A「钴蓝中性」按钮令牌
+            btn_bg, btn_fg, btn_border = "#2A3038", "#DDE3EC", "#3C4552"
+            btn_hover_bg, btn_pressed_bg = "#343C46", "#232930"
+            dis_bg, dis_fg, dis_border = "#22262C", "#5C6572", "#30363F"
+            pri_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
+            pri_border, pri_hover, pri_pressed = "#2F6BE0", "#5C99FF", "#2F6BE0"
             err_bg = "rgba(74, 59, 29, 0.88)" if has_wallpaper else "#4a3b1d"
             err_fg = "#f0c36d"
-            sel_bg = "rgba(25, 118, 210, 0.22)"
+            sel_bg = "rgba(110, 168, 255, 0.20)"
             field_bg = "rgba(30, 32, 36, 0.9)" if has_wallpaper else "#202226"
         else:
             page_bg = "rgba(255, 255, 255, 0.5)" if has_wallpaper else "transparent"
@@ -1311,10 +1317,16 @@ class VisualView(QWidget):
             fg = "#1f2328"
             sub = "#3f4650" if has_wallpaper else "#6b7280"
             hover = "rgba(0, 0, 0, 0.05)"
-            primary, primary_hover = "#1976d2", "#1565c0"
+            primary, primary_hover = "#2563EB", "#1D4FD7"
+            # 方案 A「钴蓝中性」按钮令牌
+            btn_bg, btn_fg, btn_border = "#FFFFFF", "#2B313B", "#D8DEE8"
+            btn_hover_bg, btn_pressed_bg = "#F4F7FB", "#E9EFF8"
+            dis_bg, dis_fg, dis_border = "#EEF1F5", "#9AA4B2", "#E3E7EE"
+            pri_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
+            pri_border, pri_hover, pri_pressed = "#1D4FD7", "#2F6EEF", "#1D4FD7"
             err_bg = "rgba(253, 243, 216, 0.9)" if has_wallpaper else "#fdf3d8"
             err_fg = "#8a6414"
-            sel_bg = "rgba(25, 118, 210, 0.10)"
+            sel_bg = "rgba(37, 99, 235, 0.10)"
             field_bg = "rgba(255, 255, 255, 0.92)" if has_wallpaper else "#ffffff"
 
         self.setStyleSheet(f"""
@@ -1357,26 +1369,33 @@ class VisualView(QWidget):
             QLabel#VisualLocTail {{ color: {sub}; font-size: 11px; }}
             QFrame#VisualLocRow[available="1"] QLabel#VisualLocTail {{ color: {primary}; }}
             QPushButton {{
-                background-color: {card_bg};
-                color: {fg};
-                border: 1px solid {border};
+                background-color: {btn_bg};
+                color: {btn_fg};
+                border: 1px solid {btn_border};
                 border-radius: 6px;
                 padding: 5px 12px;
                 font-size: 12px;
-            }}
-            QPushButton:hover {{ border-color: {primary}; }}
-            QPushButton:disabled {{ color: {sub}; }}
-            QPushButton#VisualRefreshBtn {{
-                background-color: {primary};
-                color: #ffffff;
-                border: 1px solid {primary};
                 font-weight: 500;
             }}
-            QPushButton#VisualRefreshBtn:hover {{ background-color: {primary_hover}; }}
+            QPushButton:hover {{ background-color: {btn_hover_bg}; }}
+            QPushButton:pressed {{ background-color: {btn_pressed_bg}; }}
+            QPushButton:disabled {{
+                background-color: {dis_bg};
+                color: {dis_fg};
+                border-color: {dis_border};
+            }}
+            QPushButton#VisualRefreshBtn {{
+                background: {pri_bg};
+                color: #ffffff;
+                border: 1px solid {pri_border};
+                font-weight: 500;
+            }}
+            QPushButton#VisualRefreshBtn:hover {{ background: {pri_hover}; }}
+            QPushButton#VisualRefreshBtn:pressed {{ background: {pri_pressed}; }}
             QPushButton#VisualRefreshBtn:disabled {{
-                background-color: {border};
-                border-color: {border};
-                color: {sub};
+                background: {dis_bg};
+                border-color: {dis_border};
+                color: {dis_fg};
             }}
             QProgressBar#VisualProgress {{
                 background-color: {border};
@@ -1426,18 +1445,24 @@ class VisualView(QWidget):
             }}
             QPushButton#VisualApplyBtn, QPushButton#VisualSaveElemBtn,
             QPushButton#VisualSaveConfirmBtn {{
-                background-color: {primary};
+                background: {pri_bg};
                 color: #ffffff;
-                border: 1px solid {primary};
+                border: 1px solid {pri_border};
+                font-weight: 500;
             }}
             QPushButton#VisualApplyBtn:hover, QPushButton#VisualSaveElemBtn:hover,
             QPushButton#VisualSaveConfirmBtn:hover {{
-                background-color: {primary_hover};
+                background: {pri_hover};
             }}
-            QPushButton#VisualApplyBtn:disabled, QPushButton#VisualSaveElemBtn:disabled {{
-                background-color: {border};
-                border-color: {border};
-                color: {sub};
+            QPushButton#VisualApplyBtn:pressed, QPushButton#VisualSaveElemBtn:pressed,
+            QPushButton#VisualSaveConfirmBtn:pressed {{
+                background: {pri_pressed};
+            }}
+            QPushButton#VisualApplyBtn:disabled, QPushButton#VisualSaveElemBtn:disabled,
+            QPushButton#VisualSaveConfirmBtn:disabled {{
+                background: {dis_bg};
+                border-color: {dis_border};
+                color: {dis_fg};
             }}
             QSplitter::handle {{ background-color: transparent; }}
         """)

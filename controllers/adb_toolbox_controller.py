@@ -332,7 +332,7 @@ class AdbToolboxController(QObject):
         if not ConfirmDeleteDialog.ask(
             self.view,
             title="确认删除",
-            message=f"确定删除指令「{cmd.name}」吗？",
+            message="确定删除该指令吗？",
             detail="删除后不可恢复。"
         ):
             return
@@ -356,19 +356,13 @@ class AdbToolboxController(QObject):
             show_toast(self.view, "预设指令不可删除", duration=2000)
             return
 
-        # 构建确认消息
-        if len(customs) == 1:
-            msg = f"确定删除指令「{customs[0].name}」吗？"
-        else:
-            names = "、".join(c.name for c in customs[:5])
-            if len(customs) > 5:
-                names += f" 等 {len(customs)} 条"
-            msg = f"确定删除以下 {len(customs)} 条指令吗？\n\n{names}"
+        # 确认文案不展示具体指令名/清单（2026-12-20 用户要求）
+        msg = ("确定删除该指令吗？" if len(customs) == 1
+               else "确定删除选中的指令吗？")
 
         detail = "删除后不可恢复。"
         if presets:
-            preset_names = "、".join(c.name for c in presets)
-            detail += f"\n\n（预设指令 {preset_names} 将被自动跳过）"
+            detail += "\n\n（预设指令将被自动跳过）"
 
         if not ConfirmDeleteDialog.ask(
             self.view, title="确认删除", message=msg, detail=detail
