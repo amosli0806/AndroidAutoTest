@@ -197,8 +197,7 @@ class ProjectTreeView(QTreeView):
         # 如果有多个用例被选中，显示"删除选中"菜单
         if len(selected_cases) > 1:
             menu = QMenu()
-            delete_action = menu.addAction(
-                icon_delete, f"删除选中的 {len(selected_cases)} 个用例")
+            delete_action = menu.addAction(icon_delete, "删除选中")
             delete_action.triggered.connect(lambda: self._batch_delete_cases(selected_cases))
             menu.exec(self.viewport().mapToGlobal(pos))
             return
