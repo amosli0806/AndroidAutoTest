@@ -1051,7 +1051,7 @@ class VoiceView(QWidget):
         if multi:
             menu.addSeparator()
             menu.addAction(
-                menu_icon('fa6s.trash-can', MENU_DANGER), f"删除选中的 {len(selected)} 项",
+                menu_icon('fa6s.trash-can', MENU_DANGER), "删除选中",
                 self._on_delete_selected)
             menu.exec(self.tree.viewport().mapToGlobal(pos))
             return
