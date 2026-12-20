@@ -15,7 +15,7 @@ from models.step_model import StepModel, Step
 from models.template_model import TemplateModel
 from views.template_dialog import TemplatePickerDialog, SaveTemplateDialog
 from utils.dialogs import (WarningDialog, ConfirmDeleteDialog, ErrorDialog,
-                           QuestionDialog)
+                           QuestionDialog, make_separator)
 from views.step_list_view import StepListView
 from views.action_card_view import ActionCardView
 from views.element_selector_dialog import ElementSelectorDialog
@@ -487,11 +487,8 @@ class StepController(QObject):
             title_label.setStyleSheet("font-size: 16px; font-weight: bold;")
             container_layout.addWidget(title_label)
 
-            line = QFrame()
-            line.setFrameShape(QFrame.Shape.HLine)
-            _line_color = "#555" if _is_dark_dlg else "#e0e0e0"
-            line.setStyleSheet(f"background-color: {_line_color}; max-height: 1px;")
-            container_layout.addWidget(line)
+            # 统一 1px 细线（QFrame.HLine 会按系统画框，深浅主题下线条发粗/发亮）
+            container_layout.addWidget(make_separator())
 
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
