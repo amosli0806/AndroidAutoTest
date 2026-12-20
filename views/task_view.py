@@ -20,25 +20,12 @@ from utils.theme import Theme, ThemeMode
 from datetime import datetime
 
 class BorderedCheckBox(QCheckBox):
-    """复选框：保留 Fusion 默认绘制（勾选时有 √），额外叠加明显的边框。"""
+    """复选框：指示器由全局 _ComboPopupStyle 统一自绘（14×14 方框 + 勾号）。
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        try:
-            opt = QStyleOptionButton()
-            self.initStyleOption(opt)
-            rect = self.style().subElementRect(
-                QStyle.SubElement.SE_CheckBoxIndicator, opt, self
-            )
-            if rect.isValid() and rect.width() > 0:
-                painter = QPainter(self)
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setPen(QPen(QColor(120, 120, 120), 1))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRect(rect.adjusted(0, 0, -1, -1))
-                painter.end()
-        except Exception:
-            pass
+    保留类名兼容各处引用；不再在 paintEvent 里叠边框，避免与全局绘制
+    叠成双线或粗细不一致（2026-12-20 统一）。
+    """
+
 
 class BorderedRadioButton(QRadioButton):
     """单选框：Fusion 默认圆点又小又细，未选中时几乎与普通文字无异
@@ -148,6 +135,7 @@ class TaskView(QWidget):
         # 注意这里**不写 min-width**：宽度由执行区按当前字体现算后推过来
         # （见 set_tool_btn_width），写死像素在高 DPI 下会和实际字体对不上
         is_dark_theme = (theme_mode == ThemeMode.DARK)
+        self._is_dark_theme = is_dark_theme
         if is_dark_theme:
             btn_style = """
                 QPushButton {
@@ -473,7 +461,10 @@ class TaskView(QWidget):
         has_selection = current is not None
         self.delete_btn.setEnabled(has_selection)
         if has_selection:
-            self.delete_btn.setIcon(qta.icon('fa6s.trash-can', color='white'))
+            # 图标颜色与「危险软样式」文字一致（浅色红 / 深色浅红）；
+            # 以前写死白色，在浅色白底上几乎不可见（2026-12-20 用户反馈）
+            color = '#F08A8A' if getattr(self, '_is_dark_theme', False) else '#D14343'
+            self.delete_btn.setIcon(qta.icon('fa6s.trash-can', color=color))
         else:
             self.delete_btn.setIcon(QIcon())
 

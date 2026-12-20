@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QT
                              QHeaderView, QAbstractItemView, QMessageBox,
                              QFileDialog, QDialog, QFormLayout, QDialogButtonBox,
                              QGridLayout, QLabel, QMenu, QFrame, QGraphicsDropShadowEffect)
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal, QSize, QThread
 from PyQt6.QtGui import QIcon, QFont, QAction, QColor
 from models.element_model import ElementModel, Element, LOC_TYPES
 from utils import element_table
@@ -18,6 +18,28 @@ from utils.theme import Theme, ThemeMode
 from utils.settings import Settings, THEME_MODE_DARK
 from views.dialogs.image_crop_dialog import ImageCropDialog
 from utils.ui_tree import suggest_element_name, parse_xml, locator_exists
+
+
+class _ElementImportWorker(QThread):
+    """后台导入元素表格：读 xlsx / 解析 / 批量 upsert 不占界面线程。"""
+    progress = pyqtSignal(int, int, str)
+    finished_ok = pyqtSignal(dict)
+    failed = pyqtSignal(str)
+
+    def __init__(self, model, file_path, parent=None):
+        super().__init__(parent)
+        self._model = model
+        self._file_path = file_path
+
+    def run(self):
+        try:
+            from services.element_import import import_elements_file
+            result = import_elements_file(
+                self._model, self._file_path,
+                progress=lambda d, t, text: self.progress.emit(d, t, text))
+            self.finished_ok.emit(result)
+        except Exception as e:
+            self.failed.emit(str(e) or type(e).__name__)
 
 
 class ElementManagerView(QWidget):
@@ -625,42 +647,65 @@ class ElementManagerView(QWidget):
     def _on_import(self):
         """导入元素表格：**一个工作表 = 一个所属应用**（表名即应用名）。
 
-        组内按「所属模块 + 名称」匹配：同名的覆盖定位方式/定位值/备注并保留原 id
-        （步骤靠 element_id 引用元素，重建 id 会让引用失效），没有的才新增。
-        **不删除**：表格里少一行不代表要删元素，误删会静默打断引用。
+        大表格在后台线程读取/解析/写入并显示进度条；组内按「所属模块 + 名称」
+        匹配：同名的覆盖并保留原 id，没有的新增（不删除）。
         """
         file_path, _ = QFileDialog.getOpenFileName(
             self, "导入元素表格", "", "Excel 表格 (*.xlsx)"
         )
         if not file_path:
             return
-        try:
-            sheets = element_table.read_xlsx(file_path)
-        except Exception as e:
-            ErrorDialog.show_error(self, "导入失败", f"读取表格失败：\n{e}")
+        worker = getattr(self, "_element_import_worker", None)
+        if worker is not None and worker.isRunning():
+            show_toast(parent=self, message="正在导入，请稍候")
             return
 
-        rows = []
-        warnings = []
-        for sheet_name, sheet_rows in sheets:
-            app = (sheet_name or "").strip() or "未指定应用"
-            parsed, sheet_warnings = element_table.parse_sheet(sheet_rows)
-            warnings += [f"[{sheet_name}] {w}" for w in sheet_warnings]
-            rows += [(app, module, name, loc_type, loc_value, remark)
-                     for module, name, loc_type, loc_value, remark in parsed]
-        try:
-            stats = self.element_model.upsert_elements(rows)
-        except Exception as e:
-            ErrorDialog.show_error(self, "导入失败", f"导入时发生错误：\n{str(e)}")
-            return
+        from views.dialogs.data_package_dialog import PackageProgressDialog
+        from PyQt6.QtWidgets import QApplication
+        dlg = PackageProgressDialog("导入元素", self)
+        dlg.show()
+        QApplication.processEvents()   # 先把进度框画出来再启动后台导入
 
+        worker = _ElementImportWorker(self.element_model, file_path, self)
+        self._element_import_worker = worker
+
+        def _on_progress(done, total, text):
+            dlg.set_progress(text, done, total)
+
+        def _finish():
+            try:
+                dlg.finish()
+            except Exception:
+                pass
+            self._element_import_worker = None
+
+        def _on_ok(result):
+            _finish()
+            self._finish_element_import(result)
+
+        def _on_fail(msg):
+            _finish()
+            ErrorDialog.show_error(self, "导入失败",
+                                   f"读取或导入表格失败：\n{msg}")
+
+        worker.progress.connect(_on_progress)
+        worker.finished_ok.connect(_on_ok)
+        worker.failed.connect(_on_fail)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _finish_element_import(self, result):
+        """导入线程完成后在界面线程刷新并提示结果/警告。"""
+        created = int(result.get("created", 0))
+        overwritten = int(result.get("overwritten", 0))
+        warnings = list(result.get("warnings") or [])
         self.refresh()
         self.element_changed.emit()
         parts = []
-        if stats["created"]:
-            parts.append(f"新增 {stats['created']} 个")
-        if stats["overwritten"]:
-            parts.append(f"覆盖 {stats['overwritten']} 个")
+        if created:
+            parts.append(f"新增 {created} 个")
+        if overwritten:
+            parts.append(f"覆盖 {overwritten} 个")
         show_toast(parent=self, message="导入完成：" + ("、".join(parts) or "没有可导入的内容"))
         if warnings:
             shown = warnings[:8]
@@ -864,6 +909,10 @@ class ElementEditDialog(QDialog):
         self.loc_btn.setStyleSheet("border: none; background: transparent;")
         self.loc_btn.setToolTip("")
         self.loc_btn.clicked.connect(self._on_loc_btn_clicked)
+        # 初始就要把图标画出来：以前只在定位方式 changed 时设置，而默认项本来就是
+        # 「资源ID」，信号不触发 → 创建/编辑弹窗里准星按钮一直是空的（2026-12-20）
+        self.loc_btn.setIconSize(QSize(16, 16))
+        self._on_loc_type_changed(self.loc_type_combo.currentText())
         loc_row = QHBoxLayout()
         loc_row.setSpacing(8)
         loc_row.addWidget(self.loc_value_edit, 1)

@@ -33,26 +33,12 @@ logger = logging.getLogger(__name__)
 
 
 class BorderedCheckBox(QCheckBox):
-    """复选框：保留 Fusion 默认绘制（勾选时有 √），额外叠加明显的边框。
-    与 execute_view / task_view 中同名控件一致。"""
+    """复选框：指示器由全局 _ComboPopupStyle 统一自绘（14×14 方框 + 勾号）。
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        try:
-            opt = QStyleOptionButton()
-            self.initStyleOption(opt)
-            rect = self.style().subElementRect(
-                QStyle.SubElement.SE_CheckBoxIndicator, opt, self
-            )
-            if rect.isValid() and rect.width() > 0:
-                painter = QPainter(self)
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setPen(QPen(QColor(120, 120, 120), 1))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRect(rect.adjusted(0, 0, -1, -1))
-                painter.end()
-        except Exception:
-            pass
+    保留类名兼容各处引用；不再在 paintEvent 里叠边框，避免与全局绘制
+    叠成双线或粗细不一致（2026-12-20 统一）。
+    """
+
 
 class BorderedRadioButton(QRadioButton):
     """单选框：Fusion 默认圆点又小又细，放在控制面板上几乎看不出是可选项

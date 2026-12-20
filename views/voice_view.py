@@ -73,76 +73,26 @@ class _VoiceImportWorker(QThread):
 
 
 class _BorderedTreeItemDelegate(QStyledItemDelegate):
-    """树节点复选框：修正在原生绘制上叠加清晰边框的 delegate。
+    """树节点复选框委托。
 
-    为什么不能复用 BorderedCheckBox：那是给真正的 QCheckBox 控件用的，
-    通过 subElementRect(SE_CheckBoxIndicator) 拿位置。而树节点上的复选框
-    不是独立控件 —— 它由 style 在绘制整行 item 时顺手画上去，拿不到控件引用。
-
-    这里用 delegate 先让基类正常绘制（保留勾号 / 减号 / 部分选中的方块），
-    再用 SE_ItemViewItemCheckIndicator 拿到复选框矩形，叠一圈边框。
-    paint() 里还会修正被 QSS 规则污染的调色板 Base（见 paint 内注释），
-    否则壁纸的半透明树底下勾选框会变成黑块。
+    指示器（14×14 方框 + 勾号）已由全局 _ComboPopupStyle 统一自绘，
+    这里只保留 QSS 下的调色板 Base 修正，避免壁纸半透明树选中行出现黑块。
     """
 
     def __init__(self, border_color, selected_border_color, parent=None):
         super().__init__(parent)
-        self._border_color = QColor(border_color)
-        self._selected_border_color = QColor(selected_border_color)
 
     def set_border_colors(self, border_color, selected_border_color):
-        self._border_color = QColor(border_color)
-        self._selected_border_color = QColor(selected_border_color)
+        # 兼容旧调用：边框颜色现由全局风格按主题/文字色自动决定
+        pass
 
     def paint(self, painter, option, index):
-        # 树的 ::item 规则带 background（哪怕 transparent）时，QStyleSheetStyle
-        # 会把规则笔刷配置进绘制调色板（QRenderRule::configurePalette）；壁纸的
-        # 半透明树底下，这个 Base 变成不透明黑，Fusion 原生勾选框的框体填充
-        # （用 palette.base() 画渐变）在选中/聚焦行就被填充成纯黑方块（日夜模式
-        # 下 Base 是透明笔刷所以无此问题）。这里把 Base 置回全透明 —— 勾选框
-        # 内部本来就不画填充（日夜模式已验证的观感），内部由行底透出。
-        # 注意：PyQt6 里直接 option.palette.setBrush(...) 会段错误，必须
-        # 拷贝一份 QPalette 改完再整体赋值回去。
+        # 树的 ::item 规则带 background 时 QStyleSheetStyle 会把调色板 Base
+        # 配成不透明黑；拷贝一份改回透明再绘制（PyQt6 不能直接改 option.palette）。
         fixed_palette = QPalette(option.palette)
         fixed_palette.setBrush(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
         option.palette = fixed_palette
         super().paint(painter, option, index)
-
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-
-        # 只处理带 checkbox 的 item（分组 / 用例才有，纯文字行没有）。
-        # 必须用这里 initStyleOption 出来的 opt 判断：传进来的 option 里没有
-        # HasCheckIndicator —— 这个标志是 QStyledItemDelegate 在自己的 paint
-        # 内部对 option 副本 initStyleOption 之后才置上的。靠传进来的 option
-        # 判断会恒为 False，边框永远画不出来（这就是改之前那圈边框失效的原因）。
-        if not (opt.features
-                & QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator):
-            return
-
-        style = (option.widget.style() if option.widget is not None
-                 else QApplication.style())
-        rect = style.subElementRect(
-            QStyle.SubElement.SE_ItemViewItemCheckIndicator,
-            opt, option.widget)
-        if not (rect.isValid() and rect.width() > 0):
-            return
-
-        if opt.state & QStyle.StateFlag.State_Selected:
-            pen_color = self._selected_border_color
-        else:
-            pen_color = self._border_color
-
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(pen_color, 1))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        # 半像素对齐：rect 的边界落在像素中心上，1px 的边框才会正好压在
-        # 原生方框那一圈像素上（14x14），和里面的方块同心。
-        # 早先写的是 rect.adjusted(0, 0, -1, -1)：边框比原生方框小 1px 且偏左上，
-        # 加上抗锯齿在左上溢出 1px，视觉上外框就比方块偏左上，方块看着像「偏右下角」。
-        painter.drawRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5))
-        painter.restore()
 
 
 class _ClickAnywhereCheckTree(QTreeWidget):
@@ -1518,8 +1468,7 @@ class VoiceView(QWidget):
 
         def _finish():
             try:
-                dlg.close()
-                dlg.deleteLater()
+                dlg.finish()
             except Exception:
                 pass
             self._voice_import_worker = None

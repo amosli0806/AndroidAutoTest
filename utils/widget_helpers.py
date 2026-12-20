@@ -13,29 +13,11 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QListView,
 
 
 class BorderedCheckBox(QCheckBox):
-    """复选框：保留 Fusion 默认绘制（勾选时有 √），额外叠加明显的边框。
+    """复选框：指示器由全局 _ComboPopupStyle 统一自绘（14×14 清晰方框 + 勾号）。
 
-    设置页、阈值页等深色界面上，默认指示器边框很淡，用户不容易看出
-    「这里是个开关」。只加边框、不改尺寸/布局，和普通 QCheckBox 可以混用。
+    保留类名兼容各处引用；不要再在 paintEvent 里叠边框，否则会与全局绘制
+    叠成双线或粗细不一（2026-12-20 统一）。
     """
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        try:
-            opt = QStyleOptionButton()
-            self.initStyleOption(opt)
-            rect = self.style().subElementRect(
-                QStyle.SubElement.SE_CheckBoxIndicator, opt, self
-            )
-            if rect.isValid() and rect.width() > 0:
-                painter = QPainter(self)
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setPen(QPen(QColor(120, 120, 120), 1))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRect(rect.adjusted(0, 0, -1, -1))
-                painter.end()
-        except Exception:
-            pass
 
 
 # 当前生效的下拉面板样式

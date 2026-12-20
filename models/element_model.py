@@ -159,7 +159,7 @@ class ElementModel:
         self.save()
         return count
 
-    def upsert_elements(self, rows) -> dict:
+    def upsert_elements(self, rows, progress=None) -> dict:
         """按「应用 + 模块 + 名称」合并一批元素：命中就覆盖定位方式/定位值/备注
         （**保留原 id**），没命中才新增。返回 {"created": n, "overwritten": n}。
 
@@ -172,7 +172,13 @@ class ElementModel:
         """
         index = {(e.app, e.module, e.name): e for e in self.elements}
         stats = {"created": 0, "overwritten": 0}
-        for app, module, name, loc_type, loc_value, remark in rows:
+        total = len(rows)
+        for idx, (app, module, name, loc_type, loc_value, remark) in enumerate(rows, 1):
+            if progress is not None and (idx == 1 or idx % max(1, total // 100) == 0 or idx == total):
+                try:
+                    progress(idx, total)
+                except Exception:
+                    pass
             found = index.get((app, module, name))
             if found is not None:
                 found.loc_type = loc_type

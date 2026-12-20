@@ -5,8 +5,9 @@
 worker 只发信号，界面更新都在主线程做。
 """
 import os
+import time
 
-from PyQt6.QtCore import QThread, Qt, pyqtSignal
+from PyQt6.QtCore import QThread, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -253,6 +254,8 @@ class PackageProgressDialog(AutoFreeDialog):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
+        self._shown_at = 0.0
+
         outer = QVBoxLayout(self)
         outer.setContentsMargins(16, 16, 16, 16)
 
@@ -328,6 +331,25 @@ class PackageProgressDialog(AutoFreeDialog):
                 border-radius: 4px;
             }}
         """)
+
+    def showEvent(self, event):
+        self._shown_at = time.monotonic()
+        super().showEvent(event)
+
+    def finish(self, min_visible_ms: int = 450):
+        """导入/导出结束后收起；保证进度框至少可见一小段时间。
+
+        小文件可能几毫秒就处理完，立刻关闭会让人以为「根本没弹进度框」
+        （2026-12-20 用户反馈）。延迟关窗时把对象一并回收。
+        """
+        elapsed_ms = (time.monotonic() - self._shown_at) * 1000.0 if self._shown_at else 1e9
+        remaining = max(0, int(min_visible_ms - elapsed_ms))
+        if remaining > 0:
+            QTimer.singleShot(remaining, self.close)
+            QTimer.singleShot(remaining + 100, self.deleteLater)
+        else:
+            self.close()
+            self.deleteLater()
 
     def set_progress(self, step_text: str, done: int, total: int, detail: str = ""):
         total = max(1, int(total or 1))

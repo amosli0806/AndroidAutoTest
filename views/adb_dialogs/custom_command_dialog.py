@@ -16,26 +16,12 @@ from PyQt6.QtGui import QPainter, QPen, QColor
 
 
 class BorderedCheckBox(QCheckBox):
-    """复选框：保留 Fusion 默认绘制（勾选时有 √），额外叠加明显的边框。
-    与 execute_view / perf_view / task_view 中同名控件保持一致。"""
+    """复选框：指示器由全局 _ComboPopupStyle 统一自绘（14×14 方框 + 勾号）。
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        try:
-            opt = QStyleOptionButton()
-            self.initStyleOption(opt)
-            rect = self.style().subElementRect(
-                QStyle.SubElement.SE_CheckBoxIndicator, opt, self
-            )
-            if rect.isValid() and rect.width() > 0:
-                painter = QPainter(self)
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setPen(QPen(QColor(140, 140, 140), 1))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRect(rect.adjusted(0, 0, -1, -1))
-                painter.end()
-        except Exception:
-            pass
+    保留类名兼容各处引用；不再在 paintEvent 里叠边框，避免与全局绘制
+    叠成双线或粗细不一致（2026-12-20 统一）。
+    """
+
 
 class CustomCommandDialog(QDialog):
     """自定义指令对话框：创建或编辑"""

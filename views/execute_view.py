@@ -24,29 +24,12 @@ ICON_COLOR_CASE = "#8a9099"     # 中性灰：用例
 
 
 class BorderedCheckBox(QCheckBox):
-    """复选框：保留 Fusion 默认绘制（勾选时有 √），额外叠加明显的边框。
-    避免 Fusion 默认边框太浅导致"看不见边框"。"""
+    """复选框：指示器由全局 _ComboPopupStyle 统一自绘（14×14 方框 + 勾号）。
 
-    def paintEvent(self, event):
-        # 先让基类绘制默认的 checkbox（含勾选 √）
-        super().paintEvent(event)
-        # 再叠加一层明显的边框
-        try:
-            opt = QStyleOptionButton()
-            self.initStyleOption(opt)
-            rect = self.style().subElementRect(
-                QStyle.SubElement.SE_CheckBoxIndicator, opt, self
-            )
-            if rect.isValid() and rect.width() > 0:
-                painter = QPainter(self)
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                # 用比较明显的灰蓝色边框
-                painter.setPen(QPen(QColor(120, 120, 120), 1))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRect(rect.adjusted(0, 0, -1, -1))
-                painter.end()
-        except Exception:
-            pass
+    保留类名兼容各处引用；不再在 paintEvent 里叠边框，避免与全局绘制
+    叠成双线或粗细不一致（2026-12-20 统一）。
+    """
+
 
 class _CaseTreeView(QTreeView):
     """整行可勾选的用例树：点行内任意位置都能勾选/取消，不必对准那个小方框。

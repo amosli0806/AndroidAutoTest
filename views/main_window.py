@@ -4343,8 +4343,7 @@ class MainWindow(QMainWindow):
 
         def _finish():
             try:
-                dlg.close()
-                dlg.deleteLater()
+                dlg.finish()
             except Exception:
                 pass
             self._case_import_worker = None

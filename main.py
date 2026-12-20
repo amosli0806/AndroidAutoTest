@@ -450,6 +450,69 @@ class _ComboPopupStyle(QProxyStyle):
             return 0
         return super().styleHint(hint, option, widget, returnData)
 
+    # ---------- 全局复选框统一自绘（2026-12-20） ----------
+    # 以前每个页面各自给 QCheckBox 叠边框（BorderedCheckBox 副本 7 份），
+    # 而树里的 checkbox 走原生 PE_IndicatorItemViewItemCheck —— 尺寸/边框
+    # 深浅/勾号粗细各不相同。这里统一接管复选框指示器：14×14、1px 清晰方框，
+    # 勾号/半选横线跟随文字色（浅色主题深边框，深色主题浅边框），全应用一致。
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element in (QStyle.PrimitiveElement.PE_IndicatorCheckBox,
+                       QStyle.PrimitiveElement.PE_IndicatorItemViewItemCheck):
+            self._draw_check_indicator(option, painter)
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+    @staticmethod
+    def _draw_check_indicator(option, painter):
+        from PyQt6.QtCore import QRectF
+        from PyQt6.QtGui import QPainter, QPainterPath, QPen
+        rect = option.rect
+        if rect.width() <= 0 or rect.height() <= 0 or painter is None:
+            return
+        state = option.state
+        disabled = not bool(state & QStyle.StateFlag.State_Enabled)
+        checked = bool(state & QStyle.StateFlag.State_On)
+        partial = bool(state & QStyle.StateFlag.State_NoChange)
+        pal = option.palette
+        # QSS 的 color 会落到 WindowText；用文字亮度判断深浅主题，
+        # 不依赖全局调色板（自绘深色弹窗的 Base/Window 可能还是浅色）。
+        text_color = pal.color(QPalette.ColorGroup.Active,
+                               QPalette.ColorRole.WindowText)
+        is_dark = text_color.lightness() > 150
+        if disabled:
+            border = QColor("#5c6572" if is_dark else "#9aa4b2")
+            glyph = border
+        else:
+            border = QColor("#b8b8b8" if is_dark else "#5a5a5a")
+            glyph = text_color
+
+        box = 14.0
+        left = rect.x() + (rect.width() - box) / 2.0
+        top = rect.y() + (rect.height() - box) / 2.0
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(border, 1))
+        painter.drawRect(QRectF(left + 0.5, top + 0.5, box - 1, box - 1))
+        if checked:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            pen = QPen(glyph, 1.7)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(pen)
+            path = QPainterPath()
+            path.moveTo(left + 3.7, top + 6.8)
+            path.lineTo(left + 6.1, top + 9.4)
+            path.lineTo(left + 10.6, top + 4.0)
+            painter.drawPath(path)
+        elif partial:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setPen(QPen(glyph, 1.6))
+            cy = top + box / 2.0
+            painter.drawLine(int(left + 3.5), int(round(cy)),
+                             int(left + 10.5), int(round(cy)))
+        painter.restore()
+
 
 def main():
     global _APP

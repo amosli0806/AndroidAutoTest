@@ -24,94 +24,18 @@ from views.adb_panels.monkey_panel import MonkeyPanel
 # 带明显边框的复选框
 # ============================================================
 class BorderedCheckBox(QCheckBox):
-    """保留系统默认绘制（勾选时有 √），额外叠加明显的边框。
-    与 perf_view / execute_view 里同名控件一致。"""
+    """复选框：指示器由全局 _ComboPopupStyle 统一自绘（14×14 方框 + 勾号）。
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        try:
-            opt = QStyleOptionButton()
-            self.initStyleOption(opt)
-            rect = self.style().subElementRect(
-                QStyle.SubElement.SE_CheckBoxIndicator, opt, self
-            )
-            if rect.isValid() and rect.width() > 0:
-                painter = QPainter(self)
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setPen(QPen(QColor(140, 140, 140), 1))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRect(rect.adjusted(0, 0, -1, -1))
-                painter.end()
-        except Exception:
-            pass
-
-class ClickableCheckBox(BorderedCheckBox):
-    """整行可点的复选框：点击 widget 任意位置都能切换状态。
-
-    外观与「自动化执行」页用例树的复选框对齐（2026-12-20 用户反馈）：
-    14×14 方框、1px 清晰描边（浅 #5a5a5a / 深 #b8b8b8）、勾号颜色跟随文字，
-    不再用 QCheckBox 自带的浅灰斜面框（比树里那枚粗一圈、颜色也浅）。
+    保留类名兼容各处引用；不再在 paintEvent 里叠边框，避免与全局绘制
+    叠成双线或粗细不一致（2026-12-20 统一）。
     """
 
-    BOX = 14
-    BOX_GAP = 6
 
-    def __init__(self, text="", parent=None):
-        super().__init__(text, parent)
-        self._border_color = QColor("#5a5a5a")
-        self._text_color = QColor("#333333")
-        self._check_color = QColor("#333333")
-        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+class ClickableCheckBox(QCheckBox):
+    """整行可点的复选框：点击 widget 任意位置都能切换状态。
 
-    def set_colors(self, border_color: str, text_color: str, check_color: str = None):
-        self._border_color = QColor(border_color)
-        self._text_color = QColor(text_color)
-        self._check_color = QColor(check_color or text_color)
-        self.update()
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        # ---- 复选框：14×14、1px 直角细框（同执行页树委托） ----
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        box = self.BOX
-        x = 0.5
-        y = (self.height() - box) / 2.0 + 0.5
-        box_rect = QRectF(x, y, box - 1, box - 1)
-        painter.setPen(QPen(self._border_color, 1))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(box_rect)
-
-        state = self.checkState()
-        if state == Qt.CheckState.Checked:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            pen = QPen(self._check_color, 1.7)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-            painter.setPen(pen)
-            path = QPainterPath()
-            # 相对 14×14 方框的勾：短竖折 + 长上扬，位置与 Fusion 树勾号接近
-            path.moveTo(x + 3.2, y + 6.5)
-            path.lineTo(x + 5.9, y + 9.4)
-            path.lineTo(x + 10.6, y + 3.8)
-            painter.drawPath(path)
-        elif state == Qt.CheckState.PartiallyChecked:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-            painter.setPen(QPen(self._check_color, 1.5))
-            cy = self.height() / 2.0
-            painter.drawLine(int(x + 3), int(cy), int(x + box - 4), int(cy))
-
-        # ---- 文案：按可用宽度省略，垂直居中 ----
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(QPen(self._text_color if self.isEnabled() else QColor("#9aa4b2")))
-        painter.setFont(self.font())
-        left = box + self.BOX_GAP
-        text_rect = self.rect().adjusted(left, 0, 0, 0)
-        text = self.fontMetrics().elidedText(
-            self.text(), Qt.TextElideMode.ElideRight, max(0, text_rect.width()))
-        painter.drawText(
-            text_rect,
-            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            text)
+    指示器统一由全局风格自绘（与执行页树、各弹窗复选框同一套 14×14 方框）。
+    """
 
     def mousePressEvent(self, event):
         # 左键点击任意位置都切换，不区分 indicator / text / 空白
@@ -120,6 +44,8 @@ class ClickableCheckBox(BorderedCheckBox):
             event.accept()
             return
         super().mousePressEvent(event)
+
+
 # ============================================================
 # 命令列表项组件
 # ============================================================
@@ -298,8 +224,6 @@ class AdbCommandItemWidget(QWidget):
                 spacing: 6px;
             }}
         """)
-        self.checkbox.set_colors(
-            "#b8b8b8" if is_dark else "#5a5a5a", text_color, text_color)
 
     def apply_theme(self, theme_mode: ThemeMode, has_wallpaper: bool = False):
         """主题适配：item 卡片整体 + 复选框文字"""

@@ -73,16 +73,23 @@ def app_to_sheet_rows(elements) -> List[list]:
 # ============================================================
 # 导入方向：一行五列 -> 元素字段
 # ============================================================
-def parse_sheet(rows) -> Tuple[List[Tuple[str, str, str, str, str]], List[str]]:
+def parse_sheet(rows, progress=None) -> Tuple[List[Tuple[str, str, str, str, str]], List[str]]:
     """一个工作表的数据行 -> ([(模块, 名称, 定位方式, 定位值, 备注)], 警告列表)。
 
     逐行校验：模块/名称/定位值不能为空，定位方式必须是 LOC_TYPES 里的一种；
     不合格的行跳过并记一条带行号的警告，不整表失败。
+    progress(当前行, 总行数) 可选，供后台导入上报解析进度。
     """
     parsed: List[Tuple[str, str, str, str, str]] = []
     warnings: List[str] = []
     header_pending = True
+    total_rows = len(rows)
     for line_no, row in enumerate(rows, start=1):
+        if progress is not None:
+            try:
+                progress(line_no, total_rows)
+            except Exception:
+                pass
         cells = [(row[i] if len(row) > i else "") or "" for i in range(5)]
         module, name, loc_type, loc_value, remark = (str(c).strip() for c in cells)
         if header_pending and name == HEADERS[1]:
