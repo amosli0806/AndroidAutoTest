@@ -352,7 +352,7 @@ class StepListView(QListWidget):
                                      "删除此步骤")
             else:
                 act = menu.addAction(menu_icon('fa6s.trash-can', '#e74c3c'),
-                                     f"删除选中步骤（{len(ids)} 个）")
+                                     "删除选中")
         else:
             # 没选中也要能插模板：新建用例时「先插一段标准前置」是最常见的用法
             tpl_insert = menu.addAction(
