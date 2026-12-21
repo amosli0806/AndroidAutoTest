@@ -460,6 +460,14 @@ class _ComboPopupStyle(QProxyStyle):
                        QStyle.PrimitiveElement.PE_IndicatorItemViewItemCheck):
             self._draw_check_indicator(option, painter)
             return
+        # QSpinBox / QDoubleSpinBox 一旦被 QSS 设了 border/background，QStyleSheetStyle
+        # 就接管子控件，底层箭头指示器退化/消失（只剩按钮框线）。这里统一自绘按钮区 +
+        # 三角箭头，底色/文字色取自 QSS 同步到控件调色板的 Base / WindowText。
+        if (element in (QStyle.PrimitiveElement.PE_IndicatorSpinUp,
+                        QStyle.PrimitiveElement.PE_IndicatorSpinDown)
+                and widget is not None):
+            self._draw_spin_indicator(element, option, painter, widget)
+            return
         super().drawPrimitive(element, option, painter, widget)
 
     @staticmethod
@@ -528,6 +536,57 @@ class _ComboPopupStyle(QProxyStyle):
             cy = top + box / 2.0
             from PyQt6.QtCore import QPointF
             painter.drawLine(QPointF(cx - 3.0, cy), QPointF(cx + 3.0, cy))
+        painter.restore()
+
+    @staticmethod
+    def _draw_spin_indicator(element, option, painter, widget):
+        """QSS 接管后自绘 SpinBox 上下按钮：盖掉残留框线，画统一三角箭头。"""
+        from PyQt6.QtCore import QPointF
+        from PyQt6.QtGui import QPainter, QPolygonF
+        from PyQt6.QtWidgets import QStyleOptionSpinBox
+        if painter is None:
+            return
+        up = (element == QStyle.PrimitiveElement.PE_IndicatorSpinUp)
+        btn = None
+        try:
+            opt = QStyleOptionSpinBox()
+            widget.initStyleOption(opt)
+            sc = (QStyle.SubControl.SC_SpinBoxUp if up
+                  else QStyle.SubControl.SC_SpinBoxDown)
+            btn = widget.style().subControlRect(
+                QStyle.ComplexControl.CC_SpinBox, opt, sc, widget)
+        except Exception:
+            btn = None
+        if btn is None or not btn.isValid():
+            btn = option.rect
+        bg_prop = widget.property("spinArrowBg")
+        fg_prop = widget.property("spinArrowFg")
+        bg_color = (QColor(bg_prop) if bg_prop
+                    else option.palette.color(QPalette.ColorRole.Base))
+        col = QColor(fg_prop if fg_prop
+                     else option.palette.color(QPalette.ColorRole.WindowText))
+        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+        if not enabled:
+            # 禁用态淡化，不用每个面板再单独配一份 disabled 色
+            col.setAlphaF(0.35)
+        painter.save()
+        # 盖掉 QStyleSheetStyle 画在按钮区里的残留框线；右边不外扩，避免盖住圆角边框
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.fillRect(btn.adjusted(-2, -1, 0, 1), bg_color)
+        # 宽 8 / 高 5 的实心三角，观感接近原生 Fusion 箭头
+        cx = btn.center().x() + 0.5
+        cy = btn.center().y() + 0.5
+        hw, hh = 4.0, 2.5
+        if up:
+            pts = (QPointF(cx, cy - hh), QPointF(cx + hw, cy + hh),
+                   QPointF(cx - hw, cy + hh))
+        else:
+            pts = (QPointF(cx - hw, cy - hh), QPointF(cx + hw, cy - hh),
+                   QPointF(cx, cy + hh))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(col)
+        painter.drawPolygon(QPolygonF(pts))
         painter.restore()
 
 
