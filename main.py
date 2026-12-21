@@ -489,10 +489,23 @@ class _ComboPopupStyle(QProxyStyle):
         box = 14.0
         left = rect.x() + (rect.width() - box) / 2.0
         top = rect.y() + (rect.height() - box) / 2.0
+        # 非整数缩放（125% / 150% / 175%）：1 逻辑像素会变成 1.5 个物理像素，
+        # 非抗锯齿 1px 描边在各边的取整结果不同 —— 同一条边框会出现三边 2px、
+        # 一边 1px（2026-12-21 用户反馈「有的边粗有的边细」）。
+        # 这类缩放下改用 cosmetic 笔（width=0，不随缩放变形），始终只画 1 个物理像素，
+        # 四边粗细一致且纤细；整数缩放（100% / 200%）仍按 1 逻辑像素绘制，观感不变。
+        try:
+            _dt = painter.deviceTransform()
+            _scale = max(abs(_dt.m11()), abs(_dt.m22()))
+        except Exception:
+            _scale = 1.0
+        if _scale <= 0:
+            _scale = 1.0
+        _frac_scale = abs(_scale - round(_scale)) > 1e-3
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(border, 1))
+        painter.setPen(QPen(border, 0 if _frac_scale else 1))
         painter.drawRect(QRectF(left + 0.5, top + 0.5, box - 1, box - 1))
         if checked:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
