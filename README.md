@@ -197,8 +197,7 @@ pyinstaller mcp_server.spec --noconfirm --distpath dist_mcp --workpath build_mcp
 
 ### 界面截图
 
-主界面 —— 左侧 8 个功能页，右侧工具栏依次是消息、历史记录、帮助中心、个人知识库
-（截图为早期界面，具体外观以当前版本为准）：
+主界面 —— 左侧 8 个功能页，右侧工具栏依次是消息、历史记录、帮助中心、个人知识库（暗色主题 + 内置赛车壁纸）：
 
 ![虫师主界面](docs/screenshots/01-welcome.png)
 
@@ -218,7 +217,7 @@ pyinstaller mcp_server.spec --noconfirm --distpath dist_mcp --workpath build_mcp
 
 ![性能检测](docs/screenshots/04-perf.png)
 
-> 截图取自较早版本，主题/按钮样式可能略有差异。截图里的项目名、元素与本地路径均为演示数据。自行补图请注意：界面会直接显示设备序列号、
+> 截图为 1.6.16 版本（暗色主题 + 内置「云雾-山脉」赛车壁纸）。截图里的项目名、元素、应用包名与本地路径均为脱敏演示数据。自行补图请注意：界面会直接显示设备序列号、
 > 包名、日志内容，公开仓库的截图前请先确认没有内部项目代号与客户包名。
 
 ---
