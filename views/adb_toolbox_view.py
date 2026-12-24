@@ -395,6 +395,8 @@ class AdbToolboxView(QWidget):
         self.command_list.setObjectName("CommandList")
         self.command_list.setSpacing(0)
         self.command_list.setFrameShape(QFrame.Shape.NoFrame)
+        # 隐藏纵向滚动条但保留滚动能力（滚轮/触控板仍可滚动）
+        self.command_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 竖向平滑滚动由全局 SmoothWheelFilter 统一处理；这里补横向与等高优化。
         # 列表项高度固定 47px，uniform 可减少滚动时的布局计算。
         self.command_list.setHorizontalScrollMode(
@@ -438,6 +440,7 @@ class AdbToolboxView(QWidget):
         self.tool_scroll.setWidgetResizable(True)
         self.tool_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         self.tool_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.tool_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         tools_host = QWidget()
         tools_host.setObjectName("ToolPanelsHost")

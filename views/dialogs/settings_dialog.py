@@ -561,7 +561,7 @@ class SettingsDialog(QDialog):
         notify_root.setFlags(Qt.ItemFlag.ItemIsEnabled)
         self.nav_tree.addTopLevelItem(notify_root)
 
-        notify_item = QTreeWidgetItem(["系统托盘"])
+        notify_item = QTreeWidgetItem(["通知与提示音"])
         notify_item.setData(0, Qt.ItemDataRole.UserRole, idx)
         notify_root.addChild(notify_item)
         self.content_stack.addWidget(self._build_notify_page())
@@ -2454,7 +2454,7 @@ class SettingsDialog(QDialog):
         self._var_loading = False
 
     def _build_notify_page(self):
-        """系统托盘页：托盘通知 + 最小化到托盘。"""
+        """通知与提示音页：桌面通知（系统托盘）和声音提醒统一管理。"""
         outer = QWidget()
         outer_layout = QVBoxLayout(outer)
         outer_layout.setContentsMargins(0, 0, 0, 0)
@@ -2474,35 +2474,54 @@ class SettingsDialog(QDialog):
         scroll.setWidget(page)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
+        layout.setSpacing(12)
 
-        title = QLabel("系统托盘")
+        title = QLabel("通知与提示音")
         title.setObjectName("SettingsPageTitle")
         layout.addWidget(title)
 
-        # 副标题原本只是把下面两个勾选项抄了一遍（纯重复），改为回答
-        # 「开了最小化到托盘之后，怎么彻底退出」这个真问题。
-        subtitle = QLabel("要完全退出程序，右键托盘图标选「退出」。")
-        subtitle.setObjectName("SettingsPageSubtitle")
-        subtitle.setWordWrap(True)
-        layout.addWidget(subtitle)
+        def add_option(checkbox, desc):
+            checkbox.setChecked(True)
+            group = QVBoxLayout()
+            group.setContentsMargins(0, 0, 0, 0)
+            group.setSpacing(4)
+            group.addWidget(checkbox)
+            hint = QLabel(desc)
+            hint.setObjectName("SettingsPageSubtitle")
+            hint.setContentsMargins(20, 0, 0, 0)
+            hint.setWordWrap(True)
+            group.addWidget(hint)
+            layout.addLayout(group)
 
-        tray_form = QFormLayout()
-        tray_form.setSpacing(12)
-        tray_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        # ---------- 桌面通知 ----------
+        desktop_title = QLabel("桌面通知")
+        desktop_title.setStyleSheet("font-size: 15px; font-weight: 600;")
+        layout.addWidget(desktop_title)
 
-        self.notify_tray_check = BorderedCheckBox("设备断连、任务完成时提醒")
-        self.notify_tray_check.setChecked(True)
-        tray_form.addRow("托盘通知:", self.notify_tray_check)
+        self.notify_tray_check = BorderedCheckBox("系统托盘通知")
+        add_option(self.notify_tray_check, "设备断开、任务完成或执行失败时提醒")
 
-        self.notify_tray_minimize_check = BorderedCheckBox("关闭窗口时最小化，不退出程序")
-        self.notify_tray_minimize_check.setChecked(True)
-        tray_form.addRow("最小化到托盘:", self.notify_tray_minimize_check)
+        self.notify_tray_minimize_check = BorderedCheckBox("最小化到托盘")
+        add_option(self.notify_tray_minimize_check, "关闭窗口后继续在后台运行")
 
-        layout.addLayout(tray_form)
+        # ---------- 分隔线 ----------
+        line = QFrame()
+        line.setObjectName("SettingsSectionLine")
+        line.setFrameShape(QFrame.Shape.NoFrame)
+        line.setFixedHeight(1)
+        layout.addWidget(line)
+
+        # ---------- 声音提醒 ----------
+        sound_title = QLabel("声音提醒")
+        sound_title.setStyleSheet("font-size: 15px; font-weight: 600;")
+        layout.addWidget(sound_title)
+
+        self.notify_sound_check = BorderedCheckBox("提示音")
+        add_option(self.notify_sound_check, "指令或性能检测自动完成时播放")
 
         layout.addStretch()
         return outer
+
     def _on_cleanup_data(self):
         main_win = self.parent()
         handler = getattr(main_win, 'data_cleanup_handler', None) if main_win else None
@@ -2581,11 +2600,14 @@ class SettingsDialog(QDialog):
         if hasattr(self, "voice_tone_combo"):
             self._load_voice_config()
 
-        # 通知配置（系统托盘）
+        # 通知配置（系统托盘 + 提示音）
         if hasattr(self, "notify_tray_check"):
             cfg = Settings.get_notify_config()
             self.notify_tray_check.setChecked(cfg["tray_enabled"])
             self.notify_tray_minimize_check.setChecked(cfg["tray_minimize"])
+        if hasattr(self, "notify_sound_check"):
+            self.notify_sound_check.setChecked(
+                Settings.get_notify_config().get("command_sound_enabled", True))
 
     def _save_settings(self):
         Settings.set_output_dir(self.dir_edit.text())
@@ -2611,12 +2633,15 @@ class SettingsDialog(QDialog):
         # 保存语音播报配置
         self._save_voice_config()
 
-        # 保存通知配置（系统托盘）
+        # 保存通知配置（系统托盘 + 提示音）
         if hasattr(self, "notify_tray_check"):
-            Settings.set_notify_config(
+            notify_kwargs = dict(
                 tray_enabled=self.notify_tray_check.isChecked(),
                 tray_minimize=self.notify_tray_minimize_check.isChecked(),
             )
+            if hasattr(self, "notify_sound_check"):
+                notify_kwargs["command_sound_enabled"] = self.notify_sound_check.isChecked()
+            Settings.set_notify_config(**notify_kwargs)
 
     # ------------------------------------------------------------------
     # 按钮行为

@@ -555,7 +555,7 @@ class Settings:
     def get_notify_config(cls) -> dict:
         """通知配置。返回 dict，缺省字段带默认值。
 
-        键：tray_enabled(bool) / tray_minimize(bool)
+        键：tray_enabled(bool) / tray_minimize(bool) / command_sound_enabled(bool)
         """
         settings = cls.load()
         cfg = settings.get('notify') or {}
@@ -563,6 +563,8 @@ class Settings:
             'tray_enabled': bool(cfg.get('tray_enabled', True)),
             # 最小化到托盘默认开启（用户 2026-10-06 明确）
             'tray_minimize': bool(cfg.get('tray_minimize', True)),
+            # 指令自动结束/完成时的提示音，默认开启
+            'command_sound_enabled': bool(cfg.get('command_sound_enabled', True)),
         }
 
     @classmethod

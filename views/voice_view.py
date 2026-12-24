@@ -716,6 +716,7 @@ class VoiceView(QWidget):
             self.tree, "还没有语音分组\n在空白处右键 → 新建分组")
         self.tree.setHeaderHidden(True)
         self.tree.setIndentation(14)
+        self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 支持 Ctrl / Shift 多选：批量删除分组或用例
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -789,6 +790,7 @@ class VoiceView(QWidget):
         self.scroll.setObjectName("VoiceScroll")
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.viewport().setAutoFillBackground(False)
         # 视口自己会铺一层底色，必须显式透明，否则卡片里会有一块灰
         self.scroll.viewport().setStyleSheet("background: transparent;")
@@ -869,6 +871,7 @@ class VoiceView(QWidget):
         self.check_tree.setSelectionMode(
             QAbstractItemView.SelectionMode.NoSelection)
         self.check_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.check_tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.check_tree.itemChanged.connect(self._on_check_tree_item_changed)
         # 同上：viewport 透明，半透明底 + 圆角才生效
         self.check_tree.viewport().setAutoFillBackground(False)

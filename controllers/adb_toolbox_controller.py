@@ -18,6 +18,7 @@ from services.scrcpy_service import ScrcpyError, ScrcpyService
 from utils.adb_path import get_adb_path
 from utils.settings import Settings
 from utils.toast import show_toast
+from utils.sound_alert import play_finished_sound
 from utils.dialogs import WarningDialog, ErrorDialog, ConfirmDeleteDialog
 
 # 弹窗
@@ -91,6 +92,7 @@ class AdbToolboxController(QObject):
         self.pool.command_output.connect(self._on_pool_output)
         self.pool.command_started.connect(self._on_pool_started)
         self.pool.command_finished.connect(self._on_pool_finished)
+        self.pool.command_auto_finished.connect(self._on_pool_auto_finished)
         self.pool.command_stopped.connect(self._on_pool_stopped)
 
     # ------------------------------------------------------------------
@@ -174,6 +176,10 @@ class AdbToolboxController(QObject):
 
     def _on_pool_started(self, cmd_id, cmd_name, tag):
         self.view.set_command_state(cmd_id, 'running')
+
+    def _on_pool_auto_finished(self, cmd_id, cmd_name, success, tag):
+        """仅指令自动结束/完成时响提示音（手动停止不会走到这里）。"""
+        play_finished_sound()
 
     def _on_pool_finished(self, cmd_id, cmd_name, success, tag):
         self.view.set_command_state(cmd_id, 'idle')

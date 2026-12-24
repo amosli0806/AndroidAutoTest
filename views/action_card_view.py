@@ -70,7 +70,8 @@ class ActionCardView(QScrollArea):
         # 列数会随宽度在 1/2 列之间切换；极端窄屏（单卡都放不下）仍允许横向滚动，
         # 避免像以前那样把右侧卡片直接裁掉、用户看不到也点不到
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        # 隐藏纵向滚动条但保留滚动能力（滚轮/触控板仍可上下滚动）
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._columns = self.CARD_COLUMNS
         self.container = QWidget()
         self.container.setObjectName("ActionCardScrollContainer")

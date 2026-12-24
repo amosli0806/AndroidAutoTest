@@ -311,6 +311,7 @@ class ElementManagerView(QWidget):
         table_layout.setContentsMargins(0, 0, 0, 0)
 
         self.table = QTableWidget()
+        self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.table.setColumnCount(6)      # 最后一列是「状态」：批量校验结果
         self.table.setHorizontalHeaderLabels(["所属应用", "所属模块", "名称", "定位方式", "定位值", "状态"])
 

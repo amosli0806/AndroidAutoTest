@@ -88,6 +88,8 @@ class StepListView(QListWidget):
         self.setSpacing(2)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # 隐藏纵向滚动条但保留滚动能力（滚轮/触控板仍可滚动）
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 注意：选中高亮清除 + 滚动条样式统一由 apply_theme 通过主题机制设置
         # 见 theme.py 的 STEP_LIST_LIGHT / STEP_LIST_DARK
 

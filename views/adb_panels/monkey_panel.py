@@ -173,6 +173,7 @@ class MonkeyPanel(QWidget):
         scroll.setObjectName("MonkeyAdvScroll")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setMinimumHeight(200)
 
         container = QWidget()

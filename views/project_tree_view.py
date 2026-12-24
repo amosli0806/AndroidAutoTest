@@ -31,6 +31,8 @@ class ProjectTreeView(QTreeView):
         self.model_obj = None
         self.setHeaderHidden(True)
         self.setIndentation(20)
+        # 隐藏纵向滚动条但保留滚动能力（滚轮/触控板仍可滚动）
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 移除硬编码样式，由主题控制
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)

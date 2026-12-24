@@ -342,6 +342,7 @@ class TaskView(QWidget):
         self.task_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.task_list.currentItemChanged.connect(self._on_item_selected)
         self.task_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.task_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 彻底清除 QListWidget 自身的 item 样式，让 widget 完全控制
         self.task_list.setStyleSheet("""
             QListWidget::item {

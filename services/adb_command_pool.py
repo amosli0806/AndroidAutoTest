@@ -899,6 +899,9 @@ class AdbCommandPool(QObject):
     command_output = pyqtSignal(str, str)                 # text, tag
     command_started = pyqtSignal(int, str, str)           # cmd_id, cmd_name, tag
     command_finished = pyqtSignal(int, str, bool, str)    # cmd_id, cmd_name, success, tag
+    # 仅「未被用户手动停止、自己跑完」时发出：提示音只认这个信号，
+    # 避免 logcat / 录屏手动停止时补发的 finished 误响
+    command_auto_finished = pyqtSignal(int, str, bool, str)
     command_stopped = pyqtSignal(int, str, str)           # cmd_id, cmd_name, tag
 
     # 主项目正在执行用例时，这些命令会改动设备状态、或把正在跑的用例顶掉，必须挡住。
@@ -1003,8 +1006,12 @@ class AdbCommandPool(QObject):
             f"<span style='color:{log_colors.log_color(log_colors.ERROR)};'>{text}</span>", tag)
 
     def _on_signals_finished(self, cmd_id, cmd_name, success, tag):
+        runnable = getattr(self.sender(), '_runnable', None)
+        auto_finished = not getattr(runnable, '_manually_stopped', False)
         self._unregister_if_current(cmd_id)
         self.command_finished.emit(cmd_id, cmd_name, success, tag)
+        if auto_finished:
+            self.command_auto_finished.emit(cmd_id, cmd_name, success, tag)
 
     def _on_signals_stopped(self, cmd_id, cmd_name, tag):
         self.command_stopped.emit(cmd_id, cmd_name, tag)

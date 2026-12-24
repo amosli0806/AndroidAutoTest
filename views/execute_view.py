@@ -670,6 +670,7 @@ class ExecuteView(QWidget):
         # （点复选框时 Qt 自己已经切过一次，这里再切一次就会互相抵掉）
         self.tree_view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.tree_view.setMinimumWidth(0)
+        self.tree_view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         layout.addWidget(self.tree_view)
 
         # ---------- 其他初始化 ----------

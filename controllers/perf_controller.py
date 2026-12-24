@@ -3,6 +3,7 @@
 import csv
 import logging
 import os
+import threading
 import time
 from datetime import datetime
 
@@ -16,6 +17,7 @@ from services.perf_compat import AndroidCompat
 from services.perf_service import PerfService
 from utils.toast import show_toast
 from utils.dialogs import WarningDialog, ErrorDialog
+from utils.sound_alert import play_finished_sound
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +261,8 @@ class PerfController(QObject):
     screenshot_finished = pyqtSignal(str, str)   # (status: 'success'/'error', message)
     # 启动测试等结果 -> 底部「虫师日志」（main.py 里连 append_bottom_log）
     log_emitted = pyqtSignal(str)
+    # 后台停止收尾完成 -> 回主线程更新界面（跨线程 emit，Qt 自动排队）
+    stop_finished = pyqtSignal(object)
 
     def __init__(self, perf_model: PerfModel, perf_view,
                  device_service, project_model, step_model, suite_model,
@@ -283,6 +287,12 @@ class PerfController(QObject):
         # 本次收尾是否要「自动落盘报告与数据」：只有采集自然结束
         # （到时长 / 语音播完）才置 True，手动点「停止」不自动存。
         self._auto_save_on_stop = False
+        # 停止收尾异步化：_stopping 期间按钮禁用，不允许并发启动新采集
+        self._stopping = False
+        self._stop_thread = None
+        self._stop_play_sound = False
+        self._last_auto_save_error = ""
+        self._last_auto_save_log = ""
         self._alert_cache = {}  # {metric: bool}
         self._last_worker_error = None  # 采样异常去重（同一条只提示一次）
 
@@ -343,6 +353,7 @@ class PerfController(QObject):
         self.record_finished.connect(self._on_record_finished)
         self.capture_ready_checked.connect(self._on_capture_ready_checked)
         self.screenshot_finished.connect(self._on_screenshot_finished)
+        self.stop_finished.connect(self._on_stop_finished)
 
         self._connect_signals()
         self._check_compat_on_startup()
@@ -482,6 +493,9 @@ class PerfController(QObject):
         return kept
 
     def _on_start(self, payload: dict):
+        # 后台停止收尾未完成前禁止并发启动新采集
+        if self._stopping:
+            return
         package = payload['package']
         # 目标进程列表（主进程在第一个）：没勾多进程时就是单个进程
         processes = []
@@ -675,71 +689,159 @@ class PerfController(QObject):
         else:
             self.view.set_state(self.view.STATE_RUNNING)
 
-    def _on_stop(self):
-        # 幂等：已经停止则直接返回，避免场景化结束信号与用户点击重复触发
+    def _on_stop(self, play_sound=False):
+        # 幂等：已经停止或正在后台收尾则直接返回
+        if self._stopping:
+            return
         if self.current_session is None and self.perf_worker is None \
                 and self.scenario_worker is None and self.voice_worker is None:
             return
+        self._stopping = True
+        self._stop_play_sound = bool(play_sound)
+        # 自动结束路径也先切「停止中」：按钮禁用，收尾期间不允许启动新采集
+        try:
+            self.view.set_state(self.view.STATE_STOPPING)
+        except Exception:
+            pass
         # 先清倒计时：点停止后底部立刻回到「停止中」，不再显示剩余时间
         self._perf_deadline = None
         try:
             self.view.set_remaining(None)
         except Exception:
             pass
-        # 停止采集
-        if self.perf_worker:
-            self.perf_worker.stop()
-            self.perf_worker.wait(2000)
-            self.perf_worker = None
 
-        # 停止语音场景：播报线程内部按分片轮询响应 stop()，wait 一下再置空
-        if self.voice_worker:
-            self.voice_worker.stop()
-            self.voice_worker.wait(3000)
-            self.voice_worker = None
-
-        # 停止场景化执行：必须把中止请求转发给内部真正干活的 ExecutionWorker
-        # （见 ScenarioWorker.stop 的说明），否则车机端会一直跑到循环次数用尽
-        if self.scenario_worker:
-            self.scenario_worker.stop()
-            self.scenario_worker.wait(2000)
-            self.scenario_worker = None
+        # 摘走 worker 并发出停止信号；等待线程退出放到后台，避免阻塞 UI
+        perf_worker = self.perf_worker
+        self.perf_worker = None
+        voice_worker = self.voice_worker
+        self.voice_worker = None
+        scenario_worker = self.scenario_worker
+        self.scenario_worker = None
+        for worker in (perf_worker, voice_worker, scenario_worker):
+            if worker is not None:
+                try:
+                    worker.stop()
+                except Exception:
+                    logger.debug("停止性能 worker 失败", exc_info=True)
 
         self._stats_timer.stop()
         # 堆转储/截图自动循环随监控结束而停止（勾选状态保留，作为下次监控的预设）
         self._stop_hprof_loop()
         self._stop_smaps_loop()
         self._stop_screenshot_loop()
-        self._stop_record_loop()
-        # 抓包也随监控结束收尾：否则它会一直抓到时长/大小上限，甚至用户以为早就停了
+        # 录屏远端 pkill 放到后台执行，避免 UI 线程等 adb 子进程
+        self._stop_record_loop(async_cleanup=True)
+        # 抓包也随监控结束收尾
         self._stop_capture()
-        # 旁路探针统一收尾（P1 起的 meminfo_sys / top_sys / netdev 等在这里登记）
-        self._finalize_probes()
 
-        # 结束会话
-        if self.current_session:
-            self.current_session.end_time = datetime.now().isoformat()
-            # 只有采到数据才保存
-            if self.current_session.samples:
-                self.model.add_session(self.current_session)
-                # 刷新最终统计
-                self._refresh_stats(final=True)
-                n = len(self.current_session.samples)
-                if self._auto_save_on_stop and \
-                        self._auto_save_artifacts(self.current_session):
-                    show_toast(self.view, "性能指标采集完成")
-                else:
-                    show_toast(self.view, "性能指标采集完成")
-                # 消息中心：采集完成留痕（纯新增信号）
-                self.perf_finished.emit(n)
-                # 不再自动弹「性能劣化告警」：基线多起来后对比容易误报，
-                # 劣化情况统一看报告里的「基线对比」页（2026-10-30 用户要求）
-            self.current_session = None
-            # 每轮采集结束后按设置自动清理超期会话（默认关闭；候选过多时提示手动清理）
-            self._maybe_auto_prune()
+        # 探针刷新定时器先停掉，探针本体交给后台线程统一收尾（wait + CSV 落盘）
+        for timer in dict(getattr(self, "_probe_timers", {}) or {}).values():
+            try:
+                timer.stop()
+            except Exception:
+                pass
+        self._probe_timers = {}
+        probes = dict(getattr(self, "_probes", None) or {})
+        self._probes = {}
+
+        session = self.current_session
+        # 立刻置空：迟到的 sample_ready 会因没有 current_session 被忽略，
+        # 避免后台序列化会话时还有样本追加
+        self.current_session = None
+        auto_save = self._auto_save_on_stop
         self._auto_save_on_stop = False
 
+        self._stop_thread = threading.Thread(
+            target=self._finalize_stop_async,
+            args=(session, perf_worker, voice_worker, scenario_worker,
+                  probes, auto_save),
+            name="perf-stop-finalize",
+            daemon=True,
+        )
+        self._stop_thread.start()
+
+    def _finalize_stop_async(self, session, perf_worker, voice_worker,
+                             scenario_worker, probes, auto_save):
+        """后台线程执行停止收尾：等 worker/探针、CSV/JSON 落盘、统计计算。"""
+        result = {
+            "session": session,
+            "stats": None,
+            "auto_save_failed": False,
+            "auto_save_error": "",
+            "error": "",
+        }
+        try:
+            for worker, timeout in ((perf_worker, 2000),
+                                    (voice_worker, 3000),
+                                    (scenario_worker, 2000)):
+                if worker is None:
+                    continue
+                try:
+                    worker.wait(timeout)
+                except Exception:
+                    logger.debug("等待性能 worker 退出失败", exc_info=True)
+
+            # 探针统一收尾：stop/wait + 写 CSV，全部在后台线程执行
+            self._finalize_probes(session=session, probes=probes)
+
+            if session is not None:
+                session.end_time = datetime.now().isoformat()
+                if session.samples:
+                    self.model.add_session(session)
+                    result["stats"] = session.get_stats()
+                    if auto_save:
+                        ok = self._auto_save_artifacts(session, show_error=False)
+                        if not ok:
+                            result["auto_save_failed"] = True
+                            result["auto_save_error"] = getattr(
+                                self, "_last_auto_save_error", "")
+                        else:
+                            result["auto_save_log"] = getattr(
+                                self, "_last_auto_save_log", "")
+        except Exception as e:                       # noqa: BLE001 - 收尾失败也要恢复界面
+            logger.exception("性能停止收尾失败")
+            result["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            try:
+                self.stop_finished.emit(result)
+            except Exception:
+                pass
+
+    def _on_stop_finished(self, result):
+        """主线程：后台停止收尾完成，刷新统计并恢复空闲。"""
+        if not isinstance(result, dict):
+            result = {}
+        self._stopping = False
+        self._stop_thread = None
+        session = result.get("session")
+        try:
+            stats = result.get("stats")
+            if stats:
+                self.view.update_stats(stats)
+            self.view.set_remaining(None)
+        except Exception:
+            logger.debug("停止后刷新统计失败", exc_info=True)
+
+        if result.get("auto_save_failed"):
+            ErrorDialog.show_error(
+                self.view, "自动保存失败",
+                result.get("auto_save_error") or "性能报告/数据自动保存失败，详见日志",
+            )
+        elif result.get("auto_save_log"):
+            self.log_emitted.emit(result["auto_save_log"])
+
+        if session is not None and getattr(session, "samples", None):
+            n = len(session.samples)
+            show_toast(self.view, "性能指标采集完成")
+            self.perf_finished.emit(n)
+
+        if self._stop_play_sound:
+            self._stop_play_sound = False
+            play_finished_sound()
+
         self.view.set_state(self.view.STATE_IDLE)
+        # 每轮采集结束后按设置自动清理超期会话（默认关闭；候选过多时提示手动清理）
+        self._maybe_auto_prune()
 
     def shutdown(self):
         """应用退出前收尾：中断在途的录屏 / 堆转储 / 内存明细 / 截图，停止抓包与探针。
@@ -748,6 +850,13 @@ class PerfController(QObject):
         没有 adb 子进程（screenrecord / dumpheap / cat smaps / screencap / tcpdump）
         滞留，设备端临时文件（hprof）也会清掉。在途产物一律丢弃。
         """
+        # 若正处于后台停止收尾，先等它把会话落盘，避免退出时数据只写了一半
+        stop_thread = getattr(self, "_stop_thread", None)
+        if stop_thread is not None and stop_thread.is_alive():
+            try:
+                stop_thread.join(timeout=15)
+            except Exception:
+                pass
         for _stop in (self._stop_record_loop, self._stop_hprof_loop,
                       self._stop_smaps_loop, self._stop_screenshot_loop):
             try:
@@ -889,26 +998,31 @@ class PerfController(QObject):
         except Exception as e:
             logger.warning("[Perf] 刷新探针 %s 卡片失败: %s", probe.key, e)
 
-    def _finalize_probes(self):
+    def _finalize_probes(self, session=None, probes=None):
         """统一收尾所有旁路探针（`_probes`，P1 起登记）。
 
         顺序很关键：**先全部 stop**（发停止信号），**再统一 wait**（等落盘）——
         逐个 stop+wait 会出现"停 A 时 A 还在写文件，B 已经在抢同一个 adb 通道"。
-        探针机制还没落地时 `_probes` 为空，这个函数是零成本空转。
+        传入 session/probes 时由调用方（异步停止收尾线程）负责摘取；
+        不传时保持原同步语义（应用退出 shutdown 用）。
         """
-        for key, timer in dict(getattr(self, "_probe_timers", {}) or {}).items():
-            try:
-                timer.stop()
-            except Exception:
-                pass
-        self._probe_timers = {}
+        if probes is None:
+            for key, timer in dict(getattr(self, "_probe_timers", {}) or {}).items():
+                try:
+                    timer.stop()
+                except Exception:
+                    pass
+            self._probe_timers = {}
+            probes = dict(getattr(self, "_probes", None) or {})
+            self._probes = {}
+            if session is None:
+                session = self.current_session
 
-        probes = dict(getattr(self, "_probes", None) or {})
         if not probes:
             return
 
         # 先把采集到的序列挂到会话上（报告要用），再停止
-        if self.current_session is not None:
+        if session is not None:
             for key, probe in probes.items():
                 try:
                     series = probe.samples()
@@ -917,25 +1031,25 @@ class PerfController(QObject):
                 if not series:
                     continue
                 if key == "sys_mem":
-                    self.current_session.sys_mem_samples = series
+                    session.sys_mem_samples = series
                 elif key == "sys_cpu":
-                    self.current_session.sys_cpu_samples = series
+                    session.sys_cpu_samples = series
                 elif key == "netdev":
-                    self.current_session.netdev_samples = series
+                    session.netdev_samples = series
                 elif key == "iotop":
-                    self.current_session.iotop_samples = series
+                    session.iotop_samples = series
                 elif key == "threads":
-                    self.current_session.thread_samples = series
+                    session.thread_samples = series
                     try:
                         # 完整排行（全部线程）单独带出来，报告不再从 Top N 样本里推
-                        self.current_session.thread_rank = probe.rank()
+                        session.thread_rank = probe.rank()
                     except Exception:
                         pass
                 elif key == "fps_display":
-                    self.current_session.fps_display_samples = series
+                    session.fps_display_samples = series
                     try:
                         # 逐条日志事件（百度同款统计口径）
-                        self.current_session.fps_events = probe.events()
+                        session.fps_events = probe.events()
                     except Exception:
                         pass
         for key, probe in probes.items():
@@ -947,17 +1061,15 @@ class PerfController(QObject):
             try:
                 probe.wait(timeout=15)
                 # 停止后再取一次事件：日志流可能还有最后几条没落库
-                if key == "fps_display" and self.current_session is not None:
+                if key == "fps_display" and session is not None:
                     try:
-                        self.current_session.fps_events = probe.events()
+                        session.fps_events = probe.events()
                     except Exception:
                         pass
                 if getattr(probe, "artifact", ""):
                     logger.info("[Perf] 探针 %s 产物：%s", key, probe.artifact)
             except Exception as e:
                 logger.warning("[Perf] 等待探针 %s 落盘失败: %s", key, e)
-        if hasattr(self, "_probes"):
-            self._probes.clear()
 
     def _on_clear_requested(self):
         """清空当前会话已采集的样本（视图已清卡片，控制器负责清数据）"""
@@ -1069,14 +1181,17 @@ class PerfController(QObject):
         )
 
 
-    def _auto_save_artifacts(self, session) -> bool:
+    def _auto_save_artifacts(self, session, show_error=True) -> bool:
         """采集自然结束后，把报告与数据自动写到「输出目录 / 设备号」。
 
         不弹文件对话框、不打开文件夹 —— 用户要的是「跑完就有文件，省得手动点
         生成报告/导出，也不会忘了点」（2026-11-01）。返回是否成功。
+        show_error=False 用于后台线程调用：不直接碰弹窗，错误信息留给主线程展示。
         """
         if session is None or not session.samples:
             return False
+        self._last_auto_save_error = ""
+        self._last_auto_save_log = ""
         try:
             from utils.perf_report import PerfReportGenerator
             folder = self._device_export_dir()
@@ -1087,12 +1202,15 @@ class PerfController(QObject):
                 session.app_package, session.metrics)
             PerfReportGenerator.generate(session, html, baseline=baseline)
             self._write_session_csv(session, csv_path)
-            self.log_emitted.emit(f"[性能] 报告与数据已保存：{html}、{csv_path}")
+            # 后台线程不直接 emit 信号到界面：留给主线程回调统一发日志
+            self._last_auto_save_log = f"[性能] 报告与数据已保存：{html}、{csv_path}"
             return True
         except Exception as e:                       # noqa: BLE001 - 自动保存失败不致命
+            self._last_auto_save_error = f"{type(e).__name__}: {e}"
             logger.exception("自动保存报告/数据失败")
-            ErrorDialog.show_error(
-                self.view, "自动保存失败", f"{type(e).__name__}: {e}")
+            if show_error:
+                ErrorDialog.show_error(
+                    self.view, "自动保存失败", self._last_auto_save_error)
             return False
 
     def prune_sessions(self, days, progress=None) -> dict:
@@ -1100,7 +1218,7 @@ class PerfController(QObject):
 
         采集进行中直接拒绝：此时 current_session 还在内存里，清理会和收尾写盘打架。
         """
-        if self.current_session is not None:
+        if self.current_session is not None or self._stopping:
             return {"error": "性能采集进行中，请先停止采集", "archived": 0}
         from utils.settings import Settings
         return self.model.prune_older_than(
@@ -1146,7 +1264,7 @@ class PerfController(QObject):
             f"[性能] 已达到预设监控时长（{minutes} 分钟），自动停止采集")
         show_toast(self.view, f"已达到监控时长（{minutes} 分钟），自动停止")
         self._auto_save_on_stop = True
-        self._on_stop()
+        self._on_stop(play_sound=True)
 
     # ------------------------------------------------------------------
     # 堆转储 / 抓包（性能检测页工具卡片）
@@ -1539,12 +1657,13 @@ class PerfController(QObject):
         # 不立即录：等一个完整间隔
         self._record_loop_timer.start(int(self.view.get_record_interval() * 1000))
 
-    def _stop_record_loop(self):
+    def _stop_record_loop(self, async_cleanup=False):
         """停掉录屏循环；**正在录的那一段也一并中断**。
 
         只停 QTimer 的话，一段最长 180 秒的 screenrecord 会继续跑完并 pull 回来，
         停止监控后还会多出一个文件、占用设备临时空间。这里主动 kill 本地 adb
         客户端，并在设备侧按文件名精确杀掉对应的 screenrecord（不影响别的录屏）。
+        async_cleanup=True 时远端 pkill 放后台线程，避免停止监控时阻塞 UI。
         """
         if self._record_loop_timer is not None:
             self._record_loop_timer.stop()
@@ -1562,17 +1681,28 @@ class PerfController(QObject):
         # 用本次的文件名精确 pkill，避免误杀其它录屏
         remote = self._record_remote
         if remote:
-            try:
-                import subprocess
-                import sys as _sys
-                from utils.adb_path import get_adb_path
-                flags = subprocess.CREATE_NO_WINDOW if _sys.platform == "win32" else 0
-                subprocess.run(
-                    [get_adb_path(), "-s", self.device_service.serial, "shell",
-                     "pkill", "-f", f"screenrecord.*{os.path.basename(remote)}"],
-                    capture_output=True, timeout=10, creationflags=flags)
-            except Exception:
-                pass
+            import subprocess
+            import sys as _sys
+            from utils.adb_path import get_adb_path
+            serial = self.device_service.serial
+            pattern = f"screenrecord.*{os.path.basename(remote)}"
+
+            def _pkill_remote():
+                try:
+                    flags = subprocess.CREATE_NO_WINDOW if _sys.platform == "win32" else 0
+                    subprocess.run(
+                        [get_adb_path(), "-s", serial, "shell",
+                         "pkill", "-f", pattern],
+                        capture_output=True, timeout=10, creationflags=flags)
+                except Exception:
+                    pass
+
+            if async_cleanup:
+                threading.Thread(target=_pkill_remote,
+                                 name="perf-stop-record-pkill",
+                                 daemon=True).start()
+            else:
+                _pkill_remote()
 
     def _record_now(self):
         """录一段屏幕视频（后台线程，防重入）。
@@ -2151,7 +2281,7 @@ class PerfController(QObject):
         if self.view.get_state() != self.view.STATE_SCENARIO:
             return
         self._auto_save_on_stop = True
-        self._on_stop()
+        self._on_stop(play_sound=True)
         # _on_stop 会先弹「性能指标采集完成」，这里只在失败/中断时补一句结果；
         # 成功时不要再用结果文案盖掉完成提示。
         if not ok:
@@ -2160,7 +2290,7 @@ class PerfController(QObject):
     def _on_scenario_finished(self):
         """场景化执行完成，停止采集"""
         if self.view.get_state() == self.view.STATE_SCENARIO:
-            self._on_stop()
+            self._on_stop(play_sound=True)
             show_toast(self.view, "场景化测试完成")
 
     # ------------------------------------------------------------------

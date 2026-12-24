@@ -1,7 +1,6 @@
 # views/perf_view.py
 """性能检测主视图"""
 import os
-import time
 import logging
 
 from PyQt6.QtWidgets import (
@@ -373,15 +372,10 @@ class PerfView(QWidget):
     STATE_IDLE = 'idle'
     STATE_RUNNING = 'running'
     STATE_SCENARIO = 'scenario'
-    # 停止中：点「停止」到回到「开始」之间的过渡态。
-    # 控制器的停止是同步阻塞的（worker.wait / 探针收尾 / 写文件），直接跳回
-    # 「开始」会让人以为按钮没生效，所以插入这个状态并强制停留一段时间。
+    # 停止中：点「停止」/自动结束到后台收尾完成前的过渡态。
+    # 收尾（等待线程、探针落盘、会话保存）全部在后台线程执行，按钮禁用，
+    # 避免收尾期间并发启动新采集。
     STATE_STOPPING = 'stopping'
-
-    # 「停止中」最少停留时长（毫秒）：用户要求至少 2 秒
-    _STOPPING_MIN_MS = 2000
-    # 兜底上限：万一控制器异常没把状态切回空闲，也不能永远卡在「停止中」
-    _STOPPING_MAX_MS = 15000
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -391,16 +385,6 @@ class PerfView(QWidget):
         self._state = self.STATE_IDLE
         # 采集倒计时（秒）；None = 不显示。用于「采集中 · 剩余 mm:ss」
         self._remaining_seconds = None
-        # 「停止中」计时：deadline 是"最早可以回空闲"的时刻；pending 表示
-        # 控制器那边的收尾工作已经做完了，只等最短停留时间到点
-        self._stop_deadline = 0.0
-        self._stop_pending = False
-        self._stop_timer = QTimer(self)
-        self._stop_timer.setSingleShot(True)
-        self._stop_timer.timeout.connect(self._maybe_leave_stopping)
-        self._stop_guard = QTimer(self)
-        self._stop_guard.setSingleShot(True)
-        self._stop_guard.timeout.connect(self._force_leave_stopping)
         self._suite_model = None
         self._project_model = None
         self._shown_once = False  # 是否已显示过（视口宽度显示前不可信）
@@ -773,62 +757,19 @@ class PerfView(QWidget):
         return self._state
 
     def set_state(self, state):
-        # 「运行 → 空闲」不直接生效：中间插一层「停止中」，至少停 _STOPPING_MIN_MS
-        # 才回到「开始」。两条路径都会走到这里：
-        #   ① 用户点停止：按钮先切成「停止中」（见 _on_run_btn_clicked），
-        #      控制器收尾完再调 set_state(IDLE) → 这里只负责"收尾已完成"的标记；
-        #   ② 自动停止（到时长 / 场景化跑完）：这里补上「停止中」这一跳。
-        if state == self.STATE_IDLE:
-            if self._state in (self.STATE_RUNNING, self.STATE_SCENARIO):
-                self._enter_stopping()
-                self._stop_pending = True
-                self._maybe_leave_stopping()
-                return
-            if self._state == self.STATE_STOPPING:
-                self._stop_pending = True
-                self._maybe_leave_stopping()
-                return
+        # 状态切换直接生效；「停止中」的停留时长由控制器后台收尾是否完成决定
         self._state = state
         self._apply_state()
 
     def _enter_stopping(self):
-        """切到「停止中」：立刻改按钮观感，并起最短停留 + 兜底两个计时器。"""
+        """切到「停止中」：立刻禁用按钮并刷新状态文案。"""
         if self._state == self.STATE_STOPPING:
             return
-        self._stop_pending = False
-        self._stop_deadline = time.monotonic() + self._STOPPING_MIN_MS / 1000.0
         self._state = self.STATE_STOPPING
         self._apply_state()
-        # 必须强制重绘一次：紧接着的停止是同步阻塞的（等 worker、收探针、落盘），
-        # 不在这里刷一下，事件循环被占住的整段时间里按钮还是旧样子 —— 点了像没反应
+        # 立即重绘一次，保证点击后马上能看到「停止中」反馈
         self.start_btn.repaint()
         self.status_info.repaint()
-        self._stop_timer.start(self._STOPPING_MIN_MS)
-        self._stop_guard.start(self._STOPPING_MAX_MS)
-
-    def _maybe_leave_stopping(self):
-        """收尾已完成且已过最短停留时间 → 真正回到空闲。"""
-        if self._state != self.STATE_STOPPING or not self._stop_pending:
-            return
-        remain = self._stop_deadline - time.monotonic()
-        if remain > 0:
-            # 还没停够最短时长，把剩余时间再排一次
-            self._stop_timer.start(int(remain * 1000) + 20)
-            return
-        self._stop_guard.stop()
-        self._stop_pending = False
-        self._state = self.STATE_IDLE
-        self._apply_state()
-
-    def _force_leave_stopping(self):
-        """兜底：控制器异常没回空闲时也要还原界面，不能永久卡在「停止中」。"""
-        if self._state != self.STATE_STOPPING:
-            return
-        logger.warning("停止中超过 %d ms 仍未收到空闲状态，强制还原界面",
-                       self._STOPPING_MAX_MS)
-        self._stop_pending = True
-        self._stop_deadline = 0.0
-        self._maybe_leave_stopping()
 
     def _check_state(self):
         # 用「应用列表是否真的加载成功」判断，而不是比对占位文案 —— 否则改一句
@@ -1271,6 +1212,8 @@ class PerfView(QWidget):
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # 隐藏纵向滚动条但保留滚动能力（滚轮/触控板仍可上下滚动）
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 背景色由 apply_theme 统一设置
         pass
 
@@ -2222,8 +2165,7 @@ class PerfView(QWidget):
         elif self._state == self.STATE_STOPPING:
             return                      # 收尾中，忽略连点
         else:
-            # 先切「停止中」再发信号：控制器是同步收尾的（等 worker、收探针、
-            # 落盘），等它返回再切就等于没切
+            # 先切「停止中」再发信号；收尾在后台线程执行，完成后控制器切回空闲
             self._enter_stopping()
             self.stop_requested.emit()
 
