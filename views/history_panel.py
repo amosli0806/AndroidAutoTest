@@ -25,10 +25,12 @@ KIND_COLOR = {"add": "#0F8A4F", "del": "#C0392B", "mod": "#B26B00"}
 KIND_MARK = {"add": "＋", "del": "－", "mod": "～"}
 
 
-def _palette() -> dict:
+def _palette(theme_mode=None) -> dict:
     try:
         from utils.settings import THEME_MODE_DARK, Settings
-        dark = Settings.get_theme_mode() == THEME_MODE_DARK
+        if theme_mode is None:
+            theme_mode = Settings.get_theme_mode()
+        dark = theme_mode == THEME_MODE_DARK
     except Exception:
         dark = False
     if dark:
@@ -53,9 +55,6 @@ class HistoryPanel(QWidget):
         self._pal = _palette()
         self._groups: List[dict] = []
 
-        pal = self._pal
-        self.setStyleSheet(f"#HistoryPanel{{background:{pal['bg']};}}")
-
         root = QVBoxLayout(self)
         # 四边统一 10：12/6/8 那版偏贴边、22 太空，14 仍嫌松（三轮反馈收敛到这里）。
         # 面板高度只有 200 多，留白越小越能把空间让给时间线和差异区。
@@ -65,18 +64,13 @@ class HistoryPanel(QWidget):
         # ---------- 标题行 ----------
         head = QHBoxLayout()
         head.setSpacing(10)
-        title = QLabel("历史记录")
-        title.setStyleSheet(f"font-size:13px;font-weight:600;color:{pal['text']};")
-        head.addWidget(title)
+        self._title = QLabel("历史记录")
+        head.addWidget(self._title)
         self._summary = QLabel("")
-        self._summary.setStyleSheet(f"font-size:10.5px;color:{pal['muted']};")
         head.addWidget(self._summary)
         head.addStretch(1)
         self._collapse_btn = QPushButton("收起 ▾")
         self._collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._collapse_btn.setStyleSheet(
-            f"QPushButton{{background:transparent;border:none;color:{pal['muted']};"
-            f"font-size:10.5px;padding:2px 4px;}}")
         self._collapse_btn.clicked.connect(self.collapse_requested.emit)
         head.addWidget(self._collapse_btn)
         root.addLayout(head)
@@ -92,16 +86,6 @@ class HistoryPanel(QWidget):
         self._list.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setTextElideMode(Qt.TextElideMode.ElideRight)
-        self._list.setStyleSheet(
-            f"QListWidget{{background:{pal['side']};border:1px solid {pal['line']};"
-            f"border-radius:5px;outline:none;font-size:11.5px;color:{pal['text']};}}"
-            f"QListWidget::item{{padding:5px 8px;border-radius:4px;margin:1px 2px;}}"
-            f"QListWidget::item:selected{{background:{pal['sel']};color:{pal['sel_fg']};}}"
-            f"QListWidget::item:hover{{background:{pal['sel']};}}"
-            "QScrollBar:vertical{width:6px;background:transparent;}"
-            f"QScrollBar::handle:vertical{{background:{pal['muted']};border-radius:3px;"
-            "min-height:20px;}"
-            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;}")
         self._list.currentRowChanged.connect(self._on_select)
         body.addWidget(self._list)
 
@@ -109,13 +93,6 @@ class HistoryPanel(QWidget):
         # 会以为「历史没在记」—— 其实快照已经写进去了（2026-11-21 实测反馈）
         self._model.snapshot_ready.connect(self._on_snapshot_ready)
         self._diff = QTextBrowser()
-        self._diff.setStyleSheet(
-            f"QTextBrowser{{background:{pal['side']};border:1px solid {pal['line']};"
-            f"border-radius:5px;padding:6px 10px;font-size:11.5px;color:{pal['text']};}}"
-            "QScrollBar:vertical{width:6px;background:transparent;}"
-            f"QScrollBar::handle:vertical{{background:{pal['muted']};border-radius:3px;"
-            "min-height:20px;}"
-            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;}")
         body.addWidget(self._diff, 1)
         root.addLayout(body, 1)
 
@@ -136,20 +113,62 @@ class HistoryPanel(QWidget):
 
         self._mark_btn = QPushButton("打标记")
         self._mark_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._mark_btn.setStyleSheet(
-            f"QPushButton{{background:{pal['btn']};border:none;border-radius:4px;"
-            f"padding:5px 12px;font-size:11.5px;color:{pal['btn_fg']};}}"
-            f"QPushButton:hover{{background:{pal['sel']};}}")
         self._mark_btn.clicked.connect(self._on_mark)
         foot.addWidget(self._mark_btn)
         foot.addStretch(1)
 
         self._hint = QLabel("恢复前会自动先把当前状态存一份")
-        self._hint.setStyleSheet(f"font-size:10px;color:{pal['muted']};")
         foot.addWidget(self._hint)
         root.addLayout(foot)
 
+        self._apply_theme_styles()
         self.refresh()
+
+    def apply_theme(self, theme_mode=None):
+        """跟随全局主题刷新配色（深浅切换时由 MainWindow 调用）。"""
+        self._pal = _palette(theme_mode)
+        self._apply_theme_styles()
+        # 已渲染的差异 HTML 里带着旧配色，按当前选中项重绘
+        snap = self._selected_snapshot()
+        if snap is not None:
+            self._render_diff(snap)
+        elif not self._groups:
+            self._diff.setHtml(
+                f"<p style='color:{self._pal['muted']}'>"
+                "还没有历史记录。修改任意用例后会自动保存，你随时能回到之前的状态。</p>")
+
+    def _apply_theme_styles(self):
+        pal = self._pal
+        self.setStyleSheet(f"#HistoryPanel{{background:{pal['bg']};}}")
+        self._title.setStyleSheet(
+            f"font-size:13px;font-weight:600;color:{pal['text']};")
+        self._summary.setStyleSheet(
+            f"font-size:10.5px;color:{pal['muted']};")
+        self._collapse_btn.setStyleSheet(
+            f"QPushButton{{background:transparent;border:none;color:{pal['muted']};"
+            f"font-size:10.5px;padding:2px 4px;}}")
+        self._list.setStyleSheet(
+            f"QListWidget{{background:{pal['side']};border:1px solid {pal['line']};"
+            f"border-radius:5px;outline:none;font-size:11.5px;color:{pal['text']};}}"
+            f"QListWidget::item{{padding:5px 8px;border-radius:4px;margin:1px 2px;}}"
+            f"QListWidget::item:selected{{background:{pal['sel']};color:{pal['sel_fg']};}}"
+            f"QListWidget::item:hover{{background:{pal['sel']};}}"
+            "QScrollBar:vertical{width:6px;background:transparent;}"
+            f"QScrollBar::handle:vertical{{background:{pal['muted']};border-radius:3px;"
+            "min-height:20px;}"
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;}")
+        self._diff.setStyleSheet(
+            f"QTextBrowser{{background:{pal['side']};border:1px solid {pal['line']};"
+            f"border-radius:5px;padding:6px 10px;font-size:11.5px;color:{pal['text']};}}"
+            "QScrollBar:vertical{width:6px;background:transparent;}"
+            f"QScrollBar::handle:vertical{{background:{pal['muted']};border-radius:3px;"
+            "min-height:20px;}"
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;}")
+        self._mark_btn.setStyleSheet(
+            f"QPushButton{{background:{pal['btn']};border:none;border-radius:4px;"
+            f"padding:5px 12px;font-size:11.5px;color:{pal['btn_fg']};}}"
+            f"QPushButton:hover{{background:{pal['sel']};}}")
+        self._hint.setStyleSheet(f"font-size:10px;color:{pal['muted']};")
 
     # ---------- 数据 ----------
     def refresh(self):

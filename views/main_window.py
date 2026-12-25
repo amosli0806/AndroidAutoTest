@@ -2105,6 +2105,11 @@ class MainWindow(QMainWindow):
                                                 has_wallpaper)
                 except Exception as e:
                     print(f"[apply_theme] perf_view 报错: {e}")
+            if self._history_panel is not None:
+                try:
+                    self._history_panel.apply_theme(theme_mode)
+                except Exception as e:
+                    print(f"[apply_theme] history_panel 报错: {e}")
             return
 
         # ---------- 亮色主题（保持原有不透明样式） ----------
@@ -2397,6 +2402,11 @@ class MainWindow(QMainWindow):
                 self._perf_view.apply_theme(mode if theme_mode == THEME_MODE_DARK else ThemeMode.LIGHT, has_wallpaper)
             except Exception as e:
                 print(f"[apply_theme] perf_view 报错: {e}")
+        if self._history_panel is not None:
+            try:
+                self._history_panel.apply_theme(theme_mode)
+            except Exception as e:
+                print(f"[apply_theme] history_panel 报错: {e}")
 
 
     def register_sub_view(self, view):
