@@ -14,6 +14,9 @@
 
 命中规则不在这里，在 utils/ui_tree.py —— 与录制反查共用同一份。
 """
+import queue
+import threading
+
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
                              QPushButton, QFrame, QApplication, QCheckBox,
                              QWidget, QProgressBar)
@@ -104,6 +107,10 @@ class ElementPickDialog(QDialog):
         self._hit = None             # 当前命中节点 info
         self._loading = False        # 正在截图 + dump（防连点重入）
         self._pick_x = self._pick_y = 0
+        self._load_queue = None
+        self._load_poll_timer = QTimer(self)
+        self._load_poll_timer.setInterval(30)
+        self._load_poll_timer.timeout.connect(self._poll_load_result)
 
         self._setup_ui()
         self._apply_theme()
@@ -235,11 +242,10 @@ class ElementPickDialog(QDialog):
     def _reload(self):
         """重新截图 + 读取层级（各一次）。
 
-        两点必须注意：
-        1. 截图和 dump 都是**同步阻塞**的（车机能到十几秒），期间事件循环不转，
-           所以要在阻塞前先重绘一次，让加载遮罩真正显示出来。
-        2. 光靠置灰挡不住连点 —— 点击事件会排在消息循环里，等这轮结束依次触发。
-           所以再加 _loading 重入保护，第二次进来直接返回。
+        截图和 dump 都是阻塞的（车机能到十几秒），放到后台线程做，主线程继续跑
+        事件循环——加载进度条的忙碌动画必须靠事件循环驱动，同步阻塞时只会停在
+        第一帧，看起来就是「加载条不动」。后台线程只碰设备 IO 和 XML，不碰 Qt 控件，
+        结果通过队列交回主线程处理；关闭对话框后定时器停止，后台结果直接丢弃。
         """
         if self._loading:
             return
@@ -248,17 +254,80 @@ class ElementPickDialog(QDialog):
         self.ok_btn.setEnabled(False)
         self._set_hint("正在读取设备画面…")
         self._show_loading()
-        self.refresh_btn.repaint()
-        QApplication.processEvents()          # 先让加载遮罩画出来，再去干阻塞的活
+        result_queue = queue.Queue()
+        self._load_queue = result_queue
+        threading.Thread(target=self._load_worker, args=(result_queue,),
+                         daemon=True).start()
+        self._load_poll_timer.start()
+
+    def _load_worker(self, result_queue):
+        """后台线程：设备截图 + 层级 dump，不访问任何 Qt 控件。"""
+        device_service = self.device_service
+        if device_service is None or getattr(device_service, 'device', None) is None:
+            result_queue.put(("no_device", None, None))
+            return
         try:
-            self._load_screen_and_hierarchy()
-        except Exception as e:                # 兜底：任何异常都不能让按钮永久灰掉
+            image = device_service.device.screenshot()
+            image = image.convert("RGBA")
+        except Exception as e:
+            result_queue.put(("screenshot_error", str(e), None))
+            return
+        try:
+            xml_str = device_service.dump_ui_xml()
+            root = parse_xml(xml_str) if xml_str else None
+        except Exception:
+            root = None
+        result_queue.put(("ok", image, root))
+
+    def _poll_load_result(self):
+        result_queue = self._load_queue
+        if result_queue is None:
+            self._load_poll_timer.stop()
+            return
+        try:
+            kind, payload, root = result_queue.get_nowait()
+        except queue.Empty:
+            return
+        self._load_poll_timer.stop()
+        self._load_queue = None
+        self._apply_load_result(kind, payload, root)
+
+    def _apply_load_result(self, kind, payload, root):
+        self._loading = False
+        try:
+            if kind == "no_device":
+                self.pic.setEnabled(False)
+                self._set_hint("设备未连接，无法拾取", error=True)
+                return
+            if kind == "screenshot_error":
+                self._full = None
+                self._set_hint(f"截图失败：{payload}", error=True)
+                return
+            # 图片转换放回主线程：QPixmap 只能在 GUI 线程创建
+            try:
+                raw = payload.tobytes("raw", "RGBA")
+                qimg = QImage(raw, payload.width, payload.height,
+                              QImage.Format.Format_RGBA8888)
+                self._full = QPixmap.fromImage(qimg)
+            except Exception as e:
+                self._full = None
+                self._set_hint(f"截图失败：{e}", error=True)
+                return
+            self._root = root
+            self._apply_loaded_screen()
+        except Exception as e:
             self._set_hint(f"读取画面失败：{e}", error=True)
         finally:
-            self._loading = False
-            self._hide_loading()              # 内容已就绪/已给出错误，整窗一次性呈现
+            self._hide_loading()
             self.refresh_btn.setEnabled(True)
             self.ok_btn.setEnabled(bool(self._hit))
+
+    def done(self, result):
+        # 关闭对话框时停掉轮询；后台 daemon 线程跑完后结果直接丢弃
+        if self._load_poll_timer.isActive():
+            self._load_poll_timer.stop()
+        self._load_queue = None
+        super().done(result)
 
     def _available_rect(self):
         """当前屏幕的可用区域（已扣掉任务栏）。"""
@@ -292,39 +361,16 @@ class ElementPickDialog(QDialog):
         y = avail.y() + max(0, (avail.height() - h - dh) // 2)
         self.move(x, y)
 
-    def _load_screen_and_hierarchy(self):
-        """真正的加载：截图 → 缩放显示 → dump 层级 → 校验尺寸。"""
-        if self.device_service is None or getattr(self.device_service, 'device', None) is None:
-            self._set_hint("设备未连接，无法拾取", error=True)
-            self.pic.setEnabled(False)
+    def _apply_loaded_screen(self):
+        """把后台读到的截图与层级应用到界面（主线程）。"""
+        if self._full is None:
             return
-
-        self.pic.update()
-
-        # 截图
-        try:
-            img = self.device_service.device.screenshot()
-            img = img.convert("RGBA")
-            qimg = QImage(img.tobytes("raw", "RGBA"), img.width, img.height,
-                          QImage.Format.Format_RGBA8888)
-            self._full = QPixmap.fromImage(qimg)
-        except Exception as e:
-            self._full = None
-            self._set_hint(f"截图失败：{e}", error=True)
-            return
-
+        self.pic.setEnabled(True)
         scaled = self._full.scaled(
             *self._fit_image_size(),
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation)
         self._scale = self._full.width() / max(1, scaled.width())
-
-        # 层级（一次）。图片先不挂到界面：等 dump 也完成后再一起呈现，
-        # 避免加载过程中窗口被图片撑大、出现第二次尺寸跳动。
-        try:
-            self._root = parse_xml(self.device_service.dump_ui_xml())
-        except Exception:
-            self._root = None
 
         self._hit = None
         self.loc_label.setText("定位方式：—")

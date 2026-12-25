@@ -1,17 +1,26 @@
 # views/dialogs/update_progress_dialog.py
 """下载并解压更新包的进度对话框。
 
-后台 QThread 里跑 services.update_service.install_prepare()，本对话框只负责显示进度与
+后台线程里跑 services.update_service.install_prepare()，本对话框只负责显示进度与
 取消；结果（暂存目录 / 错误原因）通过属性回传，安装决策留给 main.py。刻意不在这里碰
 安装目录的逻辑，方便离屏单独验证。
+
+取消/关闭时后台线程可能还卡在网络请求里，不能同步等待它退出，也不能让 Qt 带着运行中的
+线程销毁对象（会直接 abort）。所以用 Python daemon 线程 + 独立 QObject 信号，
+对话框取消后立即关闭并断开信号，后台线程拿到 cancel 标记后在下一个检查点自行收尾。
 """
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+import threading
+
+from PyQt6.QtCore import Qt, QObject, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton
 )
 
 from utils.settings import Settings, THEME_MODE_DARK
+
+# 持有仍在收尾的后台 worker，避免对话框销毁后被回收；线程结束后自行移除
+_ACTIVE_PREPARE_WORKERS = set()
 
 _STAGE_TEXT = {
     "download": "正在下载更新包…",
@@ -20,7 +29,7 @@ _STAGE_TEXT = {
 }
 
 
-class _PrepareWorker(QThread):
+class _PrepareWorker(QObject):
     """后台把更新包下好、校验、解压好（绝不碰界面）。"""
 
     stage_changed = pyqtSignal(str)
@@ -28,27 +37,47 @@ class _PrepareWorker(QThread):
     done = pyqtSignal(str)                # 暂存目录
     failed = pyqtSignal(str)
 
-    def __init__(self, info, parent=None):
-        super().__init__(parent)
+    def __init__(self, info):
+        super().__init__()
         self.info = info
         self._cancel = False
+        self._thread = None
 
     def cancel(self):
         self._cancel = True
 
-    def run(self):
+    def start(self):
+        _ACTIVE_PREPARE_WORKERS.add(self)
+        self._thread = threading.Thread(
+            target=self._run, name="update-prepare", daemon=True)
+        self._thread.start()
+
+    def _emit(self, signal, *args):
+        try:
+            signal.emit(*args)
+        except RuntimeError:
+            # 对话框已关闭、信号对象被回收时忽略收尾通知
+            pass
+
+    def _run(self):
         from services import update_service as us
         try:
+            if self._cancel:
+                raise us.UpdateCancelled("已取消")
             staging = us.install_prepare(
                 self.info,
-                progress=lambda cur, total: self.progressed.emit(cur, total),
+                progress=lambda cur, total: self._emit(self.progressed, cur, total),
                 cancel=lambda: self._cancel,
-                on_stage=lambda s: self.stage_changed.emit(s),
+                on_stage=lambda s: self._emit(self.stage_changed, s),
             )
+        except us.UpdateCancelled:
+            self._emit(self.failed, "已取消")
         except Exception as e:
-            self.failed.emit(f"{type(e).__name__}: {e}")
-            return
-        self.done.emit(staging)
+            self._emit(self.failed, f"{type(e).__name__}: {e}")
+        else:
+            self._emit(self.done, staging)
+        finally:
+            _ACTIVE_PREPARE_WORKERS.discard(self)
 
 
 class UpdateProgressDialog(QDialog):
@@ -168,7 +197,7 @@ class UpdateProgressDialog(QDialog):
     # ---------- 流程 ----------
     def exec_and_prepare(self) -> bool:
         """跑完整个「下载 + 解压」。返回 True = 更新包已就绪。"""
-        self._worker = _PrepareWorker(self.info, self)
+        self._worker = _PrepareWorker(self.info)
         self._worker.stage_changed.connect(self._on_stage)
         self._worker.progressed.connect(self._on_progress)
         self._worker.done.connect(self._on_done)
@@ -178,11 +207,15 @@ class UpdateProgressDialog(QDialog):
         return bool(self.staging)
 
     def _on_stage(self, stage: str):
+        if self.cancelled:
+            return
         self._stage = stage
         self.stage_label.setText(_STAGE_TEXT.get(stage, "正在准备…"))
         self.bar.setRange(0, 0)
 
     def _on_progress(self, cur: int, total: int):
+        if self.cancelled:
+            return
         if total <= 0:
             self.bar.setRange(0, 0)
             return
@@ -202,15 +235,22 @@ class UpdateProgressDialog(QDialog):
             self.hint.setText(f"已解压 {cur} / {total} 个文件")
 
     def _on_done(self, staging: str):
+        if self.cancelled:
+            self._finished = True
+            self.reject()
+            return
         self._finished = True
+        self._worker = None
         self.staging = staging
         self.accept()
 
     def _on_failed(self, message: str):
-        self._finished = True
         if self.cancelled:
+            self._finished = True
             self.reject()
             return
+        self._finished = True
+        self._worker = None
         self.error = message
         self.stage_label.setText("更新准备失败")
         self.bar.setRange(0, 100)
@@ -219,21 +259,35 @@ class UpdateProgressDialog(QDialog):
         self.cancel_btn.setText("关闭")
         self.cancel_btn.setEnabled(True)
 
+    def _cancel_prepare(self):
+        """通知后台线程取消，并立刻断开信号，不等网络请求返回。"""
+        self.cancelled = True
+        worker = self._worker
+        self._worker = None
+        if worker is None:
+            return
+        worker.cancel()
+        for sig, slot in (
+            (worker.stage_changed, self._on_stage),
+            (worker.progressed, self._on_progress),
+            (worker.done, self._on_done),
+            (worker.failed, self._on_failed),
+        ):
+            try:
+                sig.disconnect(slot)
+            except Exception:
+                pass
+
     def _on_cancel_clicked(self):
         if self._finished:
             self.reject()
             return
-        self.cancelled = True
-        self.cancel_btn.setEnabled(False)
-        self.stage_label.setText("正在取消…")
-        if self._worker is not None:
-            self._worker.cancel()
+        # 取消后立即关窗；后台 daemon 线程自行收尾，绝不在 GUI 线程等它退出
+        self._cancel_prepare()
         self.reject()
 
     def reject(self):
-        # 用户点取消 / 关窗 / Esc：让后台线程尽快停下再退出，别留下写到一半的文件
-        if not self._finished and self._worker is not None and self._worker.isRunning():
-            self.cancelled = True
-            self._worker.cancel()
-            self._worker.wait(5000)
+        # 用户点取消 / 关窗 / Esc：同上，断开信号后立即退出，避免 QObject/线程销毁竞态
+        if not self._finished and self._worker is not None:
+            self._cancel_prepare()
         super().reject()

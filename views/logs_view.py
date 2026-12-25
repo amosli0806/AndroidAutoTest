@@ -1,66 +1,21 @@
 # views/logs_view.py
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit, QPushButton,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit,
     QComboBox, QLineEdit
 )
-from PyQt6.QtCore import Qt, QRectF, QThread, pyqtSignal
+from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 from models.execution_model import ExecutionModel
 from utils.theme import ThemeMode
-from utils.settings import Settings
 from utils import log_colors
-from utils.toast import show_toast
-
-
-class AIAnalyzeWorker(QThread):
-    """后台跑 AI 失败分析，避免阻塞 UI 线程"""
-    one_ready = pyqtSignal(int, object)   # (failure_index, FailureSuggestion)
-    all_done = pyqtSignal(int, int)       # (成功数, 总数)
-
-    def __init__(self, contexts, parent=None):
-        super().__init__(parent)
-        self.contexts = contexts
-
-    def run(self):
-        from services.ai_service import AIService
-        service = AIService()
-        ok = 0
-        for i, ctx in enumerate(self.contexts):
-            if ctx.ai_suggestion is not None:
-                # 已经分析过，不重复请求
-                ok += 1
-                continue
-            try:
-                suggestion = service.analyze_failure(
-                    step={
-                        "type": ctx.step_type,
-                        "name": ctx.step_name,
-                        "params": ctx.step_params,
-                    },
-                    prev_steps=ctx.prev_steps,
-                    error_msg=ctx.error_msg,
-                    screenshot_path=ctx.screenshot_path,
-                )
-            except Exception:
-                suggestion = None
-            if suggestion is not None:
-                ctx.ai_suggestion = suggestion
-                ok += 1
-                self.one_ready.emit(i, suggestion)
-        self.all_done.emit(ok, len(self.contexts))
 
 
 class LogsView(QWidget):
-    # AI 失败分析收尾：(成功归因数, 失败总数)。
-    # 视图只负责报事件，不直接碰消息中心 —— 由 main.py 接到 NotificationController
-    ai_analysis_done = pyqtSignal(int, int)
-
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("LogsView")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.model = None
-        self._ai_worker = None
         self._dark = False
         self.setup_ui()
 
@@ -77,50 +32,13 @@ class LogsView(QWidget):
             self.donut.set_text_color("#eeeeee")
         else:
             self.donut.set_text_color("#323232")
-        # AI 按钮配色（是否高亮取决于 AI 是否启用）
-        self._apply_ai_style(theme_mode == ThemeMode.DARK)
-
-    def _apply_ai_style(self, dark: bool):
-        """AI 按钮常驻样式：已启用 AI → 紫色高亮；未启用 → 置灰。"""
-        if Settings.is_ai_ready():
-            disabled = "#555" if dark else "#b0b0b0"
-            disabled_text = "#999" if dark else "#e0e0e0"
-            self.ai_btn.setStyleSheet(f"""
-                QPushButton#aiAnalyzeBtn {{
-                    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {"#4C8DFF" if dark else "#4989F8"}, stop:1 {"#3B78F5" if dark else "#2563EB"});
-                    color: #ffffff;
-                    border: 1px solid {"#2F6BE0" if dark else "#1D4FD7"};
-                    border-radius: 6px;
-                    font-weight: 500;
-                    padding: 0 14px;
-                }}
-                QPushButton#aiAnalyzeBtn:hover {{ background: {"#5C99FF" if dark else "#2F6EEF"}; }}
-                QPushButton#aiAnalyzeBtn:pressed {{ background: {"#2F6BE0" if dark else "#1D4FD7"}; }}
-                QPushButton#aiAnalyzeBtn:disabled {{ background-color: {disabled}; color: {disabled_text}; }}
-            """)
-            self.ai_btn.setToolTip("让 AI 结合步骤、日志、截图给出失败归因")
-        else:
-            bg, hover, text = ("#3a3a3a", "#454545", "#8a8a8a") if dark \
-                else ("#e4e4e4", "#dadada", "#909090")
-            self.ai_btn.setStyleSheet(f"""
-                QPushButton#aiAnalyzeBtn {{
-                    background-color: {bg};
-                    color: {text};
-                    border: none;
-                    border-radius: 4px;
-                    font-weight: 500;
-                    padding: 0 14px;
-                }}
-                QPushButton#aiAnalyzeBtn:hover {{ background-color: {hover}; }}
-            """)
-            self.ai_btn.setToolTip("在 设置 → AI 辅助 中启用后可用")
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
         # 留出边距让圆角边框可见
         layout.setContentsMargins(8, 8, 8, 8)
 
-        # 顶部栏：类型筛选 / 搜索 / AI 分析（整宽，压在统计与日志之上）
+        # 顶部栏：类型筛选 / 搜索（整宽，压在统计与日志之上）
         top_bar = QHBoxLayout()
         top_bar.setSpacing(8)
 
@@ -140,13 +58,6 @@ class LogsView(QWidget):
         self.search_edit.setToolTip("按关键字过滤日志，命中内容高亮")
         self.search_edit.textChanged.connect(self._on_filter_changed)
         top_bar.addWidget(self.search_edit, 1)
-
-        self.ai_btn = QPushButton("✨ AI 分析失败")
-        self.ai_btn.setObjectName("aiAnalyzeBtn")
-        self.ai_btn.setFixedHeight(28)
-        self.ai_btn.setMinimumWidth(120)
-        self.ai_btn.clicked.connect(self._on_ai_analyze)
-        top_bar.addWidget(self.ai_btn)
         layout.addLayout(top_bar)
 
         # 下面左右分：左侧统计（圆环 + 通过/失败/通过率），右侧日志正文
@@ -198,7 +109,7 @@ class LogsView(QWidget):
     def _fit_donut_size(self):
         """圆环跟着日志区高度走：有空间就放大（上限 168），窄了自动收小。
 
-        顶部栏（筛选/搜索/AI）约 28px，加边距与间距按 88px 预留；
+        顶部栏（筛选/搜索）约 28px，加边距与间距按 88px 预留；
         这样默认高度下约 150px，大窗口拉高后到 168px 封顶。
         """
         if not hasattr(self, 'donut'):
@@ -227,9 +138,6 @@ class LogsView(QWidget):
         """按「类型筛选 + 关键字搜索」重渲染日志区（数据始终来自 model.logs）。"""
         if self.model is None:
             return
-        # 新一轮执行（日志被清空）后，旧的 AI 结论缓存一并作废
-        if not self.model.logs:
-            self._ai_blocks = []
         self.log_text.clear()
         level_of = {
             'error': log_colors.ERROR,
@@ -268,9 +176,6 @@ class LogsView(QWidget):
         finally:
             self.log_text.setUpdatesEnabled(True)
 
-        # 重渲染后补回已缓存的 AI 分析结论（原 __init__ 里没有初始化列表，此处惰性建）
-        for i, s in getattr(self, '_ai_blocks', []):
-            self._append_suggestion_block(i, s)
         if keep_bottom:
             sb.setValue(sb.maximum())
 
@@ -329,121 +234,6 @@ class LogsView(QWidget):
         else:
             self._render_logs()
         self.update_stats()
-
-    # ---------- AI 分析 ----------
-    def set_ai_available(self, available: bool):
-        """执行结束后由控制器调用。按钮常驻，这里只刷新文案与状态：
-        AI 已启用 → 高亮可用；未启用 → 置灰（样式在 _apply_ai_style）"""
-        self.ai_btn.setVisible(True)
-        self._apply_ai_style(self._dark)
-        if available:
-            self.ai_btn.setEnabled(True)
-            self.ai_btn.setText("✨ AI 分析失败")
-
-    def _on_ai_analyze(self):
-        if not Settings.is_ai_ready():
-            show_toast(self.window(), "请先在 设置 → AI 辅助 中启用 AI", duration=2500)
-            return
-        if self.model is None or not self.model.failure_contexts:
-            show_toast(self.window(), "暂无失败用例可分析", duration=2500)
-            return
-        if self._ai_worker is not None:
-            if self._ai_worker.isRunning():
-                return
-            # 上一轮的 all_done 已处理、但 finished 还没到：这里兜底收尾
-            old = self._ai_worker
-            self._ai_worker = None
-            old.wait(1000)
-            old.deleteLater()
-
-        # 已经全部分析过就直接重渲染
-        if all(ctx.ai_suggestion for ctx in self.model.failure_contexts):
-            self._render_ai_suggestions()
-            return
-
-        self.ai_btn.setEnabled(False)
-        self.ai_btn.setText("分析中…")
-
-        worker = AIAnalyzeWorker(self.model.failure_contexts)
-        self._ai_worker = worker
-        worker.one_ready.connect(self._on_one_suggestion)
-        worker.all_done.connect(self._on_analysis_done)
-        # all_done 是在 run() 里发的，此时 QThread 可能还没退出；必须等
-        # finished 再释放引用，否则析构运行中的线程会让 Qt 直接 abort。
-        worker.finished.connect(lambda w=worker: self._release_ai_worker(w))
-        worker.start()
-
-    def _release_ai_worker(self, worker):
-        """线程真正退出后再丢掉最后一个引用。"""
-        worker.wait(1000)
-        if self._ai_worker is worker:
-            self._ai_worker = None
-        worker.deleteLater()
-
-    def _on_one_suggestion(self, index, suggestion):
-        # 缓存起来，切换筛选/搜索导致重渲染后仍能补回
-        if not hasattr(self, '_ai_blocks'):
-            self._ai_blocks = []
-        if all(i != index for i, _ in self._ai_blocks):
-            self._ai_blocks.append((index, suggestion))
-        # 单条到达就可以先追加展示，让用户尽早看到
-        self.log_text.append("")
-        self._append_suggestion_block(index, suggestion)
-
-    def _on_analysis_done(self, ok, total):
-        # 这里不能置空 _ai_worker：all_done 由 run() 发出，线程可能还在收尾。
-        # 引用释放交给 finished → _release_ai_worker。
-        self.ai_btn.setEnabled(True)
-        if ok == 0:
-            self.ai_btn.setText("✨ AI 分析失败")
-            self.log_text.append(
-                f'<span style="color:{log_colors.log_color(log_colors.ERROR)};">'
-                f'AI 分析未返回结果，请检查 API Key / 网络 / 模型名</span>'
-            )
-        else:
-            self.ai_btn.setText("✨ 重新分析")
-        # 消息中心据此留痕（重复点击走 _render_ai_suggestions，不会发这个信号）
-        self.ai_analysis_done.emit(ok, total)
-
-    def _render_ai_suggestions(self):
-        """对已缓存的 suggestion 统一渲染（用于重复点击、切主题等场景）"""
-        self._ai_blocks = []
-        for i, ctx in enumerate(self.model.failure_contexts):
-            if ctx.ai_suggestion:
-                self._ai_blocks.append((i, ctx.ai_suggestion))
-                self._append_suggestion_block(i, ctx.ai_suggestion)
-
-    def _append_suggestion_block(self, index, suggestion):
-        """把一条 FailureSuggestion 渲染到日志区"""
-        ctx = self.model.failure_contexts[index]
-        title = log_colors.log_color(log_colors.RESULT)
-        info = log_colors.log_color(log_colors.INFO)
-        warn = log_colors.log_color(log_colors.WARNING)
-
-        self.log_text.append(
-            f'<span style="color:{title};font-weight:bold;">'
-            f'✨ [AI 分析] 用例「{ctx.case_name}」步骤 {ctx.step_index} · {ctx.step_name}'
-            f'</span>'
-        )
-        self.log_text.append(f'<span style="color:{info};">  结论：{suggestion.summary}</span>')
-
-        if suggestion.cause:
-            self.log_text.append(f'<span style="color:{info};">  可能原因：</span>')
-            for line in suggestion.cause.splitlines():
-                line = line.strip()
-                if line:
-                    self.log_text.append(f'<span style="color:{info};">    {line}</span>')
-
-        if suggestion.actions:
-            self.log_text.append(f'<span style="color:{warn};">  建议动作：</span>')
-            for act in suggestion.actions:
-                if act.type == "none":
-                    continue
-                self.log_text.append(
-                    f'<span style="color:{warn};">    · {act.label}</span>'
-                )
-
-        self.log_text.append("")
 
 
 class DonutWidget(QWidget):

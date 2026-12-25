@@ -162,7 +162,7 @@ PROFILES = {
 DEFAULT_PROFILE = "assist"
 CONFIG_FILE = "mcp_config.json"
 
-# 设置页展示用：叶子组名称
+# 设置页展示用：叶子组名称与一句话说明
 GROUP_LABELS = {
     DEVICE: "设备与控件",
     CASE: "用例执行",
@@ -179,6 +179,23 @@ GROUP_LABELS = {
     OPS_PERF: "性能采集与基线",
     OPS_STRESS: "压测与网络",
     OPS_APP: "应用与系统",
+}
+GROUP_DESCRIPTIONS = {
+    DEVICE: "设备列表、截图、界面查询与交互",
+    CASE: "运行用例与套件、查看状态和停止执行",
+    EDIT: "AI 生成用例、编辑步骤、管理用例",
+    ASSET: "查看和管理套件与元素库",
+    REPORT: "查看报告、AI 分析失败原因",
+    VOICE_USE: "语音用例列表、播报与回执验证",
+    VOICE_CFG: "查看和修改引擎、音色、语速等设置",
+    KB_READ: "浏览和读取知识库笔记",
+    KB_WRITE: "新建、更新和删除知识库笔记",
+    API: "列出并执行接口自动化用例",
+    OPS_INFO: "设备信息、logcat 快照、文件推拉",
+    OPS_LOG: "实时 logcat 与屏幕录制",
+    OPS_PERF: "采集性能指标、报告、基线与对比",
+    OPS_STRESS: "Monkey 压测、抓包与弱网模拟",
+    OPS_APP: "安装卸载应用、清空数据、堆转储与重启",
 }
 DEFAULT_GROUPS = tuple(PROFILES[DEFAULT_PROFILE])
 

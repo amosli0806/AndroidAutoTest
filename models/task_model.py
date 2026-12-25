@@ -128,6 +128,18 @@ class TaskModel:
         self.save()
         return True
 
+    def delete_tasks(self, task_ids) -> int:
+        """批量删除任务，只落盘一次；返回实际删除数量。"""
+        id_set = set(task_ids or [])
+        if not id_set:
+            return 0
+        before = len(self.tasks)
+        self.tasks = [t for t in self.tasks if t.id not in id_set]
+        removed = before - len(self.tasks)
+        if removed:
+            self.save()
+        return removed
+
     def _generate_id(self) -> str:
         import time
         base = int(time.time() * 1000)

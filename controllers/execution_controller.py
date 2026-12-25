@@ -225,11 +225,6 @@ class ExecutionController(QObject):
         except Exception:
             pass
 
-        # 有失败上下文时，让日志视图把「AI 分析」按钮亮起来
-        if self.exec_model.failure_contexts:
-            if hasattr(self.logs_view, "set_ai_available"):
-                self.logs_view.set_ai_available(True)
-
     def _report_output_dir(self) -> str:
         """报告输出目录：**设置里的输出目录 / 设备序列号**。
 

@@ -359,7 +359,7 @@ class AdbToolboxView(QWidget):
 
         menu.addSeparator()
 
-        # 组 3：维护（增 / 改 / 删；删除放最后并用红图标区分）
+        # 组 3：维护（增 / 改 / 删；删除放最后，点击后有二次确认）
         act_add = QAction("创建指令", self)
         act_add.setIcon(qta.icon('fa6s.plus', color='#555555'))
         act_add.triggered.connect(self.add_command_requested.emit)
@@ -958,15 +958,12 @@ class AdbToolboxView(QWidget):
             }}
         """)
 
-        # 图标颜色：普通项悬停时图标要跟着文字一起变蓝（否则只有字变色、图标还是灰的，
-        # 浅底上看着像半个高亮）；删除项常态就用红图标做危险提示。
-        # 注意：QMenu::item 的 QSS 无法给单个菜单项设文字色，所以删除项只红图标。
+        # 图标颜色：全部统一中性灰，悬停时图标跟着文字一起变主色。
+        # 删除项不再单独用红图标（删除已有二次确认弹窗，常态红图标在菜单里显得突兀）。
         if is_dark:
             icon_color, icon_active = "#9AA3AD", "#64B5F6"
-            danger_color, danger_active = "#F08A8A", "#FF9B9B"
         else:
             icon_color, icon_active = "#6B7280", "#1976D2"
-            danger_color, danger_active = "#D14343", "#1976D2"
         icon_map = {
             "导入指令": 'fa6s.file-import',
             "导出指令": 'fa6s.file-export',
@@ -978,9 +975,8 @@ class AdbToolboxView(QWidget):
         for act in self.command_menu.actions():
             txt = act.text()
             if txt in icon_map:
-                is_danger = (txt == "删除指令")
                 act.setIcon(qta.icon(
                     icon_map[txt],
-                    color=(danger_color if is_danger else icon_color),
-                    color_active=(danger_active if is_danger else icon_active),
+                    color=icon_color,
+                    color_active=icon_active,
                 ))

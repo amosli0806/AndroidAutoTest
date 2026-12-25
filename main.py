@@ -215,9 +215,8 @@ class _UiSlot(QObject):
     """把后台线程的信号投递回 GUI 线程执行。
 
     `signal.connect(普通函数)` 在 PyQt 里是在**发信号的线程**里同步调用的，
-    而 devices_changed 的处理会碰界面（update_device_list），也内含最长 5 秒的
-    adb 子进程等待 —— 既不该在 watcher 线程改界面，也会把自己的重连周期堵住。
-    包成 QObject 上的 @pyqtSlot 后走 Qt 的自动连接，跨线程自动排队。
+    不能留在 watcher 线程里直接碰界面（update_device_list），应回到 GUI 线程执行；
+    设备探测与 u2 连接本身则由 refresh_devices 丢到后台线程完成。
     """
 
     def __init__(self, handler, parent=None):
@@ -1220,20 +1219,23 @@ def main():
     # ADB 长命令失败
     adb_toolbox_controller.pool.command_finished.connect(
         notification_controller.on_adb_command_finished)
-    # AI 失败分析完成
-    logs_view.ai_analysis_done.connect(notification_controller.on_ai_analyzed)
 
     # ---------- 设备刷新 ----------
     last_devices = []
     # 首次刷新只建立基线，不产生「设备已连接」消息（否则每次启动都会冒一条）
     _device_baseline_ready = False
+    # 后台刷新调度状态：同一时间只跑一个探测/连接任务，期间的新请求合并成一次重跑。
+    # 设备探测与 u2.connect 可能要几秒，绝不能放在 GUI 线程里（切换页面会明显卡顿）。
+    refresh_lock = threading.Lock()
+    refresh_state = {"inflight": False, "pending": False}
+    # 启动预扫与手动/轮询刷新共用同一把设备 IO 锁，避免并发 connect / adb 操作撞车
+    device_io_lock = threading.Lock()
+    refresh_signal = _DeviceScanSignal(main_window)
 
-    def apply_device_list(devices, do_connect=True):
-        """设备列表到手之后要做的事（**必须在 GUI 线程**）：更新下拉框/状态栏、
-        连设备、同步定时任务状态、给消息中心留痕。
+    def apply_device_list(devices):
+        """设备列表到手之后更新界面与任务状态（**必须在 GUI 线程**）。
 
-        do_connect=False 专供「启动时后台预扫已经连过设备」这条路径，
-        避免同一个设备白连一次（u2.connect 一次要一两秒）。
+        设备探测与 u2.connect 已经在后台线程做完，这里只做轻量 UI 更新。
         """
         nonlocal last_devices, _device_baseline_ready
         if devices == last_devices:
@@ -1245,21 +1247,12 @@ def main():
         main_window.update_device_list(devices)
         if devices:
             try:
-                if do_connect:
-                    device_svc.connect(devices[0])
                 if not previous:
                     task_controller.reset_offline_tasks()
-            except Exception as e:
+            except Exception:
                 pass
         else:
             task_controller.mark_tasks_offline()
-            # 设备断开：清掉设备服务里的设备对象与序列号。少了这一步，各处
-            # 「if not serial: 提示未连接」的守卫会以为设备还在（serial 是旧值），
-            # 点了「执行 / 投屏 / 安装 / 推送」既不提示也不执行，看着像没反应。
-            try:
-                device_svc.disconnect()
-            except Exception:
-                pass
             # 通知工具箱清理残留任务
             try:
                 adb_toolbox_controller.set_main_running(False)
@@ -1272,15 +1265,60 @@ def main():
         else:
             _device_baseline_ready = True
 
+    def _refresh_devices_worker():
+        """后台线程：查设备列表并连第一台设备；只碰设备服务，不碰界面。"""
+        while True:
+            try:
+                with device_io_lock:
+                    devices = device_svc.get_devices()
+                    if devices:
+                        try:
+                            device_svc.connect(devices[0])
+                        except Exception as e:
+                            logger.warning("刷新设备连接失败: %s: %s", type(e).__name__, e)
+                    else:
+                        try:
+                            device_svc.disconnect()
+                        except Exception:
+                            pass
+            except Exception as e:
+                logger.warning("刷新设备失败: %s: %s", type(e).__name__, e)
+                devices = []
+            # 跨线程 emit 走队列投递，回到 GUI 线程再更新下拉框/状态栏
+            refresh_signal.devices_ready.emit(devices)
+            with refresh_lock:
+                if refresh_state["pending"]:
+                    refresh_state["pending"] = False
+                    continue
+                refresh_state["inflight"] = False
+                return
+
     def refresh_devices():
-        """同步刷新设备列表（GUI 线程）：刷新按钮 / 兜底轮询 / track-devices 回调都走这里。
+        """异步刷新设备列表并重连（刷新按钮 / 设备变化通知都走这里）。
 
-        注意这里是**同步阻塞**的：get_devices() 是一次 adb 子进程，connect() 还要
-        一两秒。调用方都是已经显示主界面之后的路径（用户点刷新、5 秒兜底轮询、
-        长连接推送变化），不会拖慢启动。
+        原来的实现是在 GUI 线程同步跑 get_devices() + connect()（connect 里要推
+        u2.jar、拉起 uiautomator，耗时一两秒甚至更久），期间切页面整个窗口都会卡住。
+        现在把设备探测和连接丢到后台线程，GUI 只负责接收结果刷新界面。
         """
-        apply_device_list(device_svc.get_devices())
+        with refresh_lock:
+            if refresh_state["inflight"]:
+                refresh_state["pending"] = True
+                return
+            refresh_state["inflight"] = True
+        threading.Thread(
+            target=_refresh_devices_worker,
+            name="device-refresh",
+            daemon=True,
+        ).start()
 
+    def _on_refresh_result(devices):
+        try:
+            apply_device_list(devices)
+        except Exception as e:
+            logger.warning("设备刷新结果处理失败: %s: %s", type(e).__name__, e)
+
+    refresh_signal.devices_ready.connect(
+        _on_refresh_result, Qt.ConnectionType.QueuedConnection)
     main_window.refresh_devices_signal.connect(refresh_devices)
     # ---------- 设备链路初始化：延后到主界面显示之后 + 放到后台线程 ----------
     # 这一段（adb start-server / 查设备 / u2 connect）全是同步阻塞调用：
@@ -1305,7 +1343,7 @@ def main():
 
     # 事件驱动：监听 adb 设备变化（track-devices 长连接）
     device_watcher = DeviceWatcher(get_adb_path())
-    # devices_changed 的处理会碰界面、还内含最长 5 秒的 adb 等待，必须回到 GUI 线程；
+    # devices_changed 的处理会碰界面，必须回到 GUI 线程；
     # 直接 connect(普通函数) 会在 watcher 线程里同步执行（详见 _UiSlot 注释）
     refresh_bridge = _UiSlot(refresh_devices, main_window)
     device_watcher.devices_changed.connect(refresh_bridge.run)
@@ -1341,8 +1379,8 @@ def main():
 
     def _on_startup_scan(devices):
         """后台预扫结果落到界面（GUI 线程），随后才挂上设备变化监听。"""
-        # 设备已经在后台线程里连好了，这里不要再连一次
-        apply_device_list(devices, do_connect=False)
+        # 设备已经在后台线程里连好了，这里只更新界面
+        apply_device_list(devices)
         # 设备变化监听（轮询 adb devices）排在这里启动：预扫完成后再监听，
         # 避免和预扫同时跑 adb devices 造成无谓的重复
         device_watcher.start()
@@ -1359,20 +1397,22 @@ def main():
         """
         def _scan():
             try:
-                # 先把 adb server 拉稳再查设备：强杀过 adb 之后第一次调用可能要十几秒，
-                # get_devices() 的 timeout=5 会把半启动的 server 子进程杀掉、留下坏状态，
-                # 此后 track-devices 每轮都撞上去秒退（详见 ensure_adb_server 的注释）
-                ensure_adb_server()
-                try:
-                    devices = device_svc.get_devices()
-                except Exception as e:
-                    logger.warning("启动预扫设备失败: %s: %s", type(e).__name__, e)
-                    devices = []
-                if devices:
+                # 与手动刷新串行，避免两边同时 get_devices/connect 互相干扰
+                with device_io_lock:
+                    # 先把 adb server 拉稳再查设备：强杀过 adb 之后第一次调用可能要十几秒，
+                    # get_devices() 的 timeout=5 会把半启动的 server 子进程杀掉、留下坏状态，
+                    # 此后 track-devices 每轮都撞上去秒退（详见 ensure_adb_server 的注释）
+                    ensure_adb_server()
                     try:
-                        device_svc.connect(devices[0])
+                        devices = device_svc.get_devices()
                     except Exception as e:
-                        logger.warning("启动预连设备失败: %s: %s", type(e).__name__, e)
+                        logger.warning("启动预扫设备失败: %s: %s", type(e).__name__, e)
+                        devices = []
+                    if devices:
+                        try:
+                            device_svc.connect(devices[0])
+                        except Exception as e:
+                            logger.warning("启动预连设备失败: %s: %s", type(e).__name__, e)
                 scan_signal.devices_ready.emit(devices)
             except Exception as e:
                 logger.warning("启动预扫异常: %s: %s", type(e).__name__, e)

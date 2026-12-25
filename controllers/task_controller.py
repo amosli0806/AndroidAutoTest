@@ -48,6 +48,7 @@ class TaskController(QObject):
         # 连接视图信号
         self.task_view.task_added.connect(self._on_add_task)
         self.task_view.task_deleted.connect(self._on_delete_task)
+        self.task_view.task_copied.connect(self._on_copy_task)
         self.task_view.task_updated.connect(self._on_update_task)
         self.task_view.task_toggle_enabled.connect(self._on_toggle_enabled)
         self.task_view.task_run_now.connect(self._on_run_now)
@@ -92,10 +93,47 @@ class TaskController(QObject):
             logger.info("dialog cancelled")
         logger.info("=== _on_add_task END ===")
 
-    def _on_delete_task(self, task_id):
-        self.task_model.delete_task(task_id)
+    def _on_delete_task(self, task_ids):
+        if isinstance(task_ids, str):
+            task_ids = [task_ids]
+        task_ids = [tid for tid in (task_ids or []) if tid]
+        if not task_ids:
+            return
+        removed = self.task_model.delete_tasks(task_ids)
         self.task_view.refresh_list()
-        show_toast("定时任务已删除")
+        if removed > 1:
+            show_toast(f"已删除 {removed} 个定时任务")
+        elif removed == 1:
+            show_toast("定时任务已删除")
+
+    def _on_copy_task(self, task_id):
+        task = self.task_model.get_task_by_id(task_id)
+        if not task:
+            return
+        existing_names = {t.name for t in self.task_model.get_all_tasks()}
+        copy_name = f"{task.name} - 副本"
+        index = 2
+        while copy_name in existing_names:
+            copy_name = f"{task.name} - 副本 {index}"
+            index += 1
+        copied = ScheduledTask(
+            id=self.task_model._generate_id(),
+            name=copy_name,
+            suite_name=task.suite_name,
+            schedule_type=task.schedule_type,
+            scheduled_time=task.scheduled_time,
+            day_of_week=task.day_of_week,
+            day_of_month=task.day_of_month,
+            loop_count=task.loop_count,
+            stop_on_fail=task.stop_on_fail,
+            enabled=task.enabled,
+        )
+        self._update_next_run(copied)
+        self.task_model.add_task(copied)
+        self.task_view.refresh_list()
+        if hasattr(self.task_view, "select_task"):
+            self.task_view.select_task(copied.id)
+        show_toast(f"已复制为「{copy_name}」")
 
     def _on_update_task(self, task_id):
         task = self.task_model.get_task_by_id(task_id)

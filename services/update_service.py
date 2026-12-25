@@ -550,6 +550,8 @@ def _download_once(url, part, size_hint, progress, cancel):
     - 206 Partial Content：续传成功，从断点追加
     - 200 OK：镜像忽略了 Range，从头发，已有 .part 作废
     """
+    if cancel and cancel():
+        raise UpdateCancelled("已取消")
     done = os.path.getsize(part) if os.path.exists(part) else 0
     headers = {"Range": f"bytes={done}-"} if done > 0 else {}
     file_mode = "ab" if done > 0 else "wb"
@@ -561,6 +563,8 @@ def _download_once(url, part, size_hint, progress, cancel):
             done = 0                       # 镜像不支持 Range，推倒重来
             file_mode = "wb"
         resp.raise_for_status()
+        if cancel and cancel():
+            raise UpdateCancelled("已取消")
         total = (int(resp.headers.get("Content-Length") or 0) + done) \
             or size_hint or 0
         with open(part, file_mode) as f:
@@ -796,12 +800,16 @@ def install_prepare(info: UpdateInfo,
     有可用增量补丁时优先走增量（下载量从 290MB 降到几 MB）；**任何一步失败都自动回退
     全量下载** —— 增量只是"更快的一条路"，绝不能因为它让更新本身失败。
     """
+    if cancel and cancel():
+        raise UpdateCancelled("已取消")
     if patch_available(info):
         try:
             return _install_prepare_patch(info, progress, cancel, on_stage)
         except UpdateCancelled:
             raise                                  # 用户主动取消，不当作失败回退
         except Exception as e:
+            if cancel and cancel():
+                raise UpdateCancelled("已取消")
             logger.warning("增量更新不可用，回退全量下载：%s: %s", type(e).__name__, e)
             shutil.rmtree(staging_dir(info.version), ignore_errors=True)
     return _install_prepare_full(info, progress, cancel, on_stage)

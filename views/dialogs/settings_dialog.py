@@ -142,23 +142,6 @@ class VoiceTestWorker(QThread):
             self.done.emit(False, str(e))
 
 
-class AIConnectTestWorker(QThread):
-    """后台跑「测试连接」，避免网络请求卡住设置对话框"""
-    done = pyqtSignal(bool, str)
-
-    def __init__(self, cfg, parent=None):
-        super().__init__(parent)
-        self.cfg = cfg
-
-    def run(self):
-        try:
-            from services.ai_service import AIService
-            ok, msg = AIService().test_connection(self.cfg)
-        except Exception as e:
-            ok, msg = False, f"测试失败：{str(e)[:80]}"
-        self.done.emit(ok, msg)
-
-
 class _PerfCleanupWorker(QThread):
     """在后台归档并清理性能历史，避免 100+ 会话写盘时冻住设置页。"""
 
@@ -400,8 +383,6 @@ class SettingsDialog(QDialog):
         self.setModal(True)
         self.resize(820, 560)
         self.setMinimumSize(720, 500)
-        # AI「测试连接」的后台线程引用（不跑时为 None）
-        self._ai_test_worker = None
         # 语音试听的后台线程引用
         self._voice_test_worker = None
 
@@ -478,12 +459,6 @@ class SettingsDialog(QDialog):
         ai_root = QTreeWidgetItem(["AI 辅助"])
         ai_root.setFlags(Qt.ItemFlag.ItemIsEnabled)
         self.nav_tree.addTopLevelItem(ai_root)
-
-        ai_item = QTreeWidgetItem(["AI 配置"])
-        ai_item.setData(0, Qt.ItemDataRole.UserRole, idx)
-        ai_root.addChild(ai_item)
-        self.content_stack.addWidget(self._build_ai_page())
-        idx += 1
 
         # MCP 能力归属智能体协作，归到「AI 辅助」分类下（2026-12-19 用户要求）
         mcp_item = QTreeWidgetItem(["MCP 能力"])
@@ -824,72 +799,6 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
-    def _build_ai_page(self):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
-
-        title = QLabel("AI 辅助")
-        title.setObjectName("SettingsPageTitle")
-        layout.addWidget(title)
-
-        subtitle = QLabel(
-            "开启后，失败日志面板的「AI 分析失败」按钮会亮起，"
-            "由 AI 结合步骤、错误信息、截图给出失败归因"
-        )
-        subtitle.setObjectName("SettingsPageSubtitle")
-        subtitle.setWordWrap(True)
-        layout.addWidget(subtitle)
-
-        form = QFormLayout()
-        form.setSpacing(12)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-
-        self.ai_enable_check = BorderedCheckBox("启用 AI 辅助")
-        form.addRow("", self.ai_enable_check)
-
-        self.ai_base_edit = QLineEdit()
-        self.ai_base_edit.setPlaceholderText("https://api.openai.com/v1")
-        form.addRow("API 端点:", self.ai_base_edit)
-
-        self.ai_key_edit = QLineEdit()
-        self.ai_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.ai_key_edit.setPlaceholderText("sk-...")
-        form.addRow("API Key:", self.ai_key_edit)
-
-        self.ai_model_edit = QLineEdit()
-        self.ai_model_edit.setPlaceholderText("gpt-4o-mini")
-        form.addRow("模型:", self.ai_model_edit)
-
-        # 测试连接：用当前填写（不必先保存）的配置发一次最小请求
-        test_row = QHBoxLayout()
-        test_row.setSpacing(10)
-        self.ai_test_btn = QPushButton("测试连接")
-        self.ai_test_btn.setObjectName("aiTestBtn")
-        self.ai_test_btn.setFixedHeight(30)
-        self.ai_test_btn.clicked.connect(self._on_test_ai_connection)
-        test_row.addWidget(self.ai_test_btn)
-
-        self.ai_test_result = QLabel("")
-        self.ai_test_result.setObjectName("SettingsPageSubtitle")
-        self.ai_test_result.setWordWrap(True)
-        test_row.addWidget(self.ai_test_result, 1)
-        form.addRow("", test_row)
-
-        layout.addLayout(form)
-
-        hint = QLabel(
-            "兼容 OpenAI 协议的服务均可使用（如 DeepSeek、通义、本地 Ollama）。"
-            "API Key 只保存在本机 config.json，不会上传。"
-        )
-        hint.setObjectName("SettingsPageSubtitle")
-        hint.setWordWrap(True)
-        layout.addWidget(hint)
-
-        layout.addStretch()
-        return page
-
     # ------------------------------------------------------------------
     # 语音播报设置
     # ------------------------------------------------------------------
@@ -962,14 +871,18 @@ class SettingsDialog(QDialog):
         # 「试听」紧跟在输入框右侧（2026-11-01 用户要求）：试听念的就是这一句，
         # 贴在旁边比单独占一行更直观，也省掉一行高度。
         self.wake_word_edit = QLineEdit()
-        self.wake_word_edit.setMinimumWidth(340)
+        # 最小宽度别设太大：窄窗口 / 高 DPI 下会把右侧试听按钮挤出可用区域而被裁
+        self.wake_word_edit.setMinimumWidth(220)
         self.wake_word_edit.setPlaceholderText("例如：你好虫师（多个用逗号分隔，唤醒失败依次尝试）")
 
         # 2026-12-19 用户要求：改为无边框的纯图标按钮（扬声器），高度与输入框一致
         self.voice_test_btn = QPushButton()
         self.voice_test_btn.setObjectName("voiceTestBtn")
-        self.voice_test_btn.setFixedSize(30, 30)
-        self.voice_test_btn.setIconSize(QSize(17, 17))
+        self.voice_test_btn.setFixedSize(32, 32)
+        # volume-high 是宽图标（FA6 viewBox 640×512），QtAwesome 会按高度缩放后
+        # 居中放进目标位图；给正方形 18×18 时左右超出部分会被裁掉（右侧声波贴边被切）。
+        # 图标框宽度给到 24（高度仍 18），让完整声波两侧都留出余量。
+        self.voice_test_btn.setIconSize(QSize(24, 18))
         self.voice_test_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.voice_test_btn.setAccessibleName("试听唤醒词")
         # 不加 setToolTip（2026-12-19 用户要求：不要鼠标悬浮提示），可访问名称已表达用途
@@ -978,7 +891,8 @@ class SettingsDialog(QDialog):
         self.voice_test_btn.clicked.connect(self._on_test_voice)
 
         wake_row = QHBoxLayout()
-        wake_row.setContentsMargins(0, 0, 0, 0)
+        # 右侧留 4px：按钮贴在布局最右时，高 DPI 下图标右缘容易贴边被裁
+        wake_row.setContentsMargins(0, 0, 4, 0)
         wake_row.setSpacing(8)
         wake_row.addWidget(self.wake_word_edit, 1)
         wake_row.addWidget(self.voice_test_btn)
@@ -1446,45 +1360,12 @@ class SettingsDialog(QDialog):
         if not ok:
             self._toast(f"试听失败：{msg}", duration=2600)
 
-    # ------------------------------------------------------------------
-    # AI 连接自测
-    # ------------------------------------------------------------------
-    def _collect_ai_config(self) -> dict:
-        """取界面上当前填的值（不要求先保存），供「测试连接」使用"""
-        return {
-            "enabled": self.ai_enable_check.isChecked(),
-            "base_url": self.ai_base_edit.text().strip() or "https://api.openai.com/v1",
-            "api_key": self.ai_key_edit.text().strip(),
-            "model": self.ai_model_edit.text().strip() or "gpt-4o-mini",
-            "timeout": Settings.get_ai_config().get("timeout", 30),
-        }
-
-    def _on_test_ai_connection(self):
-        if self._ai_test_worker is not None and self._ai_test_worker.isRunning():
-            return
-        self.ai_test_btn.setEnabled(False)
-        self.ai_test_btn.setText("测试中…")
-        self.ai_test_result.setStyleSheet("color: #888;")
-        self.ai_test_result.setText("正在连接…")
-
-        self._ai_test_worker = AIConnectTestWorker(self._collect_ai_config(), self)
-        self._ai_test_worker.done.connect(self._on_test_ai_done)
-        self._ai_test_worker.start()
-
-    def _on_test_ai_done(self, ok: bool, msg: str):
-        self.ai_test_btn.setEnabled(True)
-        self.ai_test_btn.setText("测试连接")
-        self.ai_test_result.setStyleSheet(
-            "color: #27ae60;" if ok else "color: #e74c3c;")
-        self.ai_test_result.setText(("✅ " if ok else "❌ ") + msg)
-
     def done(self, result):
         """accept / reject / Esc / 点 X 都会走到这里：
         后台线程还在跑的话先等它收尾，别让 QThread 带着运行中的线程被销毁"""
-        for worker in (self._ai_test_worker, self._voice_test_worker):
-            if worker is not None and worker.isRunning():
-                worker.wait(5000)
-        self._ai_test_worker = None
+        worker = self._voice_test_worker
+        if worker is not None and worker.isRunning():
+            worker.wait(5000)
         self._voice_test_worker = None
         super().done(result)
 
@@ -1885,17 +1766,16 @@ class SettingsDialog(QDialog):
         title.setObjectName("SettingsPageTitle")
         layout.addWidget(title)
 
-        subtitle = QLabel(
-            "控制 AI 通过 MCP 能看到哪些工具。未勾选的能力对 AI 完全不可见 —— "
-            "不是「没有权限」，而是它根本不知道这些工具存在。勾选后立即保存。")
+        subtitle = QLabel("选择允许 AI 使用的工具，未勾选的能力不会暴露给 AI。")
         subtitle.setObjectName("SettingsPageSubtitle")
         subtitle.setWordWrap(True)
         layout.addWidget(subtitle)
 
-        self.mcp_summary = QLabel("")
-        self.mcp_summary.setObjectName("mcpSummary")
-        self.mcp_summary.setWordWrap(True)
-        layout.addWidget(self.mcp_summary)
+        self.mcp_warn = QLabel(
+            "设备运维含卸载、清空数据等风险操作，请谨慎开启。")
+        self.mcp_warn.setObjectName("mcpWarn")
+        self.mcp_warn.setWordWrap(True)
+        layout.addWidget(self.mcp_warn)
 
         box = QFrame()
         box.setObjectName("mcpGroupBox")
@@ -1903,26 +1783,27 @@ class SettingsDialog(QDialog):
         box_layout.setContentsMargins(16, 12, 16, 12)
         box_layout.setSpacing(6)
 
-        counts = tg.group_tool_counts()
         self.mcp_checks = {}      # 叶子组 -> 复选框
         self.mcp_parents = {}     # 父组键 -> (父复选框, [叶子组...])
         self._mcp_loading = True
+
+        def group_text(group):
+            label = tg.GROUP_LABELS.get(group, group)
+            desc = tg.GROUP_DESCRIPTIONS.get(group, "")
+            return f"{label}：{desc}" if desc else label
 
         for title_text, subgroups in tg.UI_TREE:
             if not subgroups:
                 # 只有 2 个工具的组不再细分，直接当一个叶子项
                 group = tg.API
-                check = BorderedCheckBox(
-                    f"{title_text}（{counts.get(group, 0)} 个工具）")
+                check = BorderedCheckBox(group_text(group))
                 check.setObjectName("mcpGroupCheck")
                 check.toggled.connect(self._on_mcp_sub_toggled)
                 box_layout.addWidget(check)
                 self.mcp_checks[group] = check
                 continue
 
-            parent_total = sum(counts.get(g, 0) for g in subgroups)
-            parent = BorderedCheckBox(
-                f"{title_text}（{parent_total} 个工具）")
+            parent = BorderedCheckBox(title_text)
             parent.setObjectName("mcpGroupCheck")
             parent.setTristate(True)
             parent.clicked.connect(
@@ -1931,8 +1812,7 @@ class SettingsDialog(QDialog):
             self.mcp_parents[title_text] = (parent, subgroups)
 
             for group in subgroups:
-                check = BorderedCheckBox(
-                    f"{tg.GROUP_LABELS.get(group, group)}（{counts.get(group, 0)}）")
+                check = BorderedCheckBox(group_text(group))
                 check.setObjectName("mcpSubCheck")
                 check.toggled.connect(self._on_mcp_sub_toggled)
                 box_layout.addWidget(check)
@@ -1950,20 +1830,13 @@ class SettingsDialog(QDialog):
         self.mcp_scroll.setMinimumHeight(180)
         layout.addWidget(self.mcp_scroll, 1)
 
-        self.mcp_warn = QLabel(
-            "⚠ 设备运维包含卸载、清空数据、重启等高风险操作，"
-            "且这些操作单发即可，通常人工点两下更快。")
-        self.mcp_warn.setObjectName("mcpWarn")
-        self.mcp_warn.setWordWrap(True)
-        layout.addWidget(self.mcp_warn)
-
         self.mcp_result = QLabel("")
         self.mcp_result.setObjectName("mcpResult")
         self.mcp_result.setWordWrap(True)
+        self.mcp_result.setVisible(False)
         layout.addWidget(self.mcp_result)
 
-        hint = QLabel("改动会在下次连接时生效：MCP 客户端只在建立连接时"
-                      "读取一次工具清单，重启虫师并重连客户端后生效。")
+        hint = QLabel("勾选后自动保存，重启虫师并重连 MCP 客户端后生效。")
         hint.setObjectName("mcpHint")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -1986,8 +1859,7 @@ class SettingsDialog(QDialog):
         finally:
             self._mcp_loading = False
         self._sync_mcp_parents()
-        self._refresh_mcp_summary()
-        self.mcp_result.setText("")
+        self._set_mcp_result("")
 
     def _checked_mcp_groups(self):
         return [g for g, c in self.mcp_checks.items() if c.isChecked()]
@@ -2027,42 +1899,27 @@ class SettingsDialog(QDialog):
         self._sync_mcp_parents()
         self._on_mcp_changed()
 
+    def _set_mcp_result(self, text, error=False):
+        self.mcp_result.setText(text)
+        self.mcp_result.setVisible(bool(text))
+        self.mcp_result.setStyleSheet(
+            "font-size: 12px; color: #C62828;" if error else "")
+
     def _on_mcp_changed(self):
         """任何勾选变化都立即写盘，不再需要保存按钮。"""
         from mcp_server import tool_groups as tg
 
         groups = self._checked_mcp_groups()
-        self._refresh_mcp_summary()
         if not groups:
-            self.mcp_result.setText("一组都没勾选：已回退为推荐配置。")
-            self.mcp_result.setStyleSheet("")
+            if tg.save_selected_groups(groups):
+                self._set_mcp_result("未选择工具，已使用默认配置。")
+            else:
+                self._set_mcp_result("保存失败，请检查配置目录写入权限。", error=True)
         elif tg.save_selected_groups(groups):
-            self.mcp_result.setText("已保存，重启虫师并重连 MCP 客户端后生效。")
-            self.mcp_result.setStyleSheet("")
+            # 成功不额外弹「已保存」：底部常驻说明已经交代自动保存与生效时机
+            self._set_mcp_result("")
         else:
-            self.mcp_result.setText(
-                "保存失败：无法写入 data/mcp_config.json，请检查目录权限。")
-            self.mcp_result.setStyleSheet("font-size: 12px; color: #C62828;")
-
-    def _refresh_mcp_summary(self):
-        from mcp_server import tool_groups as tg
-
-        groups = self._checked_mcp_groups()
-        counts = tg.group_tool_counts()
-        total = sum(counts.values())
-        picked = sum(counts.get(g, 0) for g in groups)
-        tokens = tg.estimate_tokens(groups)
-        full_tokens = tg.estimate_tokens(tg.TOOL_GROUPS)
-        saved = (100 - tokens * 100 // full_tokens) if full_tokens else 0
-        if groups:
-            self.mcp_summary.setText(
-                f"当前将暴露 {picked} / {total} 个工具 · 约 {tokens} tokens"
-                f"（全量约 {full_tokens}，省 {saved}%）")
-        else:
-            self.mcp_summary.setText(
-                f"一组都没勾：下次连接会回退为推荐配置（{picked} / {total} 个工具）")
-        need_warn = any(g.startswith("ops") for g in groups)
-        self.mcp_warn.setVisible(need_warn)
+            self._set_mcp_result("保存失败，请检查配置目录写入权限。", error=True)
 
     def _build_data_page(self):
         page = QWidget()
@@ -2588,14 +2445,6 @@ class SettingsDialog(QDialog):
         theme_mode = Settings.get_raw_theme_mode()
         self._set_theme_choice(theme_mode)
 
-        # AI 配置
-        if hasattr(self, "ai_enable_check"):
-            ai_cfg = Settings.get_ai_config()
-            self.ai_enable_check.setChecked(ai_cfg["enabled"])
-            self.ai_base_edit.setText(ai_cfg["base_url"])
-            self.ai_key_edit.setText(ai_cfg["api_key"])
-            self.ai_model_edit.setText(ai_cfg["model"])
-
         # 语音播报配置
         if hasattr(self, "voice_tone_combo"):
             self._load_voice_config()
@@ -2620,15 +2469,6 @@ class SettingsDialog(QDialog):
         # 保存快捷键（如果已构建）
         if hasattr(self, '_shortcut_edits'):
             self._save_shortcuts()
-
-        # 保存 AI 配置
-        if hasattr(self, "ai_enable_check"):
-            Settings.set_ai_config(
-                enabled=self.ai_enable_check.isChecked(),
-                base_url=self.ai_base_edit.text().strip() or "https://api.openai.com/v1",
-                api_key=self.ai_key_edit.text().strip(),
-                model=self.ai_model_edit.text().strip() or "gpt-4o-mini",
-            )
 
         # 保存语音播报配置
         self._save_voice_config()
@@ -3101,11 +2941,6 @@ class SettingsDialog(QDialog):
             }}
 
             /* ---------- 数据维护：MCP 能力 ---------- */
-            #SettingsDialog QLabel#mcpSummary {{
-                color: {title_color};
-                font-size: 13px;
-                font-weight: 600;
-            }}
             #SettingsDialog QLabel#mcpHint {{
                 color: {sub_color};
                 font-size: 12px;
@@ -3129,10 +2964,11 @@ class SettingsDialog(QDialog):
                 font-weight: 600;
                 padding: 4px 0px;
             }}
-            /* 分组列表滚动区：透明底，细滚动条，避免套一层白框 */
+            /* 分组列表滚动区：边框画在滚动区外层，避免跟着内容滚走、下边框被裁掉 */
             #SettingsDialog QScrollArea#mcpScroll {{
                 background: transparent;
-                border: none;
+                border: 1px solid {nav_border};
+                border-radius: 6px;
             }}
             #SettingsDialog QScrollArea#mcpScroll > QWidget > QWidget {{
                 background: transparent;
@@ -3158,8 +2994,8 @@ class SettingsDialog(QDialog):
                 height: 0px;
             }}
             #SettingsDialog QFrame#mcpGroupBox {{
-                border: 1px solid {nav_border};
-                border-radius: 6px;
+                border: none;
+                background: transparent;
             }}
 
             /* ---------- 危险操作按钮（红色渐变实心，与钴蓝主按钮同一套立体感） ---------- */

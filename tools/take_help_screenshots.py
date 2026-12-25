@@ -228,7 +228,6 @@ exec_controller.execution_finished.connect(notification_controller.on_execution_
 task_controller.task_finished.connect(notification_controller.on_task_finished)
 task_controller.task_skipped.connect(notification_controller.on_task_skipped)
 adb_toolbox_controller.pool.command_finished.connect(notification_controller.on_adb_command_finished)
-logs_view.ai_analysis_done.connect(notification_controller.on_ai_analyzed)
 
 main_window.set_device_service(device_svc)
 

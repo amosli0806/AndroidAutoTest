@@ -78,7 +78,8 @@ class BorderedRadioButton(QRadioButton):
 class TaskView(QWidget):
     task_selected = pyqtSignal(object)
     task_added = pyqtSignal()
-    task_deleted = pyqtSignal(str)
+    task_deleted = pyqtSignal(list)
+    task_copied = pyqtSignal(str)
     task_updated = pyqtSignal(str)
     task_toggle_enabled = pyqtSignal(str, bool)
     task_run_now = pyqtSignal(str)
@@ -339,8 +340,8 @@ class TaskView(QWidget):
         # ---------- 任务列表 ----------
         self.task_list = QListWidget()
         self.task_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # 禁用焦点矩形
-        self.task_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.task_list.currentItemChanged.connect(self._on_item_selected)
+        self.task_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.task_list.itemSelectionChanged.connect(self._on_selection_changed)
         self.task_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.task_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 彻底清除 QListWidget 自身的 item 样式，让 widget 完全控制
@@ -384,13 +385,18 @@ class TaskView(QWidget):
             return
         self._refreshing = True
         try:
-            # 保存当前选中的任务ID
-            selected_id = None
+            # 保存当前选中的任务ID（支持多选）
+            selected_ids = []
+            current_id = None
             current_item = self.task_list.currentItem()
             if current_item:
                 widget = self.task_list.itemWidget(current_item)
                 if widget and hasattr(widget, 'task'):
-                    selected_id = widget.task.id
+                    current_id = widget.task.id
+            for item in self.task_list.selectedItems():
+                widget = self.task_list.itemWidget(item)
+                if widget and hasattr(widget, 'task'):
+                    selected_ids.append(widget.task.id)
 
             # 阻塞所有现有列表项的 enable_check 信号，避免清空时触发
             for i in range(self.task_list.count()):
@@ -420,16 +426,26 @@ class TaskView(QWidget):
                     self.task_list.addItem(item)
                     self.task_list.setItemWidget(item, widget)
 
-            # 恢复选中
-            if selected_id:
+            # 恢复选中（多选）
+            restore_current = None
+            if selected_ids:
                 for i in range(self.task_list.count()):
                     item = self.task_list.item(i)
                     widget = self.task_list.itemWidget(item)
-                    if widget and hasattr(widget, 'task') and widget.task.id == selected_id:
-                        self.task_list.setCurrentItem(item)
-                        break
-                if self.task_list.currentItem():
-                    self._on_item_selected(self.task_list.currentItem(), None)
+                    if not widget or not hasattr(widget, 'task'):
+                        continue
+                    tid = widget.task.id
+                    if tid in selected_ids:
+                        if restore_current is None or tid == current_id:
+                            restore_current = item
+                        item.setSelected(True)
+                if restore_current is not None:
+                    self.task_list.setCurrentItem(restore_current)
+                    for i in range(self.task_list.count()):
+                        item = self.task_list.item(i)
+                        widget = self.task_list.itemWidget(item)
+                        if widget and hasattr(widget, 'task') and widget.task.id in selected_ids:
+                            item.setSelected(True)
 
             self._update_buttons()
             logger.info("refresh_list finished")
@@ -438,6 +454,8 @@ class TaskView(QWidget):
             raise
         finally:
             self._refreshing = False
+        # 刷新期间选择信号被忽略，结束后统一同步一次选中样式与按钮状态
+        self._on_selection_changed()
 
     def set_tool_btn_width(self, width: int):
         """接收执行区算好的工具栏按钮统一宽度（新增 / 删除与「全选」等宽）。
@@ -457,9 +475,28 @@ class TaskView(QWidget):
         for btn in (self.add_btn, self.delete_btn):
             btn.setFixedWidth(width)
 
+    def _selected_task_ids(self):
+        ids = []
+        for item in self.task_list.selectedItems():
+            widget = self.task_list.itemWidget(item)
+            if widget and hasattr(widget, 'task'):
+                ids.append(widget.task.id)
+        return ids
+
+    def select_task(self, task_id):
+        """选中指定任务（复制后让新副本直接处于选中状态）。"""
+        for i in range(self.task_list.count()):
+            item = self.task_list.item(i)
+            widget = self.task_list.itemWidget(item)
+            if widget and hasattr(widget, 'task') and widget.task.id == task_id:
+                self.task_list.clearSelection()
+                self.task_list.setCurrentItem(item)
+                item.setSelected(True)
+                self._on_selection_changed()
+                return
+
     def _update_buttons(self):
-        current = self.task_list.currentItem()
-        has_selection = current is not None
+        has_selection = bool(self.task_list.selectedItems())
         self.delete_btn.setEnabled(has_selection)
         if has_selection:
             # 红渐变实心按钮配白色图标
@@ -467,26 +504,27 @@ class TaskView(QWidget):
         else:
             self.delete_btn.setIcon(QIcon())
 
-    def _on_item_selected(self, current, previous):
+    def _on_selection_changed(self):
         if self._refreshing:
             return
-        # 取消所有项的选中状态
+        selected_items = self.task_list.selectedItems()
+        # 取消所有项的选中状态，再给当前选中的所有项加高亮
         for i in range(self.task_list.count()):
             item = self.task_list.item(i)
             widget = self.task_list.itemWidget(item)
             if widget and hasattr(widget, 'set_selected'):
-                widget.set_selected(False)
-        # 设置当前项为选中
+                widget.set_selected(any(item is s for s in selected_items))
+        current = self.task_list.currentItem()
+        if current is None and selected_items:
+            current = selected_items[0]
         if current:
             widget = self.task_list.itemWidget(current)
-            if widget and hasattr(widget, 'set_selected'):
-                widget.set_selected(True)
-                if hasattr(widget, 'task'):
-                    self._current_task_id = widget.task.id
-                    self.task_selected.emit(widget.task)
-                else:
-                    self._current_task_id = None
-                    self.task_selected.emit(None)
+            if widget and hasattr(widget, 'task'):
+                self._current_task_id = widget.task.id
+                self.task_selected.emit(widget.task)
+            else:
+                self._current_task_id = None
+                self.task_selected.emit(None)
         else:
             self._current_task_id = None
             self.task_selected.emit(None)
@@ -504,14 +542,16 @@ class TaskView(QWidget):
     def _on_delete_task(self):
         if self._refreshing:
             return
-        item = self.task_list.currentItem()
-        if not item:
+        task_ids = self._selected_task_ids()
+        if not task_ids:
+            item = self.task_list.currentItem()
+            if item:
+                widget = self.task_list.itemWidget(item)
+                if widget and hasattr(widget, 'task'):
+                    task_ids = [widget.task.id]
+        if not task_ids:
             return
-        widget = self.task_list.itemWidget(item)
-        if not widget or not hasattr(widget, 'task'):
-            return
-        task_id = widget.task.id
-        self.task_deleted.emit(task_id)
+        self.task_deleted.emit(task_ids)
 
     def _build_context_menu(self, task) -> QMenu:
         """构造任务右键菜单。
@@ -541,8 +581,15 @@ class TaskView(QWidget):
         edit_action = QAction(menu_icon('fa6s.pen', MENU_PRIMARY), "编辑", menu)
         edit_action.triggered.connect(lambda: self.task_updated.emit(task.id))
         menu.addAction(edit_action)
-        menu.addAction(menu_icon('fa6s.trash-can', MENU_DANGER), "删除",
-                       lambda: self._on_delete_task())
+        copy_action = QAction(menu_icon('fa6s.copy', MENU_PRIMARY), "复制", menu)
+        copy_action.triggered.connect(lambda: self.task_copied.emit(task.id))
+        menu.addAction(copy_action)
+        selected_count = len(self._selected_task_ids())
+        delete_label = "删除选中项" if selected_count > 1 else "删除"
+        delete_action = QAction(menu_icon('fa6s.trash-can', MENU_DANGER),
+                                delete_label, menu)
+        delete_action.triggered.connect(lambda: self._on_delete_task())
+        menu.addAction(delete_action)
         return menu
 
     def _show_context_menu(self, pos):
@@ -554,8 +601,43 @@ class TaskView(QWidget):
         widget = self.task_list.itemWidget(item)
         if not widget or not hasattr(widget, 'task'):
             return
+        # 右键未选中的任务时只选中它；右键已选中的任务时保留多选，
+        # 这样多选后右键「删除选中项」可以一次删掉全部
+        if not item.isSelected():
+            self.task_list.setCurrentItem(item)
+            self.task_list.clearSelection()
+            item.setSelected(True)
+            self._on_selection_changed()
         self._build_context_menu(widget.task).exec(
             self.task_list.viewport().mapToGlobal(pos))
+
+
+class ElidedLabel(QLabel):
+    """单行省略标签：宽度不足时右侧显示省略号，避免长任务名挤压执行时间/复选框。"""
+
+    def __init__(self, text="", parent=None):
+        super().__init__(parent)
+        self._full_text = text
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(0)
+        self._update_elided_text()
+
+    def setText(self, text):
+        self._full_text = text
+        self._update_elided_text()
+
+    def minimumSizeHint(self):
+        return QSize(0, super().minimumSizeHint().height())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._update_elided_text()
+
+    def _update_elided_text(self):
+        width = max(0, self.width())
+        elided = self.fontMetrics().elidedText(
+            self._full_text, Qt.TextElideMode.ElideRight, width)
+        super().setText(elided)
 
 
 class TaskListItem(QWidget):
@@ -582,7 +664,7 @@ class TaskListItem(QWidget):
         self.status_dot.setStyleSheet("border-radius: 6px; background-color: %s;" % self._get_color())
         layout.addWidget(self.status_dot, alignment=Qt.AlignmentFlag.AlignVCenter)
 
-        self.name_label = QLabel(self.task.name)
+        self.name_label = ElidedLabel(self.task.name)
         self.name_label.setStyleSheet("font-weight: 500; font-size: 13px;")
         layout.addWidget(self.name_label, 1)
 
