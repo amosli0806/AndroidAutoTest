@@ -1,6 +1,7 @@
 # services/device_service.py
 import uiautomator2 as u2
 import re
+import math
 import time
 import sys
 import subprocess
@@ -1631,21 +1632,91 @@ class DeviceService:
             self.device.swipe_points(points, duration=duration_ms / 1000)
 
     def _perform_gesture_zoom(self, params):
-        gesture_type = params.get('gestureType', '放大')
-        center_x = params.get('centerX', 540)
-        center_y = params.get('centerY', 960)
-        scale = params.get('scale', 1.5)
+        """双指捏合 / 张开：以 (centerX, centerY) 为中心做两指手势。
+
+        旧实现直接调 `self.device.pinch_in(...)` / `pinch_out(...)`，但
+        uiautomator2 的 Device 上并没有这两个方法（只在 UiObject 上，且要传
+        元素选择器、percent 是相对元素宽度的 0~100），运行时直接
+        AttributeError；而且 `center=` 参数也不存在。这里改用
+        `UiObject.gesture(start1, start2, end1, end2)` 绝对坐标做两指手势，
+        围绕指定中心点对称收拢 / 张开，语义与「缩放倍数」一致：
+          - 放大：两指间距从 基准/scale 张到 基准（画面放大 scale 倍）
+          - 捏合（缩小）：两指间距从 基准 收到 基准/scale（画面缩到 1/scale）
+        """
+        gesture_type = (params.get('gestureType') or '捏合（缩小）').strip()
+        if gesture_type not in ('捏合（缩小）', '放大'):
+            raise ValueError(f"未知的手势类型: {gesture_type}")
+
+        def _int_or(value, fallback):
+            try:
+                return int(float(value))
+            except (TypeError, ValueError):
+                return fallback
+
+        try:
+            scale = float(params.get('scale', 1.5))
+        except (TypeError, ValueError):
+            raise ValueError("缩放比例无效，应为大于 1 的数字（例如 1.5）")
+        if not math.isfinite(scale) or scale <= 1.0:
+            raise ValueError(
+                f"缩放比例需大于 1（当前 {params.get('scale')!r}）；"
+                "1.5 表示放大到 1.5 倍，或捏合缩小到原来的 1/1.5")
+        if scale > 10.0:
+            raise ValueError(f"缩放比例过大（{scale:g}），建议在 1.2 ~ 3 之间")
+
         width, height = self._get_current_screen_size()
-        if width and height:
-            # 卡片默认 540,960 是按 1080x1920 竖屏定的；越界时用屏幕中心，
-            # 不要把中心压到屏幕边缘（那会让捏合落在系统栏上）
-            if not (1 <= int(center_x) < width - 1
-                    and 1 <= int(center_y) < height - 1):
-                center_x, center_y = width // 2, height // 2
+        if not width or not height:
+            raise ValueError("无法获取当前屏幕分辨率，手势缩放未执行")
+
+        center_x = _int_or(params.get('centerX', 540), 540)
+        center_y = _int_or(params.get('centerY', 960), 960)
+        margin = 8
+        # 卡片默认 540,960 是 1080x1920 竖屏中心；换到横屏车机/高分辨率屏幕上
+        # 原样使用会落到偏下甚至屏外，默认值统一按屏幕几何中心处理。
+        if (center_x, center_y) == (540, 960):
+            center_x, center_y = width // 2, height // 2
+        # 越界或贴边时退回屏幕中心：落在系统栏/屏边时手势会被系统吞掉
+        if not (margin <= center_x < width - margin
+                and margin <= center_y < height - margin):
+            center_x, center_y = width // 2, height // 2
+
+        # 两指沿水平方向对称分开/收拢，半间距最多占屏幕短边 1/4，
+        # 并保证两端都在屏内、避开边缘手势区。
+        base_half = min(int(min(width, height) * 0.25),
+                        center_x - margin, width - margin - center_x)
+        if base_half < 24:
+            center_x, center_y = width // 2, height // 2
+            base_half = min(int(min(width, height) * 0.25),
+                            center_x - margin, width - margin - center_x)
+        if base_half < 12:
+            raise ValueError(
+                f"当前屏幕过小（{width}x{height}），无法执行手势缩放")
+
         if gesture_type == '捏合（缩小）':
-            self.device.pinch_in(center=(center_x, center_y), percent=1.0/scale)
+            start_half = float(base_half)
+            end_half = max(4.0, start_half / scale)
         else:
-            self.device.pinch_out(center=(center_x, center_y), percent=scale-1.0)
+            end_half = float(base_half)
+            start_half = max(4.0, end_half / scale)
+        start_half_i = int(round(start_half))
+        end_half_i = int(round(end_half))
+        if start_half_i == end_half_i:
+            raise ValueError(
+                "缩放比例过小，两指间距变化不足 1 像素，无法改变画面大小，"
+                "请把比例调大一些（如 1.5）")
+
+        s1 = (center_x - start_half_i, center_y)
+        s2 = (center_x + start_half_i, center_y)
+        e1 = (center_x - end_half_i, center_y)
+        e2 = (center_x + end_half_i, center_y)
+        try:
+            # uiautomator2 的两指手势挂在 UiObject 上（需要选择器用于定位节点，
+            # 坐标本身走绝对像素，不受节点 bounds 影响）；取任意一个可见节点。
+            anchor = self.device(classNameMatches='.*')
+            anchor.gesture(s1, s2, e1, e2, steps=50)
+        except Exception as e:
+            raise RuntimeError(
+                f"手势缩放执行失败（{gesture_type}，中心 {center_x},{center_y}）：{e}")
 
     def _perform_flick(self, params):
         direction = params.get('direction', '上')

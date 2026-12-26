@@ -349,10 +349,14 @@ class ActionCardView(QScrollArea):
                 {'key': 'durationMs', 'label': '时长毫秒：', 'type': 'spin', 'default': 1000}
             ]},
             {'type': 'gesture_zoom', 'title': '手势（捏合/放大）', 'fields': [
-                {'key': 'gestureType', 'label': '手势类型：', 'type': 'select', 'options': ['捏合（缩小）', '放大']},
+                {'key': 'gestureType', 'label': '手势类型：', 'type': 'select', 'options': ['捏合（缩小）', '放大'],
+                 'default': '捏合（缩小）'},
                 {'key': 'centerX', 'label': '中心点X ：', 'type': 'spin', 'default': 540},
                 {'key': 'centerY', 'label': '中心点Y ：', 'type': 'spin', 'default': 960},
-                {'key': 'scale', 'label': '缩放比例：', 'type': 'double', 'default': 1.5}
+                # 缩放倍数：>1 才有意义（1.5 = 放大 1.5 倍 / 缩小到 1/1.5），
+                # 原先 0~100 的范围允许填 0（除零）或 <1（放大反而变小）
+                {'key': 'scale', 'label': '缩放比例：', 'type': 'double', 'default': 1.5,
+                 'min': 1.1, 'max': 10.0, 'step': 0.1}
             ]},
             {'type': 'flick', 'title': '飞掠', 'fields': [
                 {'key': 'direction', 'label': '  方  向  ：', 'type': 'select', 'options': ['上', '下', '左', '右']},
@@ -1000,8 +1004,9 @@ class ActionCard(QGroupBox):
                 widget = container
         elif field['type'] == 'double':
             widget = QDoubleSpinBox()
-            widget.setRange(0.0, 100.0)
-            widget.setSingleStep(0.1)
+            widget.setRange(float(field.get('min', 0.0)),
+                            float(field.get('max', 100.0)))
+            widget.setSingleStep(float(field.get('step', 0.1)))
             if 'default' in field:
                 widget.setValue(field['default'])
         else:
