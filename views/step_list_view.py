@@ -1094,11 +1094,8 @@ class StepListView(QListWidget):
             painter.setPen(QPen(color, 3.0, Qt.PenStyle.SolidLine,
                                 Qt.PenCapStyle.RoundCap))
             x1, x2 = float(rect.left() + 10), float(rect.right() - 10)
+            # 只画一条干净的横线（两端不再加圆点，2026-12-27 用户要求）
             painter.drawLine(QPointF(x1, y), QPointF(x2, y))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(color)
-            painter.drawEllipse(QPointF(x1, y), 3.5, 3.5)
-            painter.drawEllipse(QPointF(x2, y), 3.5, 3.5)
         finally:
             painter.end()
 
