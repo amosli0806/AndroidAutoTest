@@ -344,6 +344,10 @@ class ActionCardView(QScrollArea):
                 {'key': 'toValue', 'label': '定 位 值 ：', 'type': 'line', 'required': True}
             ]},
             {'type': 'multi_swipe', 'title': '多点滑动', 'fields': [
+                # 单指轨迹 = swipe_points（一个手指按路径点依次划过）；
+                # 双指同步 = 两指并排沿「起点 → 终点」同步移动（地图双指上下滑等）。
+                {'key': 'swipeMode', 'label': '滑动方式：', 'type': 'select',
+                 'options': ['单指轨迹', '双指同步'], 'default': '单指轨迹'},
                 {'key': 'points', 'label': '路 径 点 ：', 'type': 'line', 'default': '100,1000;500,1000;900,1000',
                  'required': True},
                 {'key': 'durationMs', 'label': '时长毫秒：', 'type': 'spin', 'default': 1000}

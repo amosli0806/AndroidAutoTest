@@ -1633,14 +1633,36 @@ class DeviceService:
         self.device.swipe(from_x, from_y, to_x, to_y, duration=0.5)
 
     def _perform_multi_swipe(self, params):
-        points_str = params.get('points', '')
-        duration_ms = params.get('durationMs', 1000)
-        width, height = self._get_current_screen_size()
+        """多点滑动：单指轨迹（swipe_points）或双指同步滑动。
+
+        两种方式共用「路径点」「时长毫秒」：
+          - 单指轨迹：一个手指按路径点顺序划过（原行为，兼容旧步骤）；
+          - 双指同步：路径点只取起点与终点（格式 `起点X,起点Y;终点X,终点Y`），
+            两指并排在移动方向的垂直两侧，同步从起点滑到终点（如双指上下滑）。
+        `Device.swipe_points` 是单指多点路径，做不了双指；双指要走
+        `UiObject.gesture(start1, start2, end1, end2, steps)`。
+        """
+        mode = (params.get('swipeMode') or '单指轨迹').strip()
+        if mode not in ('单指轨迹', '双指同步'):
+            raise ValueError(f"未知的滑动方式: {mode}")
+        points_str = str(params.get('points', '') or '')
         raw = []
         for p in points_str.split(';'):
             if p.strip():
-                x, y = map(int, p.strip().split(','))
+                try:
+                    x, y = map(int, p.strip().split(','))
+                except ValueError:
+                    raise ValueError(
+                        f"路径点格式错误: {p.strip()}（应为 X,Y，多个点用分号分隔）")
                 raw.append((x, y))
+        try:
+            duration_ms = int(float(params.get('durationMs', 1000)))
+        except (TypeError, ValueError):
+            raise ValueError(f"时长毫秒无效: {params.get('durationMs')!r}")
+        if duration_ms <= 0:
+            raise ValueError(f"时长毫秒需大于 0（当前 {duration_ms}）")
+
+        width, height = self._get_current_screen_size()
         points = raw
         if width and height and raw:
             out = any(not (0 <= x < width and 0 <= y < height)
@@ -1652,8 +1674,59 @@ class DeviceService:
             else:
                 points = [(max(1, min(width - 2, x)),
                            max(1, min(height - 2, y))) for x, y in raw]
-        if len(points) >= 2:
-            self.device.swipe_points(points, duration=duration_ms / 1000)
+        if len(points) < 2:
+            raise ValueError("多点滑动至少需要 2 个路径点（格式：X,Y;X,Y）")
+
+        if mode == '双指同步':
+            self._perform_two_finger_swipe(points[0], points[-1], duration_ms,
+                                           width, height)
+            return
+        self.device.swipe_points(points, duration=duration_ms / 1000)
+
+    def _perform_two_finger_swipe(self, start, end, duration_ms, width, height):
+        """两指并排、沿 start → end 同向同步滑动（上下 / 左右均可）。"""
+        if not width or not height:
+            raise ValueError("无法获取当前屏幕分辨率，双指滑动未执行")
+        sx, sy = start
+        ex, ey = end
+        dx, dy = ex - sx, ey - sy
+        dist = math.hypot(dx, dy)
+        if dist < 10:
+            raise ValueError(
+                f"双指滑动的起点与终点距离过近（{dist:.0f} 像素），"
+                "请把路径点写成 起点;终点 并拉开距离")
+        # 垂直移动方向的单位法向量：两指沿它分列两侧，同向平行移动
+        nx, ny = -dy / dist, dx / dist
+        half_base = max(8, int(min(width, height) * 0.125))
+
+        def _clamp(px, py):
+            return (max(1, min(width - 2, int(round(px)))),
+                    max(1, min(height - 2, int(round(py)))))
+
+        placed = None
+        # 路径点贴边时两指可能被挤出屏幕，逐步收窄间距再试
+        for factor in (1.0, 0.7, 0.45, 0.25):
+            half = max(4, int(half_base * factor))
+            s1 = _clamp(sx + nx * half, sy + ny * half)
+            s2 = _clamp(sx - nx * half, sy - ny * half)
+            e1 = _clamp(ex + nx * half, ey + ny * half)
+            e2 = _clamp(ex - nx * half, ey - ny * half)
+            if s1 != s2 and e1 != e2:
+                placed = (s1, s2, e1, e2)
+                break
+        if placed is None:
+            raise ValueError(
+                "双指滑动位置太靠近屏幕边缘（两指会被挤出屏幕），"
+                "请把路径点往屏幕内移动")
+        s1, s2, e1, e2 = placed
+        # performTwoPointerGesture 每 step 约 5ms，按总时长换算步数
+        steps = max(10, min(1000, int(round(duration_ms / 5))))
+        try:
+            # 与手势缩放一致：两指手势挂在 UiObject 上，坐标为绝对像素
+            anchor = self.device(classNameMatches='.*')
+            anchor.gesture(s1, s2, e1, e2, steps=steps)
+        except Exception as e:
+            raise RuntimeError(f"双指滑动执行失败：{e}")
 
     def _perform_gesture_zoom(self, params):
         """双指捏合 / 张开：以 (centerX, centerY) 为中心做两指手势。

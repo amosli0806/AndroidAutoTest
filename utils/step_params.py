@@ -40,6 +40,7 @@ PARAM_LABELS = {
     'fromLocationType': '源定位方式', 'fromValue': '源定位值',
     'toLocationType': '目标定位方式', 'toValue': '目标定位值',
     'direction': '方向', 'points': '路径点', 'durationMs': '总时长(毫秒)',
+    'swipeMode': '滑动方式',
     'gestureType': '手势类型', 'centerX': '中心点X', 'centerY': '中心点Y',
     'scale': '缩放比例', 'distance': '飞掠距离(像素)', 'velocity': '速度(像素/秒)',
     'sequenceId': '手势序列编号', 'description': '手势描述',
@@ -71,6 +72,7 @@ FIXED_OPTIONS = {
     'assert_type': ['元素存在', '元素不存在', '文本等于', '文本包含'],
     'keyName': ['返回', '主页', '菜单', '音量+', '音量-', '电源', '相机'],
     'gestureType': ['捏合（缩小）', '放大'],
+    'swipeMode': ['单指轨迹', '双指同步'],
 }
 
 # 取值随「步骤类型」变化的字段（同一参数名在不同动作下枚举不同）

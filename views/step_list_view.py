@@ -820,6 +820,7 @@ class StepCardWidget(QWidget):
         'endX': 'X2', 'endY': 'Y2',
         'direction': '方向',
         'points': '路径',
+        'swipeMode': '方式',
         'durationMs': '时长',
         'gestureType': '手势',
         'centerX': '中心X', 'centerY': '中心Y',

@@ -41,6 +41,7 @@ class StepController(QObject):
         'toLocationType': ['资源ID', '坐标', '文本', '描述', 'XPath'],
         'keyName': ['返回', '主页', '菜单', '音量+', '音量-', '电源', '相机'],
         'gestureType': ['捏合（缩小）', '放大'],
+        'swipeMode': ['单指轨迹', '双指同步'],
         'assert_type': ['元素存在', '元素不存在', '文本等于', '文本包含'],
         # 「显式等待」的等待方式：不加进来会渲染成英文 key 的文本框
         'wait_type': ['元素出现', '元素消失', '元素可点击'],
@@ -666,6 +667,15 @@ class StepController(QObject):
                 timeout_spin.setStyleSheet(spin_style)
                 param_widgets['timeout'] = timeout_spin
                 form.addRow("超时(秒):", timeout_spin)
+
+            # 多点滑动的「滑动方式」（单指轨迹 / 双指同步）：老步骤参数里没有该字段，
+            # 遍历时不会生成控件，这里补一个下拉，改老步骤时也能切到双指同步。
+            if step.type == 'multi_swipe' and 'swipeMode' not in step.params:
+                mode_combo = QComboBox()
+                mode_combo.addItems(self.FIELD_OPTIONS['swipeMode'])
+                mode_combo.setStyleSheet(combo_style)
+                param_widgets['swipeMode'] = mode_combo
+                form.addRow("滑动方式:", mode_combo)
 
             btn_layout = QHBoxLayout()
             btn_layout.setSpacing(12)
