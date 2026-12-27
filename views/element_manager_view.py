@@ -513,7 +513,9 @@ class ElementManagerView(QWidget):
 
         from views.dialogs.element_pick_dialog import ElementPickDialog
         try:
-            dlg = ElementPickDialog(self.device_service, self)
+            # 重拾沿用该元素原来的定位方式（原来是坐标 → 点哪取哪）
+            dlg = ElementPickDialog(self.device_service, self,
+                                    preferred_loc_type=elem.loc_type)
         except Exception as e:
             WarningDialog.show_warning(self, "打不开拾取面板", str(e))
             return
@@ -1006,7 +1008,10 @@ class ElementEditDialog(QDialog):
         from views.dialogs.element_pick_dialog import ElementPickDialog
         try:
             # 不传 element_model：这里本来就在建元素，不需要「同时存入元素库」
-            dlg = ElementPickDialog(self.device_service, self)
+            # 带上当前选的定位方式：选坐标时点哪取哪
+            dlg = ElementPickDialog(
+                self.device_service, self,
+                preferred_loc_type=self.loc_type_combo.currentText())
         except Exception as e:
             WarningDialog.show_warning(self, "打不开拾取面板", str(e))
             return

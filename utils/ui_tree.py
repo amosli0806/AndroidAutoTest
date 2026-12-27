@@ -166,20 +166,38 @@ def find_node_at(root, x: int, y: int) -> Optional[dict]:
 
 
 def locator_for(info: dict, x: Optional[int] = None,
-                y: Optional[int] = None) -> Tuple[str, str]:
+                y: Optional[int] = None,
+                preferred: Optional[str] = None) -> Tuple[str, str]:
     """由命中节点生成「定位方式 + 定位值」，优先级：资源 ID > 文本 > 描述 > 坐标。
 
+    preferred：调用方当前选中的定位方式（如动作卡片里已经选了「坐标」）。
+        - 「坐标」：只要给了点击点就直接返回该点坐标（不依赖控件）；
+          自绘界面/游戏里层级往往只有全屏根节点，按默认优先级会永远给出
+          根节点的资源 ID，用户选坐标就是为了点哪取哪。
+        - 「资源ID / 文本 / 描述」：该控件支持这一项时优先用它；不支持再按
+          默认优先级回退，避免拿到空值。
+        XPath 需要层级根才能生成，由调用方（拾取面板）自行处理。
     返回的定位方式与卡片里的下拉选项完全一致（资源ID / 文本 / 描述 / 坐标）。
     """
+    info = info or {}
     rid = (info.get("resourceId") or "").strip()
+    text = (info.get("text") or "").strip()
+    desc = (info.get("description") or "").strip()
+
+    pref = (preferred or "").strip()
+    if pref == "坐标" and x is not None and y is not None:
+        return "坐标", f"{int(x)},{int(y)}"
+    if pref == "资源ID" and rid:
+        return "资源ID", rid
+    if pref == "文本" and text and len(text) <= TEXT_LOCATOR_MAX:
+        return "文本", text
+    if pref == "描述" and desc:
+        return "描述", desc
+
     if rid:
         return "资源ID", rid
-
-    text = (info.get("text") or "").strip()
     if text and len(text) <= TEXT_LOCATOR_MAX:
         return "文本", text
-
-    desc = (info.get("description") or "").strip()
     if desc:
         return "描述", desc
 

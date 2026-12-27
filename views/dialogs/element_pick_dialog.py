@@ -25,7 +25,7 @@ from PyQt6.QtGui import QPixmap, QImage, QPainter, QColor, QPen
 
 from utils.settings import Settings, THEME_MODE_DARK
 from utils.ui_tree import (find_node_at, parse_xml, locator_for, describe_node,
-                           suggest_element_name)
+                           suggest_element_name, xpath_for)
 
 
 class _PickLabel(QLabel):
@@ -91,10 +91,19 @@ class ElementPickDialog(QDialog):
 
     MAX_W, MAX_H = 860, 640
 
-    def __init__(self, device_service, parent=None, element_model=None):
+    def __init__(self, device_service, parent=None, element_model=None,
+                 preferred_loc_type: str = ""):
         """element_model 传了才显示「同时存入元素库」——从动作卡片拾取时传，
-        在元素库自己的「创建/编辑」对话框里不传（那里本来就在建元素）。"""
+        在元素库自己的「创建/编辑」对话框里不传（那里本来就在建元素）。
+
+        preferred_loc_type：入口当前选中的定位方式（动作卡片 / 元素编辑的下拉）。
+        选中「坐标」时只截图不 dump 层级，点哪取哪，不再被根节点的资源 ID 顶掉；
+        选中「文本 / 描述 / 资源ID / XPath」时优先给对应定位，拿不到再按默认回退。
+        """
         super().__init__(parent)
+        pref = (preferred_loc_type or "").strip()
+        self._preferred_type = (pref if pref in ("资源ID", "文本", "描述",
+                                                 "XPath", "坐标") else "")
         self.setObjectName("ElementPickDialog")
         self.setWindowTitle("从画面拾取元素")
         self.setModal(True)
@@ -144,7 +153,9 @@ class ElementPickDialog(QDialog):
         self.value_label = QLabel("定位值：—")
         self.value_label.setObjectName("PickValue")
         self.value_label.setWordWrap(True)
-        self.detail_label = QLabel("点画面上任意控件即可拾取")
+        self.detail_label = QLabel("点画面上任意位置即可取坐标"
+                                   if self._preferred_type == "坐标"
+                                   else "点画面上任意控件即可拾取")
         self.detail_label.setObjectName("PickDetail")
         self.detail_label.setWordWrap(True)
         pv.addWidget(self.loc_label)
@@ -272,6 +283,10 @@ class ElementPickDialog(QDialog):
         except Exception as e:
             result_queue.put(("screenshot_error", str(e), None))
             return
+        if self._preferred_type == "坐标":
+            # 坐标定位只认点击点，不需要层级：跳过 dump，车机上省 8~12 秒
+            result_queue.put(("ok", image, None))
+            return
         try:
             xml_str = device_service.dump_ui_xml()
             root = parse_xml(xml_str) if xml_str else None
@@ -375,7 +390,9 @@ class ElementPickDialog(QDialog):
         self._hit = None
         self.loc_label.setText("定位方式：—")
         self.value_label.setText("定位值：—")
-        self.detail_label.setText("点画面上任意控件即可拾取")
+        self.detail_label.setText("点画面上任意位置即可取坐标"
+                                  if self._preferred_type == "坐标"
+                                  else "点画面上任意控件即可拾取")
 
         # 图片和窗口尺寸一次性就位（dump 失败也保留截图，便于对照）
         self.pic.set_scale(self._scale)
@@ -385,6 +402,11 @@ class ElementPickDialog(QDialog):
         # 按图片比例调整一次窗口，并重新居中：只 resize 会保持左上角不动，
         # 小窗变大窗时会一路往右下长，最后超出屏幕。
         self._fit_window(scaled)
+
+        if self._preferred_type == "坐标":
+            # 坐标模式不依赖层级：根节点读不到 / 尺寸对不上都不影响
+            self._set_hint("在画面上点击任意位置取坐标")
+            return
 
         if self._root is None:
             self._set_hint("无法读取界面层级（可能界面一直在动，或应用是自绘 UI）——"
@@ -414,14 +436,25 @@ class ElementPickDialog(QDialog):
                     f"命中可能偏移 —— 建议重试「刷新」")
         return None
 
+    def _resolve_locator(self, info, x, y):
+        """按入口选中的定位方式取（loc_type, loc_value）；拿不到就按默认优先级回退。"""
+        if self._preferred_type == "坐标" and x is not None and y is not None:
+            return "坐标", f"{int(x)},{int(y)}"
+        if self._preferred_type == "XPath" and info and self._root is not None:
+            xp = xpath_for(self._root, info)
+            if xp:
+                return "XPath", xp
+        return locator_for(info or {}, x, y, preferred=self._preferred_type)
+
     def _on_click(self, x, y):
-        if self._root is None:
+        if self._full is None:
             return
         self._pick_x, self._pick_y = x, y
-        info = find_node_at(self._root, x, y)
+        coord_mode = self._preferred_type == "坐标"
+        info = find_node_at(self._root, x, y) if self._root is not None else None
         self._hit = info
 
-        if not info:
+        if not info and not coord_mode:
             self.pic.set_hit(None)
             self.loc_label.setText("定位方式：—")
             self.value_label.setText("定位值：—")
@@ -431,8 +464,9 @@ class ElementPickDialog(QDialog):
             self.ok_btn.setEnabled(False)
             return
 
-        loc_type, loc_value = locator_for(info, x, y)
-        self.pic.set_hit(info.get("bounds"))
+        loc_type, loc_value = self._resolve_locator(info, x, y)
+        # 坐标模式不依赖控件高亮；其余模式高亮命中节点便于确认点到了谁
+        self.pic.set_hit(None if coord_mode or not info else info.get("bounds"))
         self.loc_label.setText(f"定位方式：{loc_type}")
         self.value_label.setText(f"定位值：{loc_value}")
         self.ok_btn.setEnabled(bool(loc_value))
@@ -440,12 +474,15 @@ class ElementPickDialog(QDialog):
         # describe_node 里已经包含「同 ID 共 N 个（第 K 个）」，这里不再重复拼
         # 勾了「存入元素库」但名称还空着时，按控件猜一个（用户可改）
         if self.lib_name is not None and not self.lib_name.text().strip():
-            self.lib_name.setText(self._guess_name(info))
+            self.lib_name.setText(self._guess_name(info or {}))
 
-        detail = describe_node(info)
-        if loc_type == "坐标":
+        if coord_mode:
+            detail = (f"已按坐标定位（{x},{y}）；同分辨率回放才稳，换设备可能点偏")
+        elif loc_type == "坐标":
             detail = (f"该控件没有可用的资源 ID / 文本 / 描述，已按坐标定位（{x},{y}）；"
                       f"同分辨率回放才稳，换设备可能点偏")
+        else:
+            detail = describe_node(info)
         self.detail_label.setText(detail)
         self._set_hint(f"已命中，点「确定」填入卡片（{loc_type}）")
 
@@ -470,9 +507,12 @@ class ElementPickDialog(QDialog):
         return suggest_element_name(info)
 
     def _confirm(self):
-        if not self._hit:
+        if self._pick_x is None or self._pick_y is None:
             return
-        loc_type, loc_value = locator_for(self._hit, self._pick_x, self._pick_y)
+        loc_type, loc_value = self._resolve_locator(self._hit,
+                                                   self._pick_x, self._pick_y)
+        if not loc_value:
+            return
         self.result = {
             "loc_type": loc_type,
             "loc_value": loc_value,
@@ -483,7 +523,7 @@ class ElementPickDialog(QDialog):
 
         if (self.save_to_lib is not None and self.save_to_lib.isChecked()
                 and self.element_model is not None):
-            info = self._hit
+            info = self._hit or {}
             app = self.lib_app.text().strip() or (info.get("package") or "未分类")
             module = self.lib_module.text().strip() or "默认"
             name = self.lib_name.text().strip() or self._guess_name(info)

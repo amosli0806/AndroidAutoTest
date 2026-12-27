@@ -855,8 +855,14 @@ class ActionCard(QGroupBox):
         # 传 element_model：面板里会多出「同时存入元素库」（从卡片拾取才有意义）
         element_model = getattr(getattr(self, "element_controller", None),
                                 "element_model", None)
+        combo = self.fields.get(btn.property('type_key'))
+        # 把卡片当前选的定位方式带进面板：选「坐标」时点哪取哪，
+        # 不再被自绘页面根节点的资源 ID 顶掉（2026-12-27 用户反馈）
+        preferred = combo.currentText() if isinstance(combo, QComboBox) else ""
         try:
-            dlg = ElementPickDialog(device_service, self, element_model=element_model)
+            dlg = ElementPickDialog(device_service, self,
+                                    element_model=element_model,
+                                    preferred_loc_type=preferred)
         except Exception as e:
             WarningDialog.show_warning(self, "打不开拾取面板", str(e))
             return
@@ -864,7 +870,6 @@ class ActionCard(QGroupBox):
             return
 
         res = dlg.result
-        combo = self.fields.get(btn.property('type_key'))
         if isinstance(combo, QComboBox):
             combo.setCurrentText(res['loc_type'])
         value_widget.setText(res['loc_value'])

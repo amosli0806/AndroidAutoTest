@@ -150,7 +150,9 @@ class ElementRefCheckDialog(QDialog):
 
         from views.dialogs.element_pick_dialog import ElementPickDialog
         try:
-            dlg = ElementPickDialog(self.device_service, self)
+            # 沿用该步骤原来的定位方式：原来是坐标就继续点哪取哪
+            dlg = ElementPickDialog(self.device_service, self,
+                                    preferred_loc_type=row.get("loc_type") or "")
         except Exception as e:      # 打不开面板（设备掉线等）不能让对话框崩
             show_toast(self, f"打不开拾取面板：{e}", duration=2500)
             return
