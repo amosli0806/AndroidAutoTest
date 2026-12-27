@@ -4,6 +4,10 @@ from PyQt6.QtGui import QIcon, QPainter, QColor, QPen, QBrush, QPixmap
 from PyQt6.QtCore import Qt
 
 class IconManager:
+    # 图标缓存：(key, color) -> QIcon。自绘图标每次新建位图/QPainter，50+ 步的列表
+    # 重建时同一图标会被反复取上百次，缓存后直接复用（QIcon 隐式共享，安全）
+    _cache = {}
+
     # 标准图标映射（移除了 'add' 的映射）
     STANDARD_MAP = {
         'folder': QStyle.StandardPixmap.SP_DirClosedIcon,
@@ -35,16 +39,23 @@ class IconManager:
     def get_icon(cls, key: str, color: str = None) -> QIcon:
         """根据键获取图标，优先使用标准图标，否则返回自定义绘制图标。
         color 参数只对自定义绘制图标（add / drag / menu_icon）有效。"""
+        cache_key = (key, color)
+        cached = cls._cache.get(cache_key)
+        if cached is not None:
+            return cached
         style = QApplication.style()
         if key == 'add':
-            return cls._create_plus_icon(color or '#ffffff')
-        if key in cls.STANDARD_MAP:
-            return style.standardIcon(cls.STANDARD_MAP[key])
-        if key == 'drag':
-            return cls._create_drag_icon(color or '#646464')
-        if key == 'menu_icon':
-            return cls._create_menu_icon(color or '#505050')
-        return cls._create_fallback_icon(key)
+            icon = cls._create_plus_icon(color or '#ffffff')
+        elif key in cls.STANDARD_MAP:
+            icon = style.standardIcon(cls.STANDARD_MAP[key])
+        elif key == 'drag':
+            icon = cls._create_drag_icon(color or '#646464')
+        elif key == 'menu_icon':
+            icon = cls._create_menu_icon(color or '#505050')
+        else:
+            icon = cls._create_fallback_icon(key)
+        cls._cache[cache_key] = icon
+        return icon
 
     @classmethod
     def _create_plus_icon(cls, color: str = '#ffffff') -> QIcon:

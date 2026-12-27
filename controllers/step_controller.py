@@ -153,9 +153,8 @@ class StepController(QObject):
                            for sid in self.model.all_step_ids(self.current_case_id)}
             steps_by_id = {k: v for k, v in steps_by_id.items() if v is not None}
             self.step_view.set_structure(structure, steps_by_id)
-            self.step_view._refresh_items()
-            self.step_view.update()
-            self.step_view.repaint()
+            # set_structure 内部已完成建卡与布局对齐（并排了一次 10ms 后的参数区刷新），
+            # 这里不再同步再跑一遍 _refresh_items + 同步 repaint —— 50+ 步时等于白等两轮
         except Exception as e:
             self.step_view.set_steps([])
 

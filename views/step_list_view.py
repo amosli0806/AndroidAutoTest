@@ -1,5 +1,6 @@
 # views/step_list_view.py
 import os
+import time
 
 import qtawesome as qta
 from PyQt6.QtWidgets import (QListWidget, QListWidgetItem, QWidget, QHBoxLayout,
@@ -13,6 +14,19 @@ from utils.flow_layout import FlowLayout
 from utils.theme import Theme, ThemeMode
 from utils.settings import Settings
 from utils.step_params import PARAM_LABELS, TYPE_NAMES
+
+_QTA_ICON_CACHE = {}
+
+
+def _qta_icon(name, color):
+    """qtawesome 图标按 (name, color) 缓存：50+ 步重建时同一图标复用同一个 QIcon，
+    避免每张卡重复构造/绘制图标（构造与主题刷新时都会调用）。"""
+    key = (name, color)
+    icon = _QTA_ICON_CACHE.get(key)
+    if icon is None:
+        icon = qta.icon(name, color=color)
+        _QTA_ICON_CACHE[key] = icon
+    return icon
 
 
 class ParamChipLabel(QLabel):
@@ -77,6 +91,13 @@ class StepListView(QListWidget):
         self._refresh_timer = QTimer()
         self._refresh_timer.setSingleShot(True)
         self._refresh_timer.timeout.connect(self._refresh_visible_items)
+        # 分批建卡：_rebuild 只同步建首屏若干张，其余排队由事件循环分帧补齐，
+        # 50+ 步切换用例时不再一次性阻塞几百毫秒
+        self._pending_cards = []        # [(item, step, indent_from, display_no)]
+        self._pending_flash_ids = set()  # 还没建出来的卡先记着，建好时补闪
+        self._materialize_timer = QTimer(self)
+        self._materialize_timer.setSingleShot(True)
+        self._materialize_timer.timeout.connect(self._on_materialize_timeout)
 
         self.setDragEnabled(True)
         self.setAcceptDrops(True)
@@ -123,6 +144,7 @@ class StepListView(QListWidget):
 
     def _clear_all_cards(self):
         """清空列表，彻底销毁所有 itemWidget"""
+        self._cancel_pending_cards()
         self.blockSignals(True)
         try:
             # 从后往前遍历，每处理一个就 takeItem 移除，避免索引错乱
@@ -158,6 +180,14 @@ class StepListView(QListWidget):
         self.viewport().update()
         self.update()
         self.repaint()
+
+    def _cancel_pending_cards(self):
+        """丢弃还没建完的占位队列（重建 / 清空时调用，防止旧 item 被复用）。"""
+        timer = getattr(self, '_materialize_timer', None)
+        if timer is not None:
+            timer.stop()
+        self._pending_cards = []
+        self._pending_flash_ids = set()
 
     def _disable_selection_highlight(self):
         """从 palette 层面把选中高亮色和文字色改成透明，
@@ -235,6 +265,9 @@ class StepListView(QListWidget):
         viewport = self.viewport()
         if not viewport:
             return
+        # 还有没建出来的占位行：先把滚动到可见区域的补上，再按老逻辑刷新已建卡
+        if self._pending_cards:
+            self._materialize_visible_pending()
         rect = viewport.rect()
         for i in range(self.count()):
             item = self.item(i)
@@ -281,13 +314,20 @@ class StepListView(QListWidget):
         self._sync_selected_cards()
 
     def _selected_steps(self):
-        """当前多选中的步骤 id 列表（按列表显示顺序）"""
+        """当前多选中的步骤 id 列表（按列表显示顺序）
+
+        分批建卡期间可能有还没建出 widget 的行：优先用行号 → 步骤 id 映射，
+        取不到再退回卡片对象。
+        """
         ids = []
-        for item in self.selectedItems():
-            w = self.itemWidget(item)
-            step = getattr(w, 'step', None) if w is not None else None
-            if step is not None:
-                ids.append(step.id)
+        for it in self.selectedItems():
+            sid = self._row_to_step.get(self.row(it))
+            if sid is None:
+                w = self.itemWidget(it)
+                step = getattr(w, 'step', None) if w is not None else None
+                sid = step.id if step is not None else None
+            if sid is not None:
+                ids.append(sid)
         return ids
 
     def _sync_selected_cards(self):
@@ -404,6 +444,8 @@ class StepListView(QListWidget):
         wanted = set(step_ids or [])
         if not wanted:
             return
+        # 还没建出来的卡先记着，建好时（_create_card_widget）补闪
+        self._pending_flash_ids |= wanted
         first_item = None
         for i, step in enumerate(self._current_steps):
             if getattr(step, 'id', None) not in wanted:
@@ -412,6 +454,7 @@ class StepListView(QListWidget):
             widget = self.itemWidget(item)
             if widget is not None and hasattr(widget, 'flash'):
                 widget.flash()
+                self._pending_flash_ids.discard(step.id)
             if first_item is None:
                 first_item = item
         if first_item is not None:
@@ -497,6 +540,8 @@ class StepListView(QListWidget):
     def _rebuild(self):
         scroll_bar = self.verticalScrollBar()
         scroll_value = scroll_bar.value() if scroll_bar else 0
+        # 上一轮没建完的占位队列先丢掉（过滤 / 折叠 / 再次切用例都会重新进来）
+        self._cancel_pending_cards()
 
         self.blockSignals(True)
         self.clear()
@@ -507,8 +552,11 @@ class StepListView(QListWidget):
             self.placeholder_label.show()
             self.placeholder_label.setGeometry(self.viewport().rect())
             self.placeholder_label.raise_()
+            self._unified_card_height = 0
+            QTimer.singleShot(10, self._refresh_items)
         else:
             self.placeholder_label.hide()
+            self._unified_card_height = 0
             # 有结构且不在过滤态 → 画出循环块；否则一律扁平
             if self._structure is not None and not self._filter_text:
                 self._rebuild_structure()
@@ -516,13 +564,109 @@ class StepListView(QListWidget):
                 for i, step in enumerate(self._current_steps, 1):
                     self._append_card(step, None, i)
             self.doItemsLayout()
-            self._unify_card_heights()
+            # 首屏先同步建好可见的那几张，其余由事件循环分帧补齐
+            self._materialize_cards(limit=self._first_batch_count())
         self.setCurrentItem(None)
 
         if scroll_bar:
             scroll_bar.setValue(scroll_value)
 
-        QTimer.singleShot(10, self._refresh_items)
+    def _first_batch_count(self):
+        """首屏同步建卡数量：按视口高度估算能看到的张数 + 2 张缓冲（6~14 张）。"""
+        view_h = max(0, self.viewport().height())
+        per = max(self.MIN_CARD_HEIGHT, self._unified_card_height or 0)
+        return max(6, min(12, view_h // per + 1))
+
+    def _on_materialize_timeout(self):
+        # 每帧最多花 ~6ms / 4 张，保证不抢输入与重绘（单张卡建卡约 4ms）
+        self._materialize_cards(limit=4, budget_ms=6.0)
+
+    def _materialize_cards(self, limit: int = None, budget_ms: float = None):
+        """把排队中的占位行批量建成真正的卡片；全部建完后统一高度并刷新。"""
+        if not self._pending_cards:
+            return
+        built = []
+        t0 = time.perf_counter()
+        while self._pending_cards:
+            if limit is not None and len(built) >= limit:
+                break
+            if built and budget_ms is not None and \
+                    (time.perf_counter() - t0) * 1000.0 >= budget_ms:
+                break
+            item, step, indent_from, display_no = self._pending_cards.pop(0)
+            if self.row(item) < 0:
+                continue  # 已被清掉 / 重建
+            built.append(self._create_card_widget(item, step, indent_from, display_no))
+        if built:
+            self._apply_materialized(built)
+        if self._pending_cards:
+            if not self._materialize_timer.isActive():
+                self._materialize_timer.start(0)
+        else:
+            self._unify_card_heights()
+            QTimer.singleShot(10, self._refresh_items)
+
+    def _create_card_widget(self, item, step, indent_from, display_no):
+        """给占位行建卡片并挂上去。"""
+        # 主题/壁纸构造时直接传入：构造里只做一次 update_style（原先构造内一次 +
+        # 这里 apply_theme 再一次，等于每张卡白做一整轮 setStyleSheet）
+        widget = StepCardWidget(step, self.element_controller,
+                                theme_mode=self._current_theme,
+                                has_wallpaper=self._has_wallpaper)
+        widget._list_item = item
+        if display_no is not None:
+            widget.update_display(display_no)
+        if indent_from is not None:
+            widget.set_indented(True)
+            widget.loop_owner = indent_from
+        widget.update_signal.connect(self.update_step)
+        widget.delete_signal.connect(self.delete_step)
+        widget.duplicate_signal.connect(self.duplicate_step)
+        self.setItemWidget(item, widget)
+        # 占位期间已被选中的行补上选中态；要求闪烁的卡补闪
+        if item.isSelected():
+            widget.set_selected(True)
+        if step is not None and step.id in self._pending_flash_ids:
+            widget.flash()
+            self._pending_flash_ids.discard(step.id)
+        return widget
+
+    def _apply_materialized(self, built_widgets):
+        """一批新卡建好：量它们的自然高度，必要时抬高全列表的统一高度。"""
+        heights = []
+        for w in built_widgets:
+            w.ensurePolished()
+            if w.layout() is not None:
+                w.layout().activate()
+            heights.append(w.sizeHint().height())
+        h = max([self._unified_card_height, self.MIN_CARD_HEIGHT] + heights)
+        if h != self._unified_card_height:
+            self._unified_card_height = h
+            self._apply_unified_height(h)
+
+    def _materialize_visible_pending(self):
+        """滚动/显示到还没建的占位区域时，优先把可见的几行建出来。"""
+        rect = self.viewport().rect()
+        built = []
+        for i in range(self.count()):
+            item = self.item(i)
+            if self.itemWidget(item) is not None:
+                continue
+            if not (item.flags() & Qt.ItemFlag.ItemIsSelectable):
+                continue
+            if not rect.intersects(self.visualItemRect(item)):
+                continue
+            for j, entry in enumerate(self._pending_cards):
+                if entry[0] is item or self.row(entry[0]) == i:
+                    self._pending_cards.pop(j)
+                    built.append(self._create_card_widget(
+                        item, entry[1], entry[2], entry[3]))
+                    break
+        if built:
+            self._apply_materialized(built)
+            if not self._pending_cards:
+                self._unify_card_heights()
+                QTimer.singleShot(10, self._refresh_items)
 
     def _unify_card_heights(self):
         """把列表里所有步骤卡片统一成最高那张的高度（不低于 MIN_CARD_HEIGHT）。
@@ -530,6 +674,7 @@ class StepListView(QListWidget):
         不同动作的参数行数不一样（物理按键没有定位、多步滑动有长路径），
         自然高度就会参差，整列看着不齐（2026-12-12 用户反馈）。
         循环块头不参与：它带次数/折叠按钮，是另一种结构，保持自身高度。
+        分批建卡期间可能还留着占位 item（还没 widget）：占位行也跟着统一高度。
         """
         heights = []
         for i in range(self.count()):
@@ -541,23 +686,32 @@ class StepListView(QListWidget):
                     w.layout().activate()
                 heights.append(w.sizeHint().height())
         if not heights:
-            self._unified_card_height = 0
+            if not self._pending_cards:
+                self._unified_card_height = 0
             return
         # 只有一张「等待」这类单行参数卡片时，没有更高的卡片可参照，
         # 统一高度会塌到内容本身，比多步骤时窄一截 —— 兜一个最小高度
         h = max(max(heights), self.MIN_CARD_HEIGHT)
         self._unified_card_height = h
+        self._apply_unified_height(h)
+
+    def _apply_unified_height(self, h):
+        """把统一高度写到所有步骤行（已建卡 + 还没建的占位 item）；块头保持自身高度。"""
         for i in range(self.count()):
             item = self.item(i)
-            if isinstance(self.itemWidget(item), StepCardWidget):
-                sh = item.sizeHint()
-                if sh.height() != h:
-                    sh.setHeight(h)
-                    item.setSizeHint(sh)
+            w = self.itemWidget(item)
+            if isinstance(w, LoopHeaderWidget):
+                continue
+            if w is None and not (item.flags() & Qt.ItemFlag.ItemIsSelectable):
+                continue
+            sh = item.sizeHint()
+            if sh.height() != h:
+                sh.setHeight(h)
+                item.setSizeHint(sh)
         self.doItemsLayout()
 
     def _append_card(self, step, indent_from: int, display_no: int = None):
-        """加一张步骤卡片。
+        """挂一个占位行（卡片本体由 _materialize_cards 分批创建）。
 
         indent_from 不为 None 表示它属于某个循环块；display_no 是显示用序号
         （块头不占号，块内用块内序号，所以不能拿列表行号顶替）。
@@ -565,24 +719,11 @@ class StepListView(QListWidget):
         item = QListWidgetItem()
         if step is not None:
             self._row_to_step[self.count()] = step.id
-        widget = StepCardWidget(step, self.element_controller)
-        if display_no is not None:
-            widget.update_display(display_no)
-        if indent_from is not None:
-            widget.set_indented(True)
-            widget.loop_owner = indent_from
-        widget._has_wallpaper = self._has_wallpaper
-        widget.apply_theme(self._current_theme)
-        widget.update_signal.connect(self.update_step)
-        widget.delete_signal.connect(self.delete_step)
-        widget.duplicate_signal.connect(self.duplicate_step)
-        # 初始就把最小高度兜上：不依赖后面的统一环节，单张卡片第一帧也不会塌；
-        # 之前的兜底只在 _unify_card_heights 里做，个别刷新路径会绕过它
-        _hint = widget.sizeHint()
-        _hint.setHeight(max(_hint.height(), self.MIN_CARD_HEIGHT))
-        item.setSizeHint(_hint)
+        item.setSizeHint(QSize(max(1, self.viewport().width() - 4),
+                               max(self.MIN_CARD_HEIGHT,
+                                   self._unified_card_height or 0)))
         self.addItem(item)
-        self.setItemWidget(item, widget)
+        self._pending_cards.append((item, step, indent_from, display_no))
 
     def _rebuild_structure(self):
         # 外层序号连续：**块本身不占号**，不这么算的话块后面会凭空跳几位
@@ -632,10 +773,13 @@ class StepListView(QListWidget):
         QTimer.singleShot(100, self._refresh_items)
 
     def _refresh_items(self):
+        if self._pending_cards:
+            # 还在分批建卡：等全部建完 _materialize_cards 会再安排刷新，
+            # 这里先跳过，免得每帧都把已建的卡重新统一高度
+            return
         self.doItemsLayout()
         self.updateGeometry()
-        self.update()
-        self.repaint()
+        self.update()   # 异步重绘即可：repaint() 同步整表绘制会噎住事件循环一帧
         for i in range(self.count()):
             item = self.item(i)
             widget = self.itemWidget(item)
@@ -643,7 +787,10 @@ class StepListView(QListWidget):
             if widget is not None and hasattr(widget, 'update_display'):
                 # 不传行号：结构态下行号含块头，会把序号带偏
                 widget.update_display()
-                widget._refresh_layout()
+                # 只让参数区重排，尺寸统一交给末尾 _unify_card_heights 一次算完：
+                # 逐卡 _refresh_layout 会反复 sizeHint + setSizeHint + doItemsLayout
+                if hasattr(widget, 'params_layout'):
+                    widget.params_layout.update()
                 widget.updateGeometry()
                 widget.update()
         self.update()
@@ -835,15 +982,19 @@ class StepCardWidget(QWidget):
         'keywords': '关键字',
     }
 
-    def __init__(self, step, element_controller=None, parent=None):
+    def __init__(self, step, element_controller=None, parent=None,
+                 theme_mode=None, has_wallpaper=None):
         super().__init__(parent)
         self.setObjectName("StepCard")
         self.step = step
         self._selected = False
         self._flash = False        # 插入模板后的短暂高亮（见 flash()）
-        self._theme_mode = ThemeMode.LIGHT
-        self._has_wallpaper = False
+        # 主题 / 壁纸由列表在构造时传入（不在每张卡的 update_style 里反复读 Settings，
+        # 50+ 步时每张卡读 4 次配置文件会明显拖慢切换用例）
+        self._theme_mode = theme_mode or ThemeMode.LIGHT
+        self._has_wallpaper = bool(has_wallpaper)
         self._in_loop = False       # 属于循环块：换底色 + 左侧色条
+        self._style_key = None      # 上次应用样式时的状态组合（相同则跳过整段重算）
         self.element_controller = element_controller
         # 内容指纹，用于避免重复重建 chip
         self._content_signature = None
@@ -884,7 +1035,7 @@ class StepCardWidget(QWidget):
         row1.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
         self.drag_btn = QPushButton()
-        self.drag_btn.setIcon(IconManager.get_icon('drag'))
+        # 图标在 update_style 里按主题设置（构造末尾必走一次），这里不再先设一个默认色
         self.drag_btn.setFixedSize(20, 20)
         self.drag_btn.setStyleSheet("border: none; background: transparent;")
         self.drag_btn.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -892,9 +1043,10 @@ class StepCardWidget(QWidget):
         row1.addWidget(self.drag_btn)
 
         self.index_label = QLabel()
+        # 样式随卡片的 update_style 统一下发（见 QLabel#StepIndex），不再单独 setStyleSheet
+        self.index_label.setObjectName("StepIndex")
         self.index_label.setFixedSize(20, 20)
         self.index_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.index_label.setStyleSheet("background-color: #2563EB; color: white; border-radius: 10px; font-weight: bold; font-size: 10px;")
         row1.addWidget(self.index_label)
 
         self.type_label = QLabel()
@@ -902,7 +1054,7 @@ class StepCardWidget(QWidget):
         row1.addWidget(self.type_label)
 
         self.name_label = QLabel()
-        self.name_label.setStyleSheet("font-weight: 600; font-size: 12px;")
+        # 文字颜色/样式由 _apply_name_style 统一下发（避免构造时连续多次 setStyleSheet）
         self.name_label.setWordWrap(False)
         self.name_label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         self.name_label.setMinimumHeight(20)
@@ -921,9 +1073,7 @@ class StepCardWidget(QWidget):
 
         params_container = QWidget()
         params_container.setObjectName("ParamsContainer")
-        params_container.setStyleSheet(
-            "#ParamsContainer { background: transparent; }"
-        )
+        self.params_container = params_container
         self.params_layout = FlowLayout(params_container, margin=0, spacing=2)
         # 关键：最小高度兜底防压扁，但不能比 chip 本身高 —— 多出来的几像素会变成
         # 参数行底部的空白，导致「下边比上边大」（2026-12-12 用户反馈）
@@ -932,24 +1082,19 @@ class StepCardWidget(QWidget):
 
         # 编辑 / 复制 / 删除放在第一行末尾（与序号、动作类型同一行）：
         # 原来单独占一行且靠右下，卡片白多出一行高度，按钮还离内容很远。
+        # 样式由卡片 QSS 统一给（QWidget#StepCard QPushButton），图标由 update_style 按主题设。
         self.update_btn = QPushButton()
-        self.update_btn.setIcon(qta.icon('fa6s.pen-to-square', color='#555555'))
         self.update_btn.setFixedSize(20, 20)
-        self.update_btn.setStyleSheet("border: none; background: transparent;")
         self.update_btn.clicked.connect(lambda: self.update_signal.emit(self.step.id))
         row1.addWidget(self.update_btn)
 
         self.copy_btn = QPushButton()
-        self.copy_btn.setIcon(qta.icon('fa6s.copy', color='#555555'))
         self.copy_btn.setFixedSize(20, 20)
-        self.copy_btn.setStyleSheet("border: none; background: transparent;")
         self.copy_btn.clicked.connect(lambda: self.duplicate_signal.emit(self.step.id))
         row1.addWidget(self.copy_btn)
 
         self.delete_btn = QPushButton()
-        self.delete_btn.setIcon(qta.icon('fa6s.trash-can', color='#e74c3c'))
         self.delete_btn.setFixedSize(20, 20)
-        self.delete_btn.setStyleSheet("border: none; background: transparent;")
         self.delete_btn.clicked.connect(lambda: self.delete_signal.emit(self.step.id))
         row1.addWidget(self.delete_btn)
 
@@ -986,15 +1131,15 @@ class StepCardWidget(QWidget):
         3px 的选中边框会让卡片比未选中的高 4px，同列卡片高度就对不齐
         （2026-12-12 用户选定方案 A）。选中改用「边框换主色 + 底色压深」区分。
         """
-        from utils.settings import Settings, THEME_MODE_DARK
-        import os as _os
-
-        # 判断主题（要早于选中态配色）
-        try:
-            theme_mode = Settings.get_theme_mode()
-        except Exception:
-            theme_mode = "light"
-        is_dark = (theme_mode == THEME_MODE_DARK)
+        # 主题 / 壁纸用构造时传入的快照（不再每张卡反复读 Settings.load）
+        is_dark = (self._theme_mode == ThemeMode.DARK)
+        has_wp = bool(self._has_wallpaper)
+        # 同样的状态组合（主题/壁纸/是否块内/选中/闪烁）不必重复整份重设样式表：
+        # setStyleSheet + unpolish/polish 是卡片重建里最贵的步骤之一
+        style_key = (is_dark, has_wp, self._in_loop, self._selected, self._flash)
+        if style_key == self._style_key:
+            return
+        self._style_key = style_key
 
         border_color = self.COLOR_MAP.get(self.step.type, '#888888')
         if self._selected:
@@ -1002,13 +1147,6 @@ class StepCardWidget(QWidget):
             border_color = "#64b5f6" if is_dark else "#1976d2"
         border_width = "1px"
         radius = "10px" if self._selected else "8px"
-
-        # 判断壁纸
-        try:
-            wp_path = Settings.get_wallpaper_path()
-            has_wp = bool(wp_path and _os.path.exists(wp_path))
-        except Exception:
-            has_wp = False
 
         if self._flash:
             # 高亮盖过主题底色；只是「刚插进来」的提示，不参与选中态。
@@ -1062,6 +1200,13 @@ class StepCardWidget(QWidget):
                 padding: 2px;
                 {loop_left}
             }}
+            QLabel#StepIndex {{
+                background-color: #2563EB;
+                color: white;
+                border-radius: 10px;
+                font-weight: bold;
+                font-size: 10px;
+            }}
             QLabel#StepCondBadge {{
                 background-color: {cond_bg};
                 color: {cond_fg};
@@ -1095,18 +1240,16 @@ class StepCardWidget(QWidget):
             self.drag_btn.setIcon(IconManager.get_icon('drag', color=icon_color))
         # 编辑 / 复制按钮
         if hasattr(self, 'update_btn') and self.update_btn is not None:
-            self.update_btn.setIcon(qta.icon('fa6s.pen-to-square', color=icon_color))
+            self.update_btn.setIcon(_qta_icon('fa6s.pen-to-square', icon_color))
         if hasattr(self, 'copy_btn') and self.copy_btn is not None:
-            self.copy_btn.setIcon(qta.icon('fa6s.copy', color=icon_color))
+            self.copy_btn.setIcon(_qta_icon('fa6s.copy', icon_color))
         # 删除按钮
         if hasattr(self, 'delete_btn') and self.delete_btn is not None:
-            self.delete_btn.setIcon(qta.icon('fa6s.trash-can', color=delete_color))
+            self.delete_btn.setIcon(_qta_icon('fa6s.trash-can', delete_color))
 
         # 步骤名称文案颜色
         if hasattr(self, 'name_label') and self.name_label is not None:
-            self.name_label.setStyleSheet(
-                f"font-weight: 600; font-size: 12px; color: {name_color}; background: transparent;"
-            )
+            self._apply_name_style(name_color)
 
         # 强制 Qt 重新应用样式表并立即重绘，
         # 否则切换主题后卡片可能等到下次交互（比如被选中）才变色
@@ -1116,6 +1259,14 @@ class StepCardWidget(QWidget):
         except Exception:
             pass
         self.update()
+
+    def _apply_name_style(self, color):
+        """名称样式只在下发值变化时才 setStyleSheet（构造期原本会连设 3 次）。"""
+        css = (f"font-weight: 600; font-size: 12px; color: {color}; "
+               f"background: transparent;")
+        if getattr(self, '_name_style', '') != css:
+            self._name_style = css
+            self.name_label.setStyleSheet(css)
 
     def _start_drag(self, event):
         list_widget = self.parent()
@@ -1209,16 +1360,9 @@ class StepCardWidget(QWidget):
                 max_len = 17
                 display_name = raw_name[:max_len] + "..." if len(raw_name) > max_len else raw_name
 
-        # name_label 颜色从 Settings 直接读取，保证与背景色判断一致
-        from utils.settings import Settings, THEME_MODE_DARK
-        try:
-            _is_dark = (Settings.get_theme_mode() == THEME_MODE_DARK)
-        except Exception:
-            _is_dark = (self._theme_mode == ThemeMode.DARK)
-        name_color = "#eee" if _is_dark else "#333"
-        self.name_label.setStyleSheet(
-            f"font-weight: 600; font-size: 12px; color: {name_color}; background: transparent;"
-        )
+        # name_label 颜色跟卡片主题快照走（不每次读 Settings）
+        name_color = "#eee" if self._theme_mode == ThemeMode.DARK else "#333"
+        self._apply_name_style(name_color)
         self.name_label.setText(display_name)
         self.name_label.setVisible(bool(display_name))
 
@@ -1238,13 +1382,8 @@ class StepCardWidget(QWidget):
             if item.widget():
                 item.widget().deleteLater()
 
-        # 根据当前主题决定 chip 颜色（从 Settings 直接读，与背景色判断一致）
-        from utils.settings import Settings, THEME_MODE_DARK
-        try:
-            _is_dark_chip = (Settings.get_theme_mode() == THEME_MODE_DARK)
-        except Exception:
-            _is_dark_chip = (self._theme_mode == ThemeMode.DARK)
-        is_dark = _is_dark_chip
+        # 根据当前主题决定 chip 颜色（跟卡片主题快照走，不每次读 Settings）
+        is_dark = (self._theme_mode == ThemeMode.DARK)
         if is_dark:
             chip_bg = "#4a4a4a"
             chip_fg = "#dcdcdc"
@@ -1265,13 +1404,16 @@ class StepCardWidget(QWidget):
             f" font-size: 10px;"
             f"}}"
         )
+        # chip 样式挂到父容器一次性下发（原来是每个 chip 单独 setStyleSheet，
+        # 50+ 步时多出上百次样式重算；#ParamChip 选择器会匹配容器下的子 chip）
+        self.params_container.setStyleSheet(
+            "#ParamsContainer { background: transparent; }\n" + chip_style)
 
         def make_chip(text, max_len=28):
             if len(text) > max_len:
                 text = text[:max_len - 1] + "…"
             chip = ParamChipLabel(text)
             chip.setObjectName("ParamChip")  # ← 关键
-            chip.setStyleSheet(chip_style)
             chip.setFixedHeight(20)
             chip.setMinimumWidth(chip.sizeHint().width())
             chip.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
@@ -1341,8 +1483,6 @@ class StepCardWidget(QWidget):
         for text in chips[:max_chips]:
             self.params_layout.addWidget(make_chip(text))
 
-        QTimer.singleShot(10, self._refresh_layout)
-
     def _refresh_layout(self):
         self.params_layout.update()
         self.updateGeometry()
@@ -1350,22 +1490,30 @@ class StepCardWidget(QWidget):
 
     def _update_item_size(self):
         parent_list = self.parent()
-        if isinstance(parent_list, QListWidget):
+        if not isinstance(parent_list, QListWidget):
+            return
+        # 优先用建卡时记下的 item，避免每次 O(n) 遍历整张列表找自己
+        item = getattr(self, '_list_item', None)
+        if item is None or parent_list.itemWidget(item) is not self:
             for i in range(parent_list.count()):
-                item = parent_list.item(i)
-                if parent_list.itemWidget(item) == self:
-                    new_hint = self.sizeHint()
-                    max_width = max(parent_list.viewport().width() - 4, self.minimumWidth())
-                    if new_hint.width() > max_width:
-                        new_hint.setWidth(max_width)
-                    # 高度跟列表统一值走，别在窗口缩放时被打回自然高度
-                    unified = getattr(parent_list, "_unified_card_height", 0)
-                    if unified > new_hint.height():
-                        new_hint.setHeight(unified)
-                    if item.sizeHint() != new_hint:
-                        item.setSizeHint(new_hint)
-                        parent_list.doItemsLayout()
+                it = parent_list.item(i)
+                if parent_list.itemWidget(it) is self:
+                    item = it
+                    self._list_item = item
                     break
+            else:
+                return
+        new_hint = self.sizeHint()
+        max_width = max(parent_list.viewport().width() - 4, self.minimumWidth())
+        if new_hint.width() > max_width:
+            new_hint.setWidth(max_width)
+        # 高度跟列表统一值走，别在窗口缩放时被打回自然高度
+        unified = getattr(parent_list, "_unified_card_height", 0)
+        if unified > new_hint.height():
+            new_hint.setHeight(unified)
+        if item.sizeHint() != new_hint:
+            item.setSizeHint(new_hint)
+            parent_list.doItemsLayout()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
