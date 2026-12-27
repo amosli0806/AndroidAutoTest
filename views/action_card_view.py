@@ -604,6 +604,9 @@ class ActionCard(QGroupBox):
             btn_grad = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4C8DFF, stop:1 #3B78F5)"
             btn_border = "#2F6BE0"
             arrow_color = "#dcdcdc"
+            # 标题统一按主题取色（左侧色条仍保留各动作类型色做区分）：
+            # 橙/绿/灰等类型色在深底或浅底上对比不足，标题看不清
+            title_color = "#eeeeee"
         else:
             if has_wp:
                 bg = "rgba(232, 234, 237, 0.85)"
@@ -622,6 +625,7 @@ class ActionCard(QGroupBox):
             btn_grad = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #4989F8, stop:1 #2563EB)"
             btn_border = "#1D4FD7"
             arrow_color = "#555555"
+            title_color = "#2B313B"
 
         self.setStyleSheet(f"""
             QGroupBox#ActionCard {{
@@ -633,7 +637,7 @@ class ActionCard(QGroupBox):
                 padding: 6px;
             }}
             QGroupBox#ActionCard::title {{
-                color: {color};
+                color: {title_color};
                 subcontrol-origin: margin;
                 left: 10px;
                 padding: 0 5px;
