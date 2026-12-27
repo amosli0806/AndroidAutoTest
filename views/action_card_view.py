@@ -349,7 +349,7 @@ class ActionCardView(QScrollArea):
                 {'key': 'swipeMode', 'label': '滑动方式：', 'type': 'select',
                  'options': ['单指轨迹', '双指同步'], 'default': '单指轨迹'},
                 {'key': 'points', 'label': '路 径 点 ：', 'type': 'line', 'default': '100,1000;500,1000;900,1000',
-                 'required': True},
+                 'placeholder': '例如：100,1000;500,1000;900,1000', 'required': True},
                 {'key': 'durationMs', 'label': '时长毫秒：', 'type': 'spin', 'default': 1000}
             ]},
             {'type': 'gesture_zoom', 'title': '手势（捏合/放大）', 'fields': [
@@ -569,6 +569,7 @@ class ActionCard(QGroupBox):
         self.setup_ui()
         self._setup_placeholder_sync()
         self._setup_expected_sync()
+        self._setup_swipe_mode_sync()
         self.apply_theme(self._theme_mode)
 
     def apply_theme(self, theme_mode):
@@ -1115,6 +1116,21 @@ class ActionCard(QGroupBox):
         line_edit.setEnabled(need)
         line_edit.setPlaceholderText(
             self.EXPECTED_PLACEHOLDER_MAP.get(text, self.EXPECTED_DISABLED_HINT))
+
+    def _setup_swipe_mode_sync(self):
+        """多点滑动：清空路径点时的示例提示跟着「滑动方式」走。"""
+        combo = self.fields.get('swipeMode')
+        line_edit = self.fields.get('points')
+        if isinstance(combo, QComboBox) and isinstance(line_edit, QLineEdit):
+            combo.currentIndexChanged.connect(
+                lambda _i, c=combo, l=line_edit: self._update_swipe_placeholder(c, l))
+            self._update_swipe_placeholder(combo, line_edit)
+
+    def _update_swipe_placeholder(self, combo, line_edit):
+        if combo.currentText() == '双指同步':
+            line_edit.setPlaceholderText('例如：540,1600;540,900')
+        else:
+            line_edit.setPlaceholderText('例如：100,1000;500,1000;900,1000')
 
     def _update_placeholder(self, combo, line_edit):
         current_text = combo.currentText()
