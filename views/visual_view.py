@@ -481,15 +481,13 @@ class _LocatorRow(QFrame):
         layout.addLayout(self.action_box)
 
     def set_row(self, value: str, ok: bool, note: str = "",
-                recommended: bool = False, clickable: bool = None,
-                display: str = None):
+                clickable: bool = None, display: str = None):
         self.value = value or ""          # 真正拿去用/复制的值（可能是很长的路径）
         self.available = bool(ok)
         # 图像行比较特殊：没有值也能点（点了进入框选），所以「可点」与「有值」分开
         self.clickable = bool(ok if clickable is None else clickable)
         self.setProperty("available", "1" if self.available else "0")
         self.setProperty("clickable", "1" if self.clickable else "0")
-        self.setProperty("recommended", "1" if recommended else "0")
         if display is not None:
             # 显示用短名（图像模板只显示文件名），但 self.value 仍是完整路径
             shown = display
@@ -996,8 +994,7 @@ class VisualView(QWidget):
                 # 图像是屏幕区域，与当前节点无关：保持已框选的结果不动
                 self._sync_image_row()
                 continue
-            row.set_row(item["value"], item["ok"], item.get("note", ""),
-                        item.get("recommended", False))
+            row.set_row(item["value"], item["ok"], item.get("note", ""))
             row.set_selected(False)
         self._sync_apply_button()
 
@@ -1367,13 +1364,12 @@ class VisualView(QWidget):
             }}
             QLabel#VisualLocName {{ color: {sub}; font-size: 12px; }}
             QFrame#VisualLocRow[available="1"] QLabel#VisualLocName {{ color: {fg}; }}
-            QFrame#VisualLocRow[recommended="1"] QLabel#VisualLocName {{
-                color: {primary}; font-weight: 600;
-            }}
             QLabel#VisualLocValue {{ color: {sub}; font-size: 12px; }}
             QFrame#VisualLocRow[available="1"] QLabel#VisualLocValue {{ color: {fg}; }}
             QLabel#VisualLocTail {{ color: {sub}; font-size: 11px; }}
-            QFrame#VisualLocRow[available="1"] QLabel#VisualLocTail {{ color: {primary}; }}
+            /* 有值的行右侧「复制」与图像行未框选时的「框选」都是可执行动作，统一蓝色高亮 */
+            QFrame#VisualLocRow[available="1"] QLabel#VisualLocTail,
+            QFrame#VisualLocRow[clickable="1"] QLabel#VisualLocTail {{ color: {primary}; }}
             QPushButton {{
                 background-color: {btn_bg};
                 color: {btn_fg};

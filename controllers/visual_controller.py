@@ -102,7 +102,7 @@ class VisualController(QObject):
     def locator_rows(self, info, x=None, y=None):
         """命中节点 -> 六种定位方式。
 
-        每行 {'type', 'value', 'ok', 'note', 'recommended'}：
+        每行 {'type', 'value', 'ok', 'note'}：
             ok=False 时页面整行置灰、不可复制；
             note 为空时页面不显示说明文字。
         坐标优先取**用户点击点** (x, y)，与「从画面拾取元素」面板一致：
@@ -132,15 +132,12 @@ class VisualController(QObject):
 
         return [
             {"type": "资源ID", "value": rid, "ok": bool(rid),
-             "note": "" if rid else "无", "recommended": bool(rid)},
-            {"type": "文本", "value": text, "ok": text_ok,
-             "note": text_note, "recommended": False},
+             "note": "" if rid else "无"},
+            {"type": "文本", "value": text, "ok": text_ok, "note": text_note},
             {"type": "描述", "value": desc, "ok": bool(desc),
-             "note": "" if desc else "无", "recommended": False},
+             "note": "" if desc else "无"},
             {"type": "XPath", "value": xpath, "ok": bool(xpath),
-             "note": "" if xpath else "无", "recommended": False},
-            {"type": "坐标", "value": f"{cx},{cy}", "ok": True,
-             "note": "", "recommended": False},
-            {"type": "图像", "value": "", "ok": False,
-             "note": "框选", "recommended": False},
+             "note": "" if xpath else "无"},
+            {"type": "坐标", "value": f"{cx},{cy}", "ok": True, "note": ""},
+            {"type": "图像", "value": "", "ok": False, "note": "框选"},
         ]
