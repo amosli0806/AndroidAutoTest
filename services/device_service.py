@@ -1719,11 +1719,31 @@ class DeviceService:
                 f"手势缩放执行失败（{gesture_type}，中心 {center_x},{center_y}）：{e}")
 
     def _perform_flick(self, params):
-        direction = params.get('direction', '上')
+        """飞掠：按「距离 ÷ 速度」算持续时间，速度参数真正生效。
+
+        旧实现把 `duration` 写死 0.1 秒、完全没读 `velocity`，卡片上改速度
+        不会有任何变化（默认 300 距离 / 3000 px/s 恰好也是 0.1 秒，掩盖了
+        这个 bug）。这里按实际滑动距离 / 速度计算 duration，并夹在
+        u2 swipe 能稳定执行的范围（0.02~2 秒，steps = duration×200）。
+        """
+        direction = (params.get('direction') or '上').strip()
+        if direction not in ('上', '下', '左', '右'):
+            raise ValueError(f"未知飞掠方向: {direction}")
         try:
-            distance = int(params.get('distance', 300))
+            distance = int(float(params.get('distance', 300)))
         except (TypeError, ValueError):
             distance = 300
+        if distance <= 0:
+            raise ValueError(
+                f"飞掠距离需大于 0（当前 {params.get('distance')!r} 像素）")
+        try:
+            velocity = float(params.get('velocity', 3000))
+        except (TypeError, ValueError):
+            raise ValueError("飞掠速度无效，应为大于 0 的数字（像素/秒）")
+        if not math.isfinite(velocity) or velocity <= 0:
+            raise ValueError(
+                f"飞掠速度需大于 0（当前 {params.get('velocity')!r} 像素/秒）")
+
         width, height = self._get_current_screen_size()
         if not width or not height:
             width, height = 1080, 1920
@@ -1731,20 +1751,20 @@ class DeviceService:
         # 同样不能写死 500/800：车机高度只有 720，y=800 在屏幕外
         if direction in ('上', '下'):
             distance = min(distance, int(height * 0.35))
-            if direction == '上':
-                self.device.swipe(cx, cy + distance // 2, cx, cy - distance // 2,
-                                  duration=0.1)
-            else:
-                self.device.swipe(cx, cy - distance // 2, cx, cy + distance // 2,
-                                  duration=0.1)
         else:
             distance = min(distance, int(width * 0.35))
-            if direction == '左':
-                self.device.swipe(cx + distance // 2, cy, cx - distance // 2, cy,
-                                  duration=0.1)
-            elif direction == '右':
-                self.device.swipe(cx - distance // 2, cy, cx + distance // 2, cy,
-                                  duration=0.1)
+        half = max(1, distance // 2)
+        travel = half * 2
+        duration = max(0.02, min(2.0, travel / velocity))
+
+        if direction == '上':
+            self.device.swipe(cx, cy + half, cx, cy - half, duration=duration)
+        elif direction == '下':
+            self.device.swipe(cx, cy - half, cx, cy + half, duration=duration)
+        elif direction == '左':
+            self.device.swipe(cx + half, cy, cx - half, cy, duration=duration)
+        else:
+            self.device.swipe(cx - half, cy, cx + half, cy, duration=duration)
 
     def _perform_gesture_seq(self, params):
         seq_id = params.get('sequenceId', 'pattern_01')

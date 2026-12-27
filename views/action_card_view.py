@@ -360,8 +360,11 @@ class ActionCardView(QScrollArea):
             ]},
             {'type': 'flick', 'title': '飞掠', 'fields': [
                 {'key': 'direction', 'label': '  方  向  ：', 'type': 'select', 'options': ['上', '下', '左', '右']},
-                {'key': 'distance', 'label': '距离像素：', 'type': 'spin', 'default': 300},
-                {'key': 'velocity', 'label': '速度(px/s)', 'type': 'spin', 'default': 3000}
+                # 距离/速度都不允许 <=0（速度参与「距离÷速度」，0 会除零）
+                {'key': 'distance', 'label': '距离像素：', 'type': 'spin', 'default': 300,
+                 'min': 1},
+                {'key': 'velocity', 'label': '速度(px/s)', 'type': 'spin', 'default': 3000,
+                 'min': 1}
             ]},
             {'type': 'physical_key', 'title': '物理按键', 'fields': [
                 {'key': 'keyName', 'label': '按键名称：', 'type': 'select',
@@ -983,7 +986,8 @@ class ActionCard(QGroupBox):
                 widget.setSingleStep(10 ** -int(field['decimals']))
             else:
                 widget = QSpinBox()
-                widget.setRange(-999999, 999999)
+                widget.setRange(int(field.get('min', -999999)),
+                                int(field.get('max', 999999)))
             if 'default' in field:
                 widget.setValue(field['default'])
             if field.get('hint'):
