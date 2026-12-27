@@ -1164,6 +1164,7 @@ _VALID_STEP_TYPES = {
     "wait", "wait_for", "click", "app_mgr", "input", "swipe", "assert",
     "physical_key", "screen_ctrl", "long_press", "flick", "double_click",
     "multi_swipe", "drag_drop", "gesture_zoom", "screenshot", "voice",
+    "voice_receipt",
 }
 _DESTRUCTIVE_APP_ACTIONS = {"清空应用数据", "安装应用", "卸载应用"}
 # 不可逆或会明显打断执行环境的步骤：
