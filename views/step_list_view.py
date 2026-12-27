@@ -5,12 +5,14 @@ import time
 import qtawesome as qta
 from PyQt6.QtWidgets import (QListWidget, QListWidgetItem, QWidget, QHBoxLayout,
                              QVBoxLayout, QLabel, QPushButton, QSizePolicy, QMenu,
-                             QSpinBox, QToolButton)
-from PyQt6.QtCore import pyqtSignal, Qt, QMimeData, QTimer, QSize
-from PyQt6.QtGui import QDrag, QResizeEvent
+                             QSpinBox, QToolButton, QApplication,
+                             QAbstractItemView)
+from PyQt6.QtCore import (pyqtSignal, Qt, QTimer, QSize, QPoint, QPointF, QEvent)
+from PyQt6.QtGui import QResizeEvent, QPainter, QPen, QColor
 from models.step_model import Step
 from utils.icons import IconManager, menu_icon, MENU_PRIMARY, MENU_DANGER
 from utils.flow_layout import FlowLayout
+from utils.smooth_scroll import WHEEL_STEP_PX
 from utils.theme import Theme, ThemeMode
 from utils.settings import Settings
 from utils.step_params import PARAM_LABELS, TYPE_NAMES
@@ -98,10 +100,25 @@ class StepListView(QListWidget):
         self._materialize_timer = QTimer(self)
         self._materialize_timer.setSingleShot(True)
         self._materialize_timer.timeout.connect(self._on_materialize_timeout)
+        # 自定义拖拽状态（见 _begin_drag / eventFilter / _finish_drag）
+        self._drag_press_pos = None       # 刚按下时的全局坐标（尚未进入拖拽）
+        self._drag_press_row = -1         # 按下的是哪一行
+        self._drag_active = False
+        self._drag_from_row = -1
+        self._drag_from_step_id = None
+        self._drag_target = None          # (row, step_id, after) / None
+        self._drag_last_global = QPoint()  # 拖拽中最后一次鼠标全局坐标（滚轮时靠它重算落点）
+        self._drag_source_widget = None
+        self._drag_auto_timer = QTimer(self)   # 拖到上下边缘的自动滚动
+        self._drag_auto_timer.setInterval(16)
+        self._drag_auto_timer.timeout.connect(self._on_drag_auto_scroll)
 
-        self.setDragEnabled(True)
-        self.setAcceptDrops(True)
-        self.setDragDropMode(QListWidget.DragDropMode.InternalMove)
+        # 拖拽由本控件自己实现（_begin_drag + 应用级事件过滤器）：原生 QDrag 的
+        # OLE 拖放循环会吞掉滚轮事件，拖动中没法用滚轮滚列表；长列表里想把步骤
+        # 挪远只能干等边缘自动滚，很别扭。下面把 Qt 原生拖放关闭，避免两套打架。
+        self.setDragEnabled(False)
+        self.setAcceptDrops(False)
+        self.setDragDropMode(QListWidget.DragDropMode.NoDragDrop)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         # 多选模式（与项目树一致）：Ctrl 点选 / Shift 范围选 / Ctrl+A 全选，
         # 配合 Delete 键与右键菜单批量删除
@@ -111,6 +128,11 @@ class StepListView(QListWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # 隐藏纵向滚动条但保留滚动能力（滚轮/触控板仍可滚动）
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # 按像素滚动：与全局平滑滚轮（utils/smooth_scroll.py）的口径一致；
+        # 拖拽中滚轮 / 边缘自动滚也按像素推进（默认 ScrollPerItem 的单位是"行"，
+        # 84 像素会被当成 84 行直接滚到头）
+        self.setVerticalScrollMode(
+            QAbstractItemView.ScrollMode.ScrollPerPixel)
         # 注意：选中高亮清除 + 滚动条样式统一由 apply_theme 通过主题机制设置
         # 见 theme.py 的 STEP_LIST_LIGHT / STEP_LIST_DARK
 
@@ -144,6 +166,8 @@ class StepListView(QListWidget):
 
     def _clear_all_cards(self):
         """清空列表，彻底销毁所有 itemWidget"""
+        if self._drag_active:
+            self._end_drag()
         self._cancel_pending_cards()
         self.blockSignals(True)
         try:
@@ -499,9 +523,8 @@ class StepListView(QListWidget):
 
     def filter_steps(self, text):
         self._filter_text = text.strip().lower()
-        # 过滤态禁用拖拽：dropEvent 传的是 UI 行号，过滤后与数据层下标对不上，
-        # 拖一下就会把步骤挪到别处（无循环块时就已经存在的缺陷）
-        self.setDragEnabled(not self._filter_text)
+        # 过滤态禁用拖拽（_can_start_drag 判断 _filter_text）：过滤后行号与数据层
+        # 下标对不上，拖一下就会把步骤挪到别处
         if not self._filter_text:
             # 退出筛选：有结构就按结构复原，否则按扁平复原
             if self._structure is not None:
@@ -540,6 +563,9 @@ class StepListView(QListWidget):
     def _rebuild(self):
         scroll_bar = self.verticalScrollBar()
         scroll_value = scroll_bar.value() if scroll_bar else 0
+        # 重建前把进行中的拖拽会话收掉，避免引用到要销毁的卡片
+        if self._drag_active:
+            self._end_drag()
         # 上一轮没建完的占位队列先丢掉（过滤 / 折叠 / 再次切用例都会重新进来）
         self._cancel_pending_cards()
 
@@ -799,6 +825,283 @@ class StepListView(QListWidget):
         # 表现就是卡片依旧高矮不齐（2026-12-12 用户复现）
         self._unify_card_heights()
 
+    # ------------------------------------------------------------------
+    # 自定义拖拽（替代原生 QDrag）：拖动中支持滚轮滚列表 + 边缘自动滚
+    # ------------------------------------------------------------------
+    def _can_start_drag(self, row: int) -> bool:
+        if self._filter_text:
+            return False
+        if not (0 <= row < self.count()):
+            return False
+        if self._row_to_step.get(row) is None:
+            return False  # 循环块头等非步骤行不可拖
+        # 模型只支持单步移动：多选状态不启动拖拽（原来靠 dropEvent 忽略，体验更差）
+        if len(self.selectedItems()) > 1:
+            return False
+        return True
+
+    def start_card_drag(self, row: int, global_pos: QPoint):
+        """卡片拖拽手柄按下时调用：让该卡成为唯一选中并开始拖拽。"""
+        if self._drag_active or self._filter_text:
+            return
+        if not (0 <= row < self.count()):
+            return
+        item = self.item(row)
+        if item is None or self._row_to_step.get(row) is None:
+            return
+        sel_rows = sorted(self.row(it) for it in self.selectedItems())
+        if sel_rows != [row]:
+            self.clearSelection()
+            self.setCurrentItem(item)
+            item.setSelected(True)
+        if len(self.selectedItems()) > 1:
+            return
+        self._begin_drag(row, global_pos)
+
+    def _begin_drag(self, row: int, global_pos: QPoint):
+        item = self.item(row)
+        sid = self._row_to_step.get(row)
+        if item is None or sid is None:
+            return
+        self._drag_active = True
+        self._drag_from_row = row
+        self._drag_from_step_id = sid
+        self._drag_target = None
+        self._drag_last_global = QPoint(global_pos)
+        self._drag_press_pos = None
+        self._drag_press_row = -1
+        w = self.itemWidget(item)
+        self._drag_source_widget = w
+        if w is not None:
+            try:
+                w.set_dragging(True)     # 拖起来的这张底色半透明，看得出正在挪它
+            except Exception:
+                pass
+        try:
+            QApplication.setOverrideCursor(Qt.CursorShape.ClosedHandCursor)
+        except Exception:
+            pass
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+        self._drag_auto_timer.start()
+        self._update_drag(global_pos)
+
+    def _end_drag(self):
+        """结束（或取消）拖拽并恢复外观/光标；不发出 step_dropped。"""
+        if not self._drag_active:
+            return
+        self._drag_active = False
+        self._drag_auto_timer.stop()
+        try:
+            app = QApplication.instance()
+            if app is not None:
+                app.removeEventFilter(self)
+        except Exception:
+            pass
+        w = self._drag_source_widget
+        self._drag_source_widget = None
+        if w is not None:
+            try:
+                w.set_dragging(False)
+            except Exception:
+                pass
+        try:
+            QApplication.restoreOverrideCursor()
+        except Exception:
+            pass
+        self._drag_press_pos = None
+        self._drag_press_row = -1
+        self._drag_from_row = -1
+        self._drag_from_step_id = None
+        self._drag_target = None
+        try:
+            self.viewport().update()
+        except Exception:
+            pass
+
+    def _finish_drag(self, global_pos: QPoint):
+        if not self._drag_active:
+            return
+        self._update_drag(global_pos)
+        target = self._drag_target
+        from_id = self._drag_from_step_id
+        self._end_drag()
+        if not target or from_id is None:
+            return
+        _row, to_id, after = target
+        if to_id is not None and to_id != from_id:
+            self.step_dropped.emit(int(from_id), int(to_id), bool(after))
+
+    def _calc_drop_target(self, global_pos: QPoint):
+        """按鼠标位置算落点 (row, step_id, after)；无效 / 拖回自身返回 None。"""
+        vp = self.viewport()
+        if vp.width() <= 0 or vp.height() <= 0:
+            return None
+        pos = vp.mapFromGlobal(global_pos)
+        n = self.count()
+        if n <= 0:
+            return None
+        if pos.x() < 0 or pos.x() > vp.width():
+            return None
+        if pos.y() < 0:
+            row, after = 0, False
+        elif pos.y() >= vp.height():
+            row, after = n - 1, True
+        else:
+            item = self.itemAt(pos)
+            if item is None:
+                row, after = n - 1, True
+            else:
+                row = self.row(item)
+                after = pos.y() > self.visualItemRect(item).center().y()
+        sid = self._row_to_step.get(row)
+        if sid is None or sid == self._drag_from_step_id:
+            return None
+        return (row, sid, bool(after))
+
+    def _update_drag(self, global_pos: QPoint):
+        if not self._drag_active:
+            return
+        self._drag_last_global = QPoint(global_pos)
+        target = self._calc_drop_target(global_pos)
+        if target != self._drag_target:
+            self._drag_target = target
+            self.viewport().update()
+
+    def _handle_drag_wheel(self, event):
+        """拖拽中滚轮：滚动列表并按滚动后的位置重算落点，松手即落到新位置。"""
+        bar = self.verticalScrollBar()
+        if bar is None:
+            return
+        pixel = event.pixelDelta().y()
+        if pixel:
+            delta = -int(pixel)
+        else:
+            delta = -int(round(event.angleDelta().y() / 120.0 * WHEEL_STEP_PX))
+        if delta == 0:
+            return
+        nv = max(bar.minimum(), min(bar.maximum(), bar.value() + delta))
+        if nv != bar.value():
+            bar.setValue(nv)
+        self._update_drag(self._drag_last_global)
+
+    def _on_drag_auto_scroll(self):
+        """拖到列表上下边缘时持续滚动（滚轮之外，保留原来靠近边缘自动滚的便利）。"""
+        if not self._drag_active:
+            self._drag_auto_timer.stop()
+            return
+        vp = self.viewport()
+        pos = vp.mapFromGlobal(self._drag_last_global)
+        if pos.x() < 0 or pos.x() > vp.width():
+            return
+        margin = 24
+        h = vp.height()
+        step = 0
+        if pos.y() < margin:
+            step = -max(2, int((margin - pos.y()) / 3) + 2)
+        elif pos.y() > h - margin:
+            step = max(2, int((pos.y() - (h - margin)) / 3) + 2)
+        if not step:
+            return
+        bar = self.verticalScrollBar()
+        if bar is None:
+            return
+        nv = max(bar.minimum(), min(bar.maximum(), bar.value() + step))
+        if nv != bar.value():
+            bar.setValue(nv)
+            self._update_drag(self._drag_last_global)
+
+    def mousePressEvent(self, event):
+        super().mousePressEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton and not self._drag_active:
+            self._drag_press_pos = event.globalPosition().toPoint()
+            item = self.itemAt(event.position().toPoint())
+            self._drag_press_row = self.row(item) if item is not None else -1
+        else:
+            self._drag_press_pos = None
+            self._drag_press_row = -1
+
+    def mouseMoveEvent(self, event):
+        if self._drag_active:
+            self._update_drag(event.globalPosition().toPoint())
+            event.accept()
+            return
+        if (self._drag_press_pos is not None and self._drag_press_row >= 0
+                and (event.buttons() & Qt.MouseButton.LeftButton)):
+            moved = event.globalPosition().toPoint() - self._drag_press_pos
+            if (moved.manhattanLength() >= QApplication.startDragDistance()
+                    and self._can_start_drag(self._drag_press_row)):
+                self._begin_drag(self._drag_press_row,
+                                 event.globalPosition().toPoint())
+                event.accept()
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._drag_active:
+            self._finish_drag(event.globalPosition().toPoint())
+            event.accept()
+            return
+        self._drag_press_pos = None
+        self._drag_press_row = -1
+        super().mouseReleaseEvent(event)
+
+    def eventFilter(self, obj, event):
+        """拖拽会话期间接管鼠标移动 / 松开 / 滚轮 / Esc（挂在应用上的过滤器）。"""
+        if not self._drag_active:
+            return super().eventFilter(obj, event)
+        et = event.type()
+        if et in (QEvent.Type.ApplicationDeactivate,
+                  QEvent.Type.WindowDeactivate):
+            # 拖拽中切走窗口（Alt+Tab）：收不到松开事件，直接取消免得光标卡在抓取态
+            self._end_drag()
+            return False
+        if et == QEvent.Type.MouseMove:
+            self._update_drag(event.globalPosition().toPoint())
+            return True
+        if et == QEvent.Type.MouseButtonRelease:
+            if event.button() == Qt.MouseButton.LeftButton:
+                self._finish_drag(event.globalPosition().toPoint())
+            return True
+        if et == QEvent.Type.MouseButtonPress:
+            return True
+        if et == QEvent.Type.Wheel:
+            self._handle_drag_wheel(event)
+            return True
+        if et == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
+            self._end_drag()
+            return True
+        return super().eventFilter(obj, event)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if not self._drag_active or not self._drag_target:
+            return
+        row, _sid, after = self._drag_target
+        item = self.item(row)
+        if item is None:
+            return
+        rect = self.visualItemRect(item)
+        if rect.isNull():
+            return
+        y = float(rect.bottom() + 2) if after else float(rect.top() - 2)
+        color = QColor("#6EA8FF" if self._current_theme == ThemeMode.DARK
+                       else "#2563EB")
+        painter = QPainter(self.viewport())
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setPen(QPen(color, 3.0, Qt.PenStyle.SolidLine,
+                                Qt.PenCapStyle.RoundCap))
+            x1, x2 = float(rect.left() + 10), float(rect.right() - 10)
+            painter.drawLine(QPointF(x1, y), QPointF(x2, y))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(color)
+            painter.drawEllipse(QPointF(x1, y), 3.5, 3.5)
+            painter.drawEllipse(QPointF(x2, y), 3.5, 3.5)
+        finally:
+            painter.end()
+
     def dropEvent(self, event):
         # 多选拖拽防护：数据层的 step_dropped 只支持单步移动，
         # 多选拖拽会造成 UI 与数据错乱——直接忽略并还原显示
@@ -989,6 +1292,7 @@ class StepCardWidget(QWidget):
         self.step = step
         self._selected = False
         self._flash = False        # 插入模板后的短暂高亮（见 flash()）
+        self._dragging = False     # 正在被拖动：底色变半透明（见 set_dragging）
         # 主题 / 壁纸由列表在构造时传入（不在每张卡的 update_style 里反复读 Settings，
         # 50+ 步时每张卡读 4 次配置文件会明显拖慢切换用例）
         self._theme_mode = theme_mode or ThemeMode.LIGHT
@@ -1104,6 +1408,13 @@ class StepCardWidget(QWidget):
 
         self.update_display()
 
+    def set_dragging(self, dragging: bool):
+        """拖动中把卡片底色变半透明（原来给 widget 加 QGraphicsOpacityEffect 在
+        列表子控件上不起作用，改走卡片自己的样式状态）。"""
+        if self._dragging != bool(dragging):
+            self._dragging = bool(dragging)
+            self.update_style()
+
     def set_selected(self, selected):
         if self._selected != selected:
             self._selected = selected
@@ -1136,7 +1447,8 @@ class StepCardWidget(QWidget):
         has_wp = bool(self._has_wallpaper)
         # 同样的状态组合（主题/壁纸/是否块内/选中/闪烁）不必重复整份重设样式表：
         # setStyleSheet + unpolish/polish 是卡片重建里最贵的步骤之一
-        style_key = (is_dark, has_wp, self._in_loop, self._selected, self._flash)
+        style_key = (is_dark, has_wp, self._in_loop, self._selected, self._flash,
+                     self._dragging)
         if style_key == self._style_key:
             return
         self._style_key = style_key
@@ -1189,12 +1501,17 @@ class StepCardWidget(QWidget):
                 bg = "rgba(100, 181, 246, 0.22)" if has_wp else "#27405A"
             else:
                 bg = "rgba(25, 118, 210, 0.14)" if has_wp else "#D8E7F8"
+        # 被拖起来的那张：底色几乎掏空 + 虚线框，看得出它正被挪走（落点线由列表画）
+        border_style = "solid"
+        if self._dragging:
+            border_style = "dashed"
+            bg = "rgba(58, 62, 68, 0.18)" if is_dark else "rgba(214, 219, 226, 0.28)"
 
         # 用双重选择器（QWidget#StepCard + #StepCard），兼容性最好
         self.setStyleSheet(f"""
             QWidget#StepCard, #StepCard {{
                 background-color: {bg};
-                border: {border_width} solid {border_color};
+                border: {border_width} {border_style} {border_color};
                 border-radius: {radius};
                 margin: 1px 0px;
                 padding: 2px;
@@ -1269,16 +1586,27 @@ class StepCardWidget(QWidget):
             self.name_label.setStyleSheet(css)
 
     def _start_drag(self, event):
-        list_widget = self.parent()
-        if isinstance(list_widget, QListWidget):
-            item = list_widget.itemAt(self.mapToParent(event.pos()))
-            if item:
-                list_widget.setCurrentItem(item)
-                drag = QDrag(list_widget)
-                mime = QMimeData()
-                mime.setData("application/x-qabstractitemmodeldatalist", b"")
-                drag.setMimeData(mime)
-                drag.exec(Qt.DropAction.MoveAction)
+        """拖拽手柄按下：交给所在 StepListView 发起自定义拖拽。
+
+        不再用 QDrag.exec：原生 OLE 拖放循环期间收不到滚轮事件，
+        拖动中没法滚列表（长列表里想把步骤挪远只能干等边缘自动滚）。
+        """
+        if event.button() != Qt.MouseButton.LeftButton:
+            event.ignore()
+            return
+        view = None
+        p = self.parentWidget()
+        while p is not None:
+            if isinstance(p, StepListView):
+                view = p
+                break
+            p = p.parentWidget()
+        item = getattr(self, '_list_item', None)
+        if view is not None and item is not None:
+            row = view.row(item)
+            if row >= 0:
+                view.start_card_drag(row, event.globalPosition().toPoint())
+        event.accept()
 
     def _compute_content_signature(self):
         """计算内容指纹，用于判断是否需要重建 chip"""
