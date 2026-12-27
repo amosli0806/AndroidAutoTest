@@ -552,6 +552,8 @@ class VisualView(QWidget):
         self._info = None
         self._chain = []
         self._chain_index = 0
+        self._click_x = None         # 最近一次画布点击的设备原图坐标（坐标定位用）
+        self._click_y = None
         self._load_started = 0.0
         self._loaded_once = False
         self._last_device_key = None
@@ -943,6 +945,7 @@ class VisualView(QWidget):
     def _on_canvas_clicked(self, x, y):
         if self.controller is None or not self.controller.has_hierarchy():
             return
+        self._click_x, self._click_y = int(x), int(y)
         chain = self.controller.chain(x, y)
         if not chain:
             self._chain = []
@@ -982,7 +985,8 @@ class VisualView(QWidget):
         self.node_bounds.setText(
             f"[{b[0]},{b[1]}][{b[2]},{b[3]}]" if b else "—")
 
-        rows = self.controller.locator_rows(info) if self.controller else []
+        rows = (self.controller.locator_rows(info, self._click_x, self._click_y)
+                if self.controller else [])
         self._active_type = ""
         for item in rows:
             row = self._rows.get(item["type"])
@@ -1006,6 +1010,8 @@ class VisualView(QWidget):
             self.hint_label.setText(describe_node(info) + " · 点右侧定位值复制")
 
     def _clear_node_panel(self):
+        self._click_x = None
+        self._click_y = None
         self.node_class.setText("—")
         self.node_text.setText("—")
         self.node_bounds.setText("—")

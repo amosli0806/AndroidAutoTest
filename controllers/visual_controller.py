@@ -105,7 +105,9 @@ class VisualController(QObject):
         每行 {'type', 'value', 'ok', 'note', 'recommended'}：
             ok=False 时页面整行置灰、不可复制；
             note 为空时页面不显示说明文字。
-        坐标取节点中心点（不是点击点）：同一控件点边缘和点正中的定位值应当一致。
+        坐标优先取**用户点击点** (x, y)，与「从画面拾取元素」面板一致：
+        自绘界面（游戏等）层级里往往只有一个全屏根节点，按节点中心算会永远
+        得到屏幕中心、点哪都不变；没有传入点击点时才退回节点中心。
         """
         if not info:
             return []
@@ -114,10 +116,12 @@ class VisualController(QObject):
         desc = (info.get("description") or "").strip()
 
         bounds = info.get("bounds")
-        if bounds:
+        if x is not None and y is not None:
+            cx, cy = int(x), int(y)
+        elif bounds:
             cx, cy = (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
         else:
-            cx, cy = int(x or 0), int(y or 0)
+            cx, cy = 0, 0
 
         xpath = xpath_for(self._root, info)
         text_ok = bool(text) and len(text) <= TEXT_LOCATOR_MAX
