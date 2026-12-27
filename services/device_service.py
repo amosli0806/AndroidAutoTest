@@ -424,10 +424,42 @@ class DeviceService:
         return None
 
     # ---------- 坐标解析（支持归一化还原）----------
+    def _query_wm_size(self):
+        """`wm size` 给的原始尺寸（面板自然坐标系，不做旋转换算）。"""
+        try:
+            out = self.device.shell("wm size")
+            if hasattr(out, 'output'):
+                out = out.output
+            import re as _re
+            txt = str(out)
+            # 优先 Override size：车机 / 投屏改过分辨率时只认它
+            m = (_re.search(r'Override size://s*(//d+)x(//d+)', txt)
+                 or _re.search(r'Physical size://s*(//d+)x(//d+)', txt)
+                 or _re.search(r'(\d+)x(\d+)', txt))
+            if m:
+                return int(m.group(1)), int(m.group(2))
+        except Exception:
+            pass
+        return (0, 0)
+
+    def _display_portrait_from_info(self):
+        """当前显示方向是否竖屏（读 u2 的 displayWidth/Height）；读不到返回 None。"""
+        try:
+            info = self.device.info or {}
+            dw = int(info.get('displayWidth') or 0)
+            dh = int(info.get('displayHeight') or 0)
+            if dw > 0 and dh > 0 and dw != dh:
+                return dh > dw
+        except Exception:
+            pass
+        return None
+
     def _get_current_screen_size(self):
         """获取当前**显示方向**下的分辨率，带缓存。旋转屏幕/换设备后需清空缓存。
 
-        取 `wm size` 的物理尺寸，再按 displayRotation 换算成当前朝向。
+        取 `wm size` 的物理尺寸，再按当前显示朝向换算 —— 是否交换宽高优先看
+        u2 `device.info` 的 displayWidth/Height（实际朝向），这样自然横屏的
+        车机/平板强制竖屏后也能算对；info 拿不到时才退回 displayRotation。
 
         为什么不用 window_size()：它给的是**应用可用区域**，车机/带系统栏或
         分屏的设备会比物理尺寸小一截（比如 2560x1440 只给 2560x1300），拿它
@@ -440,25 +472,17 @@ class DeviceService:
         """
         if getattr(self, '_cached_screen_size', None):
             return self._cached_screen_size
-        try:
-            out = self.device.shell("wm size")
-            if hasattr(out, 'output'):
-                out = out.output
-            import re as _re
-            txt = str(out)
-            # 优先 Override size：车机 / 投屏改过分辨率时只认它
-            m = (_re.search(r'Override size:\s*(\d+)x(\d+)', txt)
-                 or _re.search(r'Physical size:\s*(\d+)x(\d+)', txt)
-                 or _re.search(r'(\d+)x(\d+)', txt))
-            if m:
-                w, h = int(m.group(1)), int(m.group(2))
-                # 已经和屏幕朝向一致（本身横屏的设备，如车机）就不再交换
-                if self._display_rotation() in (1, 3) and w < h:
+        w, h = self._query_wm_size()
+        if w and h:
+            cur_portrait = self._display_portrait_from_info()
+            if cur_portrait is not None:
+                if cur_portrait != (h > w):
                     w, h = h, w
-                self._cached_screen_size = (w, h)
-                return self._cached_screen_size
-        except Exception:
-            pass
+            elif self._display_rotation() in (1, 3) and w < h:
+                # info 拿不到时的兜底：保持旧规则（面板本身横屏的设备不交换）
+                w, h = h, w
+            self._cached_screen_size = (w, h)
+            return self._cached_screen_size
         return (0, 0)
 
     def _display_rotation(self) -> int:
@@ -1804,12 +1828,57 @@ class DeviceService:
         elif action == '旋转屏幕':
             self.device.set_orientation('natural')
             self._cached_screen_size = None
+            self._ui_xml_cache = None
         elif action == '固定方向(竖屏)':
-            self.device.set_orientation('portrait')
-            self._cached_screen_size = None
+            self._fix_screen_orientation(True, action)
         elif action == '固定方向(横屏)':
-            self.device.set_orientation('landscape')
+            self._fix_screen_orientation(False, action)
+        else:
+            raise ValueError(f"未知的屏幕控制操作: {action}")
+
+    def _fix_screen_orientation(self, want_portrait: bool, action_label: str):
+        """固定到竖屏/横屏。
+
+        旧实现直接传 `set_orientation('portrait' / 'landscape')`，但
+        uiautomator2 只认 natural / left / right / upsidedown，会抛
+        ValueError("Invalid orientation.")，两个固定方向选项实际都不可用。
+        这里按设备面板的自然朝向选 natural 或 left（自然横屏的车机/平板要
+        固定竖屏同样能转过去），切换后按实际显示宽高确认生效，必要时再试
+        right，始终没转过去就抛出明确错误（不静默假成功）。
+        """
+        if not hasattr(self.device, 'set_orientation'):
+            raise RuntimeError("当前设备连接不支持旋转屏幕")
+        raw_w, raw_h = self._query_wm_size()
+        natural_portrait = True if not (raw_w and raw_h) else (raw_h >= raw_w)
+        if want_portrait == natural_portrait:
+            candidates = ['natural']
+        else:
+            candidates = ['left', 'right']
+
+        for idx, orientation in enumerate(candidates):
+            self.device.set_orientation(orientation)   # natural / left / right
             self._cached_screen_size = None
+            # 等旋转动画/系统同步（最多约 1.2 秒），避免下一步还在用旧方向算坐标
+            deadline = time.time() + (1.2 if idx == 0 else 1.0)
+            while time.time() < deadline:
+                cur = self._display_portrait_from_info()
+                if cur is None:
+                    w, h = self._get_current_screen_size()
+                    cur = (h > w) if (w and h) else None
+                if cur is not None and cur == want_portrait:
+                    self._cached_screen_size = None
+                    self._ui_xml_cache = None
+                    return
+                time.sleep(0.08)
+
+        cur = self._display_portrait_from_info()
+        if cur is None:
+            w, h = self._get_current_screen_size()
+            cur = (h > w) if (w and h) else None
+        cur_label = "竖屏" if cur else ("横屏" if cur is False else "未知")
+        raise RuntimeError(
+            f"{action_label}未生效：已尝试 {'/'.join(candidates)}，当前仍为{cur_label}。"
+            f"部分设备（或系统/当前应用）会锁定屏幕方向，不允许自动化旋转。")
 
     def _perform_app_mgr(self, params):
         action = params.get('action', '启动应用')
