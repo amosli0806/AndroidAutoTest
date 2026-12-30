@@ -183,6 +183,17 @@ class Settings:
             settings['step_interval'] = 2.0
         cls.save(settings)
 
+    @classmethod
+    def get_verify_click_effect(cls) -> bool:
+        """点击后是否对比前后画面并提示变化很小（仅提示，不影响定位与执行结果）。"""
+        return bool(cls.load().get('verify_click_effect', True))
+
+    @classmethod
+    def set_verify_click_effect(cls, enabled: bool):
+        settings = cls.load()
+        settings['verify_click_effect'] = bool(enabled)
+        cls.save(settings)
+
     # ---------- 主题模式 ----------
     @classmethod
     def get_theme_mode(cls) -> str:

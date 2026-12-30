@@ -357,12 +357,11 @@ class CaseRunner:
                         if suspect:
                             cx, cy, dv = suspect
                             hint = (getattr(self.device, "last_click_hint", "") or "").strip()
-                            extra = (f"；{hint}" if hint else
-                                     " —— 建议核对定位值，或用「应用可视化」看下当时界面")
+                            extra = f"，{hint}" if hint else ""
                             self._emit(
-                                f"  ⚠ {self._step_label(step_idx, step)} 点击 ({cx},{cy}) 后界面几乎没变化"
-                                f"（差异 {dv}），可能没点中目标{extra}",
-                                "warning",
+                                f"  · {self._step_label(step_idx, step)} 点击 ({cx},{cy}) 后界面无明显变化"
+                                f"（差异 {dv}）{extra}；仅作提示，不影响执行结果",
+                                "info",
                             )
 
                         if step.type == "assert":

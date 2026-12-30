@@ -970,6 +970,7 @@ def main():
     device_svc = DeviceService()
     device_svc.set_element_controller(element_controller)
     device_svc.set_step_interval(Settings.get_step_interval())
+    device_svc.set_verify_click_effect(Settings.get_verify_click_effect())
     step_controller.set_device_service(device_svc)
     # 动作卡的「截屏取图」（图像定位）需要设备；必须放在 device_svc 创建之后
     action_card.set_device_service(device_svc)

@@ -50,7 +50,7 @@ class DeviceService:
         # 失败现场的截图路径（元素等待超时时写入），执行层据此收集到报告
         self.last_screenshot: Optional[str] = None
         # 是否开启点击效果校验：每次坐标点击前后各截一张小图对比，
-        # 单步多花约 0.6 秒。对自绘界面（游戏、Unity/Flutter、地图 POI）值得开。
+        # 单步多花约 1 秒。只做提示，不影响点击、图像匹配等定位能力。
         self.verify_click_effect = True
         if serial:
             self.connect(serial)
@@ -65,6 +65,9 @@ class DeviceService:
 
     def set_step_interval(self, seconds: float):
         self.step_interval = max(0.0, seconds)
+
+    def set_verify_click_effect(self, enabled: bool):
+        self.verify_click_effect = bool(enabled)
 
     def connect(self, serial: Optional[str] = None) -> bool:
         try:

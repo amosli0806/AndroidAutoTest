@@ -1441,6 +1441,24 @@ class SettingsDialog(QDialog):
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
+        line = QFrame()
+        line.setObjectName("SettingsSectionLine")
+        line.setFrameShape(QFrame.Shape.NoFrame)
+        line.setFixedHeight(1)
+        layout.addWidget(line)
+
+        self.click_effect_check = BorderedCheckBox("点击后检查界面变化")
+        self.click_effect_check.setChecked(Settings.get_verify_click_effect())
+        self.click_effect_check.stateChanged.connect(self._on_click_effect_changed)
+        layout.addWidget(self.click_effect_check)
+
+        click_hint = QLabel("点击后对比前后画面，变化很小时给出提示；仅作提示，不影响定位与执行结果。"
+                            "关闭后每步可少等约 1 秒。")
+        click_hint.setObjectName("SettingsPageSubtitle")
+        click_hint.setContentsMargins(20, 0, 0, 0)
+        click_hint.setWordWrap(True)
+        layout.addWidget(click_hint)
+
         layout.addStretch()
 
         # 和「预期检证」页一样套滚动区：两页的视口宽度一致，
@@ -1461,6 +1479,18 @@ class SettingsDialog(QDialog):
         if ds is not None:
             try:
                 ds.set_step_interval(value)
+            except Exception:
+                pass
+
+    def _on_click_effect_changed(self, state):
+        """改完立刻生效，不用重启程序"""
+        enabled = bool(state)
+        Settings.set_verify_click_effect(enabled)
+        main_win = self.parent()
+        ds = getattr(main_win, 'device_service', None) if main_win else None
+        if ds is not None:
+            try:
+                ds.set_verify_click_effect(enabled)
             except Exception:
                 pass
 

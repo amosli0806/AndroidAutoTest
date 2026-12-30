@@ -50,6 +50,7 @@ CONFIG_WHITELIST = (
     "theme_mode",
     "sidebar_show_labels",
     "step_interval",
+    "verify_click_effect",
     "wallpaper_opacity",
     "visible_action_cards",
     "notify",
