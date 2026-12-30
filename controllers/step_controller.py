@@ -521,7 +521,7 @@ class StepController(QObject):
             param_widgets = {}
             loc_type_widgets = {}
             loc_value_widgets = {}
-            capture_btns = {}          # 定位值旁「截屏取图」按钮（定位方式=图像 时显示）
+            locator_btns = {}          # 定位值旁辅助按钮：图像=截屏取图，其余=准星拾取
 
             # 内部字段：不在 UI 上展示，提交时透传
             INTERNAL_KEYS = {
@@ -606,16 +606,19 @@ class StepController(QObject):
                     select_btn.setProperty('value_widget', widget)
                     select_btn.clicked.connect(self._on_update_select_element)
                     container_layout_widget.addWidget(select_btn)
-                    # 图像定位：这里也给个「截屏取图」，与动作卡一致
-                    cap_btn = QToolButton()
-                    cap_btn.setIcon(qta.icon('fa6s.camera', color=_sel_icon_color))
-                    cap_btn.setFixedSize(24, 24)
-                    cap_btn.setStyleSheet("border: none; background: transparent;")
-                    cap_btn.setProperty('value_widget', widget)
-                    cap_btn.clicked.connect(self._on_update_capture_image)
-                    cap_btn.setVisible(False)
-                    container_layout_widget.addWidget(cap_btn)
-                    capture_btns[key] = cap_btn
+                    # 定位辅助按钮：与动作卡片同一套交互 ——
+                    #   图像   → 相机（截屏取图）
+                    #   其他   → 准星（从设备画面拾取，自动回填定位方式与值）
+                    loc_btn = QToolButton()
+                    loc_btn.setIcon(qta.icon('fa6s.crosshairs', color=_sel_icon_color))
+                    loc_btn.setFixedSize(24, 24)
+                    loc_btn.setStyleSheet("border: none; background: transparent;")
+                    loc_btn.setToolTip("")
+                    loc_btn.setProperty('value_widget', widget)
+                    loc_btn.setProperty('is_dark', _is_dark_dlg)
+                    loc_btn.clicked.connect(self._on_update_locator_btn)
+                    container_layout_widget.addWidget(loc_btn)
+                    locator_btns[key] = loc_btn
                     widget = container_layout_widget
                 elif isinstance(value, int):
                     widget = QSpinBox()
@@ -644,16 +647,23 @@ class StepController(QObject):
                     widget.setToolTip("备用定位值：与备用定位方式配套使用")
                 form.addRow(f"{label_text}:", widget)
 
-            # 定位方式=图像 时才显示「截屏取图」按钮。放在循环之后统一连线：
+            # 定位辅助按钮图标/行为随定位方式切换。放在循环之后统一连线：
             # params 字典顺序不保证 locationType 先出现，循环内取可能取不到 combo。
-            for value_key, cap_btn in capture_btns.items():
+            for value_key, loc_btn in locator_btns.items():
                 loc_type_widget = loc_type_widgets.get(value_key.replace('Value', 'Type'))
                 if loc_type_widget is None:
-                    cap_btn.setVisible(False)
+                    loc_btn.setVisible(False)
                     continue
-                cap_btn.setVisible(loc_type_widget.currentText() == '图像')
+                loc_btn.setProperty('loc_type_widget', loc_type_widget)
+                self._sync_update_locator_btn(loc_btn)
                 loc_type_widget.currentTextChanged.connect(
-                    lambda text, b=cap_btn: b.setVisible(text == '图像'))
+                    lambda _text, b=loc_btn: self._sync_update_locator_btn(b))
+
+            # 拾取到带 instance 的资源 ID 时，同步更新弹窗里的实例序号控件
+            instance_spin = param_widgets.get('instance')
+            if instance_spin is not None:
+                for value_widget in loc_value_widgets.values():
+                    value_widget._instance_spin = instance_spin
 
             # 元素操作步骤（点击/双击/长按/输入）补一个「超时(秒)」控件：
             # 老步骤/录制步骤的 params 里没有 timeout 字段，遍历时不会生成该控件，
@@ -713,6 +723,7 @@ class StepController(QObject):
                 new_name = name_edit.text().strip()
                 new_params = {}
                 element_id = None
+                picked_instance = None
 
                 # 透传原有的内部字段（UI 里没展示，避免被覆盖丢失）
                 for _k in ('screenWidth', 'screenHeight',
@@ -731,6 +742,10 @@ class StepController(QObject):
                                 elem_id = w.property('element_id')
                                 if elem_id:
                                     element_id = elem_id
+                                if key == 'locationValue':
+                                    inst = w.property('pick_instance')
+                                    if inst:
+                                        picked_instance = int(inst)
                             if isinstance(w, QLineEdit):
                                 new_params[key] = w.text()
                             else:
@@ -750,6 +765,8 @@ class StepController(QObject):
 
                 if element_id:
                     new_params['element_id'] = element_id
+                if picked_instance and 'instance' not in new_params:
+                    new_params['instance'] = picked_instance
 
                 if 'element_id' in new_params and self.element_controller:
                     elem_id = new_params['element_id']
@@ -797,6 +814,65 @@ class StepController(QObject):
         )
         dialog.exec()
 
+    def _sync_update_locator_btn(self, btn):
+        """更新步骤弹窗里按定位方式切换辅助按钮图标：图像=相机，其余=准星。"""
+        combo = btn.property('loc_type_widget')
+        loc_type = combo.currentText() if isinstance(combo, QComboBox) else ""
+        icon_name = 'fa6s.camera' if loc_type == '图像' else 'fa6s.crosshairs'
+        color = "#bbbbbb" if bool(btn.property('is_dark')) else "#555555"
+        btn.setIcon(qta.icon(icon_name, color=color))
+
+    def _on_update_locator_btn(self):
+        """更新步骤弹窗定位辅助按钮：图像→截屏取图，其余→从设备画面拾取。"""
+        btn = self.sender()
+        if btn is None:
+            return
+        combo = btn.property('loc_type_widget')
+        if isinstance(combo, QComboBox) and combo.currentText() == '图像':
+            self._on_update_capture_image()
+        else:
+            self._on_update_pick_element()
+
+    def _on_update_pick_element(self):
+        """更新步骤弹窗里的准星拾取：打开元素拾取面板并回填定位方式与定位值。"""
+        btn = self.sender()
+        value_widget = btn.property('value_widget') if btn else None
+        loc_type_widget = btn.property('loc_type_widget') if btn else None
+        if value_widget is None:
+            return
+        device_service = getattr(self, 'device_service', None)
+        if not device_service or not getattr(device_service, 'device', None):
+            WarningDialog.show_warning(self.step_view, "无法拾取", "请先在顶部工具栏连接设备")
+            return
+        from views.dialogs.element_pick_dialog import ElementPickDialog
+        element_model = None
+        if self.element_controller:
+            element_model = getattr(self.element_controller, 'element_model', None)
+        preferred = loc_type_widget.currentText() if isinstance(loc_type_widget, QComboBox) else ""
+        try:
+            dlg = ElementPickDialog(device_service, self.step_view,
+                                    element_model=element_model,
+                                    preferred_loc_type=preferred)
+        except Exception as e:
+            WarningDialog.show_warning(self.step_view, "打不开拾取面板", str(e))
+            return
+        if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.result:
+            return
+        res = dlg.result
+        if isinstance(loc_type_widget, QComboBox):
+            idx = loc_type_widget.findText(res.get('loc_type') or '')
+            if idx >= 0:
+                loc_type_widget.setCurrentIndex(idx)
+        value_widget.setText(res.get('loc_value') or "")
+        value_widget.setProperty('element_id', None)
+        info = res.get('info') or {}
+        inst = int(info.get('instance') or 0) if res.get('loc_type') == "资源ID" else 0
+        value_widget.setProperty('pick_instance', inst)
+        spin = getattr(value_widget, '_instance_spin', None)
+        if spin is not None:
+            spin.setValue(inst)
+        self._sync_update_locator_btn(btn)
+
     def _on_update_capture_image(self):
         """「更新步骤」对话框里直接截屏取图（定位方式=图像）。"""
         btn = self.sender()
@@ -822,6 +898,7 @@ class StepController(QObject):
             loc_type_widget.setCurrentIndex(index)
         value_widget.setText(elem.loc_value)
         value_widget.setProperty('element_id', elem.id)
+        value_widget.setProperty('pick_instance', 0)
 
     def _on_delete_step(self, step_id):
         step = self.model._steps.get(step_id)
