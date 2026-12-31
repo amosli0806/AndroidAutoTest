@@ -49,6 +49,7 @@ class ParamChipLabel(QLabel):
         s.setHeight(max(s.height(), self.MIN_HEIGHT))
         return s
 
+
 class StepListView(QListWidget):
     # (源步骤 id, 目标步骤 id, 是否落在目标之后)
     step_dropped = pyqtSignal(int, int, bool)
@@ -1361,14 +1362,16 @@ class StepCardWidget(QWidget):
         self.name_label.setMinimumHeight(20)
         self.name_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         row1.addWidget(self.name_label, 1)
-        layout.addLayout(row1)
 
-        # 条件徽标：只有挂了条件才显示，免得给无条件步骤也塞一行灰字
+        # 条件徽标：塞进标题行（类型标签之后、步骤名称之前），不单独占一行；
+        # 只有挂了条件才显示
         self.cond_label = QLabel()
         self.cond_label.setObjectName("StepCondBadge")
-        self.cond_label.setWordWrap(True)
+        self.cond_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.cond_label.setFixedHeight(18)
         self.cond_label.setVisible(False)
-        layout.addWidget(self.cond_label)
+        row1.insertWidget(3, self.cond_label)
+        layout.addLayout(row1)
 
         layout.addSpacing(2)
 
@@ -1491,6 +1494,7 @@ class StepCardWidget(QWidget):
             loop_left = ""
         cond_bg = "#24382A" if is_dark else "#E8F5E9"
         cond_fg = "#8FD69B" if is_dark else "#2E7D32"
+        cond_border = "#3A5A40" if is_dark else "#C8E6C9"
 
         # 选中态：底色压深一档（边框宽度不变，靠「主色描边 + 深底色」区分）
         if self._selected:
@@ -1524,9 +1528,10 @@ class StepCardWidget(QWidget):
             QLabel#StepCondBadge {{
                 background-color: {cond_bg};
                 color: {cond_fg};
+                border: 1px solid {cond_border};
                 border-radius: 4px;
-                padding: 2px 6px;
-                font-size: 11px;
+                padding: 0px 6px;
+                font-size: 10px;
             }}
             QWidget#StepCard QPushButton, #StepCard QPushButton {{
                 border: none;
@@ -1628,6 +1633,7 @@ class StepCardWidget(QWidget):
             self.step.name,
             elem_id,
             elem_sig,
+            str(getattr(self.step, "condition", None) or ""),
             param_items,
         )
 
@@ -1659,13 +1665,13 @@ class StepCardWidget(QWidget):
             f"background-color: {self.COLOR_MAP.get(self.step.type, '#333')}; font-size: 11px;"
         )
 
-        # 1.5 条件徽标
+        # 1.5 条件徽标（标题行紧凑标签）
         cond = getattr(self.step, "condition", None)
         if cond:
-            from models.step_model import describe_condition
-            self.cond_label.setText(f"仅当 {describe_condition(cond)} 时执行")
+            self.cond_label.setText("仅当条件存在时")
             self.cond_label.setVisible(True)
         else:
+            self.cond_label.setText("")
             self.cond_label.setVisible(False)
 
         # 2. name_label

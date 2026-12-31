@@ -891,7 +891,13 @@ def _tap(element_index: Optional[int] = None, x: Optional[int] = None,
             "center": by_index.get("center"),
         }
     if suspect:
-        out["warning"] = f"点击 ({suspect[0]},{suspect[1]}) 后界面几乎没变化（差异 {suspect[2]}）"
+        cx, cy, dv = suspect
+        hint = (getattr(svc, "last_click_hint", "") or "").strip()
+        extra = f"，{hint}" if hint else ""
+        out["warning"] = (
+            f"点击 ({cx},{cy}) 后界面无明显变化（差异 {dv}）{extra}；"
+            "仅作提示，不影响执行结果"
+        )
     if by_index:
         draft_params = _draft_locator(by_index, timeout)
         draft_name = _draft_name("点击", by_index)

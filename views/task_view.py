@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
                              QMenu, QAbstractItemView,
                              QButtonGroup, QRadioButton, QGraphicsDropShadowEffect,
                              QSizePolicy, QListView, QStyleOptionButton, QStyle)
-from PyQt6.QtCore import pyqtSignal, Qt, QDateTime, QTime, QSize
+from PyQt6.QtCore import pyqtSignal, Qt, QDateTime, QTime, QSize, QTimer
 from PyQt6.QtGui import QColor, QAction, QIcon, QPainter, QPen
 from models.task_model import ScheduledTask
 from models.suite_model import SuiteModel
@@ -385,6 +385,9 @@ class TaskView(QWidget):
             return
         self._refreshing = True
         try:
+            # 保存当前滚动位置：清空重建会把滚动条打回顶部，
+            # 勾选/编辑靠后的计划时页面会突然跳走
+            scroll_value = self.task_list.verticalScrollBar().value()
             # 保存当前选中的任务ID（支持多选）
             selected_ids = []
             current_id = None
@@ -448,6 +451,11 @@ class TaskView(QWidget):
                             item.setSelected(True)
 
             self._update_buttons()
+            # 先让重建后的列表完成布局，再恢复滚动位置；再补一次事件循环后的
+            # 恢复，避免 setCurrentItem / 延迟布局把滚动条带偏
+            self.task_list.doItemsLayout()
+            self._restore_scroll_value(scroll_value)
+            QTimer.singleShot(0, lambda v=scroll_value: self._restore_scroll_value(v))
             logger.info("refresh_list finished")
         except Exception as e:
             logger.exception("refresh_list crashed")
@@ -456,6 +464,12 @@ class TaskView(QWidget):
             self._refreshing = False
         # 刷新期间选择信号被忽略，结束后统一同步一次选中样式与按钮状态
         self._on_selection_changed()
+
+    def _restore_scroll_value(self, value: int):
+        try:
+            self.task_list.verticalScrollBar().setValue(int(value))
+        except RuntimeError:
+            pass
 
     def set_tool_btn_width(self, width: int):
         """接收执行区算好的工具栏按钮统一宽度（新增 / 删除与「全选」等宽）。

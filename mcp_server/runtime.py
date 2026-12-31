@@ -162,10 +162,24 @@ class MCPRuntime:
         self.dump_ms = 0
         self._screen = (0, 0)
 
+    @staticmethod
+    def _sync_runtime_settings(svc: DeviceService):
+        """把用户设置同步到 MCP 进程内的 DeviceService（每次取设备时刷新）。
+
+        MCP 服务是独立长驻进程，GUI 里切换「点击后检查界面变化」后不会主动通知它，
+        因此每次 ensure_device 时现读一次配置，保证 tap/run_case 行为与设置页一致。
+        """
+        try:
+            from utils.settings import Settings
+            svc.set_verify_click_effect(Settings.get_verify_click_effect())
+        except Exception:
+            pass
+
     def ensure_device(self, serial: Optional[str] = None) -> DeviceService:
         serial = (serial or "").strip() or None
         if self.service is not None and (serial is None or serial == self.serial):
             if self.service.device is not None:
+                self._sync_runtime_settings(self.service)
                 return self.service
         svc = DeviceService(serial)
         devices = svc.get_devices()
@@ -185,6 +199,7 @@ class MCPRuntime:
             svc.connect(serial or devices[0])
         except Exception as e:
             raise ToolFailure("NO_DEVICE", str(e), "请确认设备在线且已授权调试")
+        self._sync_runtime_settings(svc)
         self.service = svc
         self.serial = svc.serial
         self.invalidate()
